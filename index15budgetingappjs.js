@@ -51,6 +51,7 @@ const LANG_STRINGS = {
         'header.theme': 'Theme',
         'header.themeTitle': 'Toggle theme',
         'header.help': 'Help',
+        'header.update': 'Update app',
         'header.helpTitle': 'Show me around',
         'nav.timer': 'Timer',
         'nav.plan': 'Plan',
@@ -237,6 +238,7 @@ const LANG_STRINGS = {
         'header.theme': 'Tema',
         'header.themeTitle': 'Cambiar tema',
         'header.help': 'Ayuda',
+        'header.update': 'Actualizar app',
         'header.helpTitle': 'Mostrarme cómo funciona',
         'nav.timer': 'Cronómetro',
         'nav.plan': 'Plan',
@@ -12732,3 +12734,33 @@ function renderActivityInsights() {
             </div>${detail}</div>`;
     }).join('') + (rows.length > 10 ? `<button class="ins-more" onclick="insightsShowAll=!insightsShowAll;renderActivityInsights()">${insightsShowAll ? 'Show less' : 'Show all ' + rows.length}</button>` : '');
 }
+
+
+// #68 "Update app" button (menu): forget the copy of the app saved on this
+// device and load the newest version from the website. Your data is not
+// touched (it lives in your account / this device's storage, not in that copy).
+async function forceAppUpdate() {
+    const es = currentLang === 'es';
+    try {
+        if (typeof notesCloudDirty !== 'undefined' && notesCloudDirty && currentUser) {
+            const ok = confirm(es
+                ? 'Tienes cambios en notas sin guardar con 💾. Guárdalos primero para estar seguro. ¿Actualizar de todas formas?'
+                : "You have note changes not saved with 💾 yet. Save first to be safe. Update anyway?");
+            if (!ok) return;
+        }
+        try { flushNoteSave(); } catch (_) {}
+        try { flushAutoSaveOnExit(); } catch (_) {}
+        if (typeof showSaveToast === 'function') showSaveToast(es ? 'Actualizando…' : 'Updating…');
+        if ('serviceWorker' in navigator) {
+            const reg = await navigator.serviceWorker.getRegistration();
+            if (reg) { try { await reg.update(); } catch (_) {} }
+        }
+        if (window.caches) {
+            const keys = await caches.keys();
+            await Promise.all(keys.filter(k => k.startsWith('nabu-')).map(k => caches.delete(k)));
+        }
+    } catch (e) { console.warn('Update app:', e); }
+    location.replace(location.pathname + '?u=' + Date.now() + location.hash);
+}
+// #68 tidy the address after an update (drop the ?u=... marker)
+try { if (/[?&]u=\d+/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash); } catch (_) {}
