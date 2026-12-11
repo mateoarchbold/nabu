@@ -183,6 +183,7 @@
     }
     .top-nav { display: flex; gap: 16px; align-items: center; }
     .top-link.muted { color: var(--text-muted); font-weight: 500; }
+    .top-link.login { border: 1px solid var(--border-color); padding: 6px 12px; border-radius: 8px; }
     .hero-ctas { display: flex; gap: 10px; justify-content: center; margin-top: 24px; flex-wrap: wrap; }
     .hero-ctas .cta { min-width: 150px; }
     @media (max-width: 480px) { .top-link.muted { display: none; } .features { grid-template-columns: 1fr 1fr; gap: 8px; } .feature { padding: 12px; } }
@@ -193,7 +194,7 @@
 <div class="page-wrap">
     <div class="top-bar">
         <a class="brand" href="./"><img src="nabu-favicon.svg" alt="">NABU</a>
-        <nav class="top-nav"><a class="top-link muted" href="#pricing">Pricing</a><a class="top-link muted" href="contact.html">Contact</a><a class="top-link" href="app.html">Open Nabu →</a></nav>
+        <nav class="top-nav"><a class="top-link muted" href="#pricing">Pricing</a><a class="top-link muted" href="contact.html">Contact</a><a class="top-link login" href="app.html#login">Log in</a><a class="top-link" href="app.html">Open Nabu →</a></nav>
     </div>
 
     <section class="hero">

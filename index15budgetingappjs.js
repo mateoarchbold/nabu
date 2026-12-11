@@ -12538,3 +12538,11 @@ if ('serviceWorker' in navigator) {
         document.body.appendChild(bar);
     });
 }
+
+// #54 Arriving from the home page's "Log in" button (app.html#login):
+// open the login window once the app has checked for a saved session.
+window.addEventListener('load', () => {
+    if (location.hash !== '#login') return;
+    history.replaceState(null, '', location.pathname + location.search);
+    setTimeout(() => { if (!currentUser) openAuthModal(); }, 1800);
+});
