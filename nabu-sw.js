@@ -10,7 +10,7 @@
 //   straight to the network.
 //
 // Bump CACHE_VERSION to force every device to drop its old copy.
-const CACHE_VERSION = 'nabu-v3';
+const CACHE_VERSION = 'nabu-v4'; // #71
 
 const APP_SHELL = [
     'app.html',
@@ -58,31 +58,50 @@ self.addEventListener('fetch', (event) => {
     const url = new URL(req.url);
     if (!isHandled(url)) return;
 
-    // Open instantly from the copy saved on the phone, and fetch the latest
-    // version in the background. If it changed, the page is told so it can
-    // offer "New version - tap to update" (nothing reloads by itself).
+    // #71 The page itself (HTML): always try the website first, so a new
+    // version shows up on the next open; the saved copy is used only when
+    // there's no signal (or the website takes more than 4 seconds).
+    // Other files (JS/CSS/icons): they carry a version in their address
+    // (?v=...), so a saved copy is used only if it is EXACTLY that version.
     event.respondWith((async () => {
         const cache = await caches.open(CACHE_VERSION);
         const sameOrigin = url.origin === self.location.origin;
-        const saved = await cache.match(req) || (sameOrigin ? await cache.match(url.origin + url.pathname) : null);
-        const refresh = (async () => {
+        const isPage = req.mode === 'navigate' || /\.html$/.test(url.pathname);
+        const fetchAndStore = async () => {
+            const fresh = await fetch(req.url, { cache: 'no-store' });
+            if (fresh && (fresh.ok || fresh.type === 'opaque')) {
+                await cache.put(req, fresh.clone());
+                if (sameOrigin && url.search) await cache.put(url.origin + url.pathname, fresh.clone());
+            }
+            return fresh;
+        };
+        const fallback = async () => (await cache.match(req)) || (sameOrigin ? await cache.match(url.origin + url.pathname) : null);
+
+        if (isPage) {
             try {
-                const fresh = await fetch(req.url, { cache: 'no-store' });
-                if (fresh && (fresh.ok || fresh.type === 'opaque')) {
-                    if (saved && sameOrigin && /\.(html|js|css)$/.test(url.pathname)) {
-                        const [a, b] = await Promise.all([saved.clone().text(), fresh.clone().text()]);
-                        if (a !== b) notifyUpdate();
-                    }
-                    await cache.put(req, fresh.clone());
-                    if (sameOrigin && url.search) await cache.put(url.origin + url.pathname, fresh.clone());
-                }
-                return fresh;
-            } catch (err) { return null; }
-        })();
-        if (saved) { event.waitUntil(refresh); return saved; }
-        const fresh = await refresh;
-        if (fresh) return fresh;
-        throw new Error('offline and not saved yet');
+                const fresh = await Promise.race([
+                    fetchAndStore(),
+                    new Promise((_, rej) => setTimeout(() => rej(new Error('slow')), 4000))
+                ]);
+                if (fresh) return fresh;
+            } catch (_) {}
+            const saved = await fallback();
+            if (saved) return saved;
+            return fetch(req);
+        }
+
+        const exact = await cache.match(req);
+        if (exact) {
+            event.waitUntil(fetchAndStore().catch(() => {}));
+            return exact;
+        }
+        try {
+            return await fetchAndStore();
+        } catch (err) {
+            const saved = await fallback();
+            if (saved) return saved;
+            throw err;
+        }
     })());
 });
 
