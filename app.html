@@ -20,7 +20,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <!-- fonts load without blocking the first paint -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261211a">
+    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261211b">
     <!-- MP3 encoder for voice notes (smaller files). If it fails to load, voice notes are saved as WAV like before. -->
     <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js" defer></script>
     <!-- Paddle (payments) - loads in the background, never blocks the app -->
@@ -234,6 +234,25 @@
                 <span class="stopwatch-link-toggle-label" data-i18n="timer.linked">Linked</span> <span id="stopwatch-link-now-label" class="stopwatch-link-now-label"></span>
             </div>
 
+            <!-- #57 The one place to start a logged timer: type the category here, then press Start -->
+            <div class="live-timer-bar live-timer-in-card">
+                <div class="live-timer-idle" data-role="idle">
+                    <span class="live-timer-idle-icon">⏱️</span>
+                    <input type="text" class="live-timer-category-input-el" placeholder="Category (e.g. coding)" data-i18n-placeholder="activity.categoryFullPlaceholder" list="category-list" onkeydown="if(event.key==='Enter') startLiveTimerActivity(this)">
+                    <input type="text" class="live-timer-notes-input-el" placeholder="Description (optional)" data-i18n-placeholder="timer.descPlaceholder" onkeydown="if(event.key==='Enter') startLiveTimerActivity(this)">
+                    <button type="button" class="live-timer-start-btn" onclick="startLiveTimerActivity(this)" data-i18n="timer.start">▶ Start</button>
+                </div>
+                <div class="live-timer-active" data-role="active" style="display:none;">
+                    <span class="live-timer-pulse-dot"></span>
+                    <span class="live-timer-active-category"></span>
+                    <span class="live-timer-active-notes"></span>
+                    <span class="live-timer-active-location"></span>
+                    <span class="live-timer-active-elapsed">00:00:00</span>
+                    <button type="button" class="live-timer-ctrl-btn live-timer-pause-btn" onclick="pauseResumeLiveTimer()">⏸ Pause</button>
+                    <button type="button" class="live-timer-ctrl-btn live-timer-finish-btn" onclick="finishLiveTimer()">✅ Finish</button>
+                </div>
+            </div>
+
             <div class="display" id="stopwatch-display">00:00:00.00</div>
             <div class="controls">
                 <button class="btn-start" id="start-btn" data-i18n="timer.startBtn">Start</button>
@@ -258,30 +277,6 @@
         </div>
 
         <div id="timer-page-bottom">
-        <!-- Second copy of the exact same Live Timer bar (see the one
-             above, near the Chronometer) - not a separate widget, just
-             the same one shown here too since this is where it's most
-             useful to see/control it while looking at Today's calendar.
-             Both copies read/write the same activeLiveTimerRef, so
-             there's nothing to keep "in sync" - they're just two places
-             showing the same thing. -->
-        <div class="live-timer-bar">
-            <div class="live-timer-idle" data-role="idle">
-                <span class="live-timer-idle-icon">⏱️</span>
-                <input type="text" class="live-timer-category-input-el" placeholder="Category (e.g. coding)" data-i18n-placeholder="activity.categoryFullPlaceholder" list="category-list" onkeydown="if(event.key==='Enter') startLiveTimerActivity(this)">
-                <input type="text" class="live-timer-notes-input-el" placeholder="Description (optional)" data-i18n-placeholder="timer.descPlaceholder" onkeydown="if(event.key==='Enter') startLiveTimerActivity(this)">
-                <button type="button" class="live-timer-start-btn" onclick="startLiveTimerActivity(this)" data-i18n="timer.start">▶ Start</button>
-            </div>
-            <div class="live-timer-active" data-role="active" style="display:none;">
-                <span class="live-timer-pulse-dot"></span>
-                <span class="live-timer-active-category"></span>
-                <span class="live-timer-active-notes"></span>
-                <span class="live-timer-active-location"></span>
-                <span class="live-timer-active-elapsed">00:00:00</span>
-                <button type="button" class="live-timer-ctrl-btn live-timer-pause-btn" onclick="pauseResumeLiveTimer()">⏸ Pause</button>
-                <button type="button" class="live-timer-ctrl-btn live-timer-finish-btn" onclick="finishLiveTimer()">✅ Finish</button>
-            </div>
-        </div>
 
         <!-- TODAY STRIP: a single-day mirror of the big calendar, sitting
              right next to the Chronometer so starting a live timer has
@@ -1382,6 +1377,6 @@
 
     <!-- account system: loaded here (not in <head>) so the page can paint first -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="index15budgetingappjs.js?v=20261211a"></script>
+    <script src="index15budgetingappjs.js?v=20261211b"></script>
 </body>
 </html>
