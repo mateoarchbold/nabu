@@ -414,7 +414,7 @@ h2 {
         overflow: hidden;
     }
     #timer-page-top {
-        flex: 0 0 auto; /* #57 never shrink below what the Chronometer needs, so its buttons are never cut off */
+        flex: 1 1 0;
         min-height: 0;
         display: flex;
         flex-direction: column;
@@ -443,14 +443,6 @@ h2 {
     #timer-page-top .stopwatch-link-toggle-label {
         font-size: 0.68rem;
     }
-    /* #57 compact category row inside the Chronometer on phones */
-    #timer-page-top .live-timer-in-card { margin: 2px 0 4px; }
-    #timer-page-top .live-timer-in-card .live-timer-idle { flex-wrap: nowrap; gap: 6px; }
-    #timer-page-top .live-timer-in-card .live-timer-category-input-el,
-    #timer-page-top .live-timer-in-card .live-timer-notes-input-el { min-width: 0; padding: 6px 8px; font-size: 16px; height: 34px; }
-    #timer-page-top .live-timer-in-card .live-timer-active { flex-wrap: nowrap; gap: 8px; }
-    #timer-page-top .live-timer-in-card .live-timer-active-location { display: none; }
-    #timer-page-top .live-timer-in-card .live-timer-finish-btn { padding: 5px 10px; font-size: 0.78rem; }
     #timer-page-top .display {
         font-size: clamp(1.1rem, 6vw, 1.8rem);
         padding: 4px 8px;
@@ -2045,15 +2037,6 @@ summary.details-summary:hover {
 .live-timer-bar {
     margin-bottom: 10px;
 }
-/* #57 Category box inside the Chronometer: the card's own Start / Stop /
-   Reset buttons do the work, so the bar's duplicate controls are hidden. */
-.live-timer-in-card { width: 100%; margin: 4px 0 8px; }
-.live-timer-in-card .live-timer-idle,
-.live-timer-in-card .live-timer-active { background: transparent; border: none; padding: 0; justify-content: center; }
-.live-timer-in-card .live-timer-idle-icon,
-.live-timer-in-card .live-timer-start-btn,
-.live-timer-in-card .live-timer-active-elapsed,
-.live-timer-in-card .live-timer-pause-btn { display: none; }
 .live-timer-idle,
 .live-timer-active {
     display: flex;

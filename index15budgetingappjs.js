@@ -2485,10 +2485,6 @@ function renderLiveTimerWidget() {
         bar.style.display = '';
 
         if (!activeLiveTimerRef) {
-            // #57 Timers start only from the Chronometer card; the
-            // planner's bar only appears while one is running, so it
-            // can still be paused/finished from there.
-            if (!bar.classList.contains('live-timer-in-card')) { bar.style.display = 'none'; return; }
             idleEl.style.display = 'flex';
             activeEl.style.display = 'none';
             return;
