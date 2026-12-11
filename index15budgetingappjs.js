@@ -91,6 +91,8 @@ const LANG_STRINGS = {
         'activity.planned': '🌫️ Planned',
         'activity.completed': '🎯 Completed',
         'activity.note': '📝 Note',
+        'activity.countOn': '⏱ Count hours: On',
+        'activity.countOff': '⏱ Count hours: Off',
         'activity.hoursMode': 'Hours',
         'activity.exactTimes': 'Exact Times',
         'activity.startTime': 'Start Time',
@@ -275,6 +277,8 @@ const LANG_STRINGS = {
         'activity.planned': '🌫️ Planeado',
         'activity.completed': '🎯 Completado',
         'activity.note': '📝 Nota',
+        'activity.countOn': '⏱ Contar horas: Sí',
+        'activity.countOff': '⏱ Contar horas: No',
         'activity.hoursMode': 'Horas',
         'activity.exactTimes': 'Horas exactas',
         'activity.startTime': 'Hora de inicio',
@@ -443,6 +447,7 @@ function t(key, vars) {
 // language is switched, with no reload. Called once on boot and again
 // every time toggleLanguage() runs.
 function applyTranslations() {
+    try { updateCountHoursBtn('type-count-hours', defaultEntryUntimed); updateCountHoursBtn('modal-count-hours', modalEntryUntimed); } catch (_) {}
     // Re-render dynamic content FIRST - several things (the calendar
     // grid, Today strip, Notes list, Kanban) are rebuilt from scratch
     // with English text baked in at creation time, including this
@@ -517,6 +522,28 @@ let selectedDateStr = formatDateKey(new Date());
 let inputMode = 'simple';
 let defaultEntryType = 'actual'; // Default to Actual when adding block
 let modalEntryType = 'actual';
+// #67 "Count hours" switch: an activity can be Planned or Completed and
+// still not count as time (sick, a mood, a reminder...). Stored as
+// block.untimed = true. Replaces the old third type 'note'.
+let defaultEntryUntimed = false;
+let modalEntryUntimed = false;
+function isUntimed(b) { return !!(b && (b.untimed || b.type === 'note')); }
+function countedHours(b) { return isUntimed(b) ? 0 : (parseFloat(b && b.hours) || 0); }
+function migrateNoteType() {
+    // Old 'note' type -> Completed + no time (nothing is lost)
+    const fix = (b) => { if (b && b.type === 'note') { b.type = 'actual'; b.untimed = true; } };
+    Object.keys(timeData || {}).forEach(k => (timeData[k] || []).forEach(fix));
+    if (typeof backlogItems !== 'undefined' && Array.isArray(backlogItems)) backlogItems.forEach(fix);
+}
+function updateCountHoursBtn(id, untimed) {
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    btn.classList.toggle('off', !!untimed);
+    btn.innerText = t(untimed ? 'activity.countOff' : 'activity.countOn');
+}
+function toggleEntryUntimed() { defaultEntryUntimed = !defaultEntryUntimed; updateCountHoursBtn('type-count-hours', defaultEntryUntimed); }
+function toggleModalUntimed() { modalEntryUntimed = !modalEntryUntimed; updateCountHoursBtn('modal-count-hours', modalEntryUntimed); }
+function setModalUntimed(v) { modalEntryUntimed = !!v; updateCountHoursBtn('modal-count-hours', modalEntryUntimed); }
 let currentRangeFilter = 'day';
 // This table's own Day/Week/Month reference point - deliberately
 // separate from selectedDateStr (the mini calendar's selection), which
@@ -980,6 +1007,7 @@ function renderCategoryManagerDropdown() {
 }
 
 function refreshApp() {
+    if (typeof migrateNoteType === 'function') migrateNoteType(); // #67
     // remove duplicate copies of a chronometer session before drawing anything
     const copiesRemoved = typeof dedupeOverlappingCopies === 'function' && dedupeOverlappingCopies();
     const idsChanged = typeof ensureBlockIds === 'function' && ensureBlockIds();
@@ -1109,7 +1137,7 @@ function getCategoryTotalsForPeriod(rangeType) {
             const type = item.type || 'actual';
             if (type !== 'actual') return;
             const cat = (item.category || 'general').toLowerCase();
-            totals[cat] = (totals[cat] || 0) + (parseFloat(item.hours) || 0);
+            totals[cat] = (totals[cat] || 0) + countedHours(item);
         });
     });
 
@@ -1464,6 +1492,7 @@ function refreshCardStartTimeSuggestion() {
 }
 
 function setEntryType(type) {
+    if (type === 'note') { type = 'actual'; defaultEntryUntimed = true; updateCountHoursBtn('type-count-hours', true); }
     defaultEntryType = type;
     document.getElementById('type-projected')?.classList.toggle('active', type === 'projected');
     document.getElementById('type-actual')?.classList.toggle('active', type === 'actual');
@@ -1471,6 +1500,7 @@ function setEntryType(type) {
 }
 
 function setModalType(type) {
+    if (type === 'note') { type = 'actual'; setModalUntimed(true); }
     modalEntryType = type;
     document.getElementById('modal-type-projected')?.classList.toggle('active', type === 'projected');
     document.getElementById('modal-type-actual')?.classList.toggle('active', type === 'actual');
@@ -1523,7 +1553,8 @@ function addTimeBlock() {
         name,
         hours,
         timeRange,
-        type: defaultEntryType
+        type: defaultEntryType,
+        ...(defaultEntryUntimed ? { untimed: true } : {})
     });
 
     saveData();
@@ -1954,7 +1985,7 @@ function renderCalendar() {
         const dayBlocks = timeData[dateKey] || [];
         const actualHrs = dayBlocks
             .filter(b => (b.type || 'actual') === 'actual')
-            .reduce((sum, b) => sum + (parseFloat(b.hours) || 0), 0);
+            .reduce((sum, b) => sum + countedHours(b), 0);
 
         if (dayBlocks.length > 0) dayEl.classList.add('has-data');
 
@@ -2051,11 +2082,11 @@ function renderDayScheduleStack() {
         // "Logged today" counts only Completed.
         const startOf = (b) => { const m = String(b.timeRange || '').match(/^(\d{1,2}):(\d{2})/); return m ? (+m[1]) * 60 + (+m[2]) : 9999; };
         filtered.sort((a, b) => startOf(a.block) - startOf(b.block));
-        const doneItems = filtered.filter(({ block }) => (block.type || 'actual') === 'actual');
-        const plannedItems = filtered.filter(({ block }) => block.type === 'projected');
+        const doneItems = filtered.filter(({ block }) => (block.type || 'actual') === 'actual' && !isUntimed(block));
+        const plannedItems = filtered.filter(({ block }) => block.type === 'projected' && !isUntimed(block));
         // #59 Notes: on the calendar, but they never count as time
-        const noteItems = filtered.filter(({ block }) => block.type === 'note');
-        const sumHrs = (arr) => arr.reduce((t, { block }) => t + (parseFloat(block.hours) || 0), 0);
+        const noteItems = filtered.filter(({ block }) => isUntimed(block));
+        const sumHrs = (arr) => arr.reduce((t, { block }) => t + countedHours(block), 0);
         const addGroupHeader = (label, hrs, count, kind) => {
             const h = document.createElement('div');
             h.className = 'day-group-header day-group-' + kind;
@@ -2067,7 +2098,7 @@ function renderDayScheduleStack() {
         const ordered = [];
         if (doneItems.length) ordered.push({ header: ['✅ Completed', sumHrs(doneItems), doneItems.length, 'done'] }, ...doneItems);
         if (plannedItems.length) ordered.push({ header: ['🌫️ Planned', sumHrs(plannedItems), plannedItems.length, 'planned'] }, ...plannedItems);
-        if (noteItems.length) ordered.push({ header: ['📝 Notes', 0, noteItems.length, 'notes'] }, ...noteItems);
+        if (noteItems.length) ordered.push({ header: [currentLang === 'es' ? '⏱ Sin horas' : '⏱ No time', 0, noteItems.length, 'notes'] }, ...noteItems);
         ordered.forEach((entry) => {
             if (entry.header) { addGroupHeader(...entry.header); return; }
             const { block, index } = entry;
@@ -2139,7 +2170,7 @@ function renderDayScheduleStack() {
                 blocks.forEach(block => {
                     if ((block.type || 'actual') !== 'actual') return;
                     const cat = block.category || 'General';
-                    categoryTotals[cat] = (categoryTotals[cat] || 0) + (parseFloat(block.hours) || 0);
+                    categoryTotals[cat] = (categoryTotals[cat] || 0) + countedHours(block);
                 });
                 const sortedTotals = Object.entries(categoryTotals).sort((a, b) => b[1] - a[1]);
                 totalsEl.innerHTML = sortedTotals.map(([cat, hrs]) => {
@@ -2158,7 +2189,7 @@ function renderDayScheduleStack() {
 
     const sheetSub = document.getElementById('mobile-sheet-subtitle');
     if (sheetSub) {
-        const fullDayTotal = blocks.filter(b => b.type !== 'note').reduce((s, b) => s + parseFloat(b.hours || 0), 0);
+        const fullDayTotal = blocks.reduce((s, b) => s + countedHours(b), 0);
         sheetSub.innerText = `${fullDayTotal.toFixed(2)} / 24 Hours`;
     }
 }
@@ -2660,7 +2691,7 @@ function renderAnalytics() {
             }
 
             const cat = item.category.toLowerCase() || 'general';
-            const hrs = parseFloat(item.hours) || 0;
+            const hrs = countedHours(item);
 
             catTotals[cat] = (catTotals[cat] || 0) + hrs;
             grandTotal += hrs;
@@ -2731,7 +2762,7 @@ function getCategoryHoursInDateRange(category, start, end) {
             const cat = (item.category || 'general').toLowerCase();
             const type = item.type || 'actual';
             if (cat === category && type === 'actual') {
-                total += parseFloat(item.hours) || 0;
+                total += countedHours(item);
             }
         });
     });
@@ -3057,7 +3088,7 @@ function buildDayColumnEl(dateKey) {
             const color = getCategoryColor(block.category);
 
             const vBlock = document.createElement('div');
-            vBlock.className = `visual-block ${blockType}`;
+            vBlock.className = `visual-block ${blockType}${isUntimed(block) ? ' untimed' : ''}`;
             if (isLiveTimer) {
                 vBlock.classList.add('live-timer-running');
                 vBlock.dataset.timerDate = dateKey;
@@ -3269,7 +3300,7 @@ function buildDayColumnEl(dateKey) {
             });
 
             vBlock.innerHTML = `
-                <div class="visual-block-title">${blockType === 'projected' ? '🌫️ ' : blockType === 'note' ? '📝 ' : ''}${escapeHtml(block.category)}${(block.remind !== undefined && block.remind !== null) ? ` <span class="block-reminder-bell" title="Reminder ${block.remind ? block.remind + ' min before' : 'when it starts'}">🔔</span>` : ''}</div>
+                <div class="visual-block-title">${blockType === 'projected' ? '🌫️ ' : ''}${escapeHtml(block.category)}${(block.remind !== undefined && block.remind !== null) ? ` <span class="block-reminder-bell" title="Reminder ${block.remind ? block.remind + ' min before' : 'when it starts'}">🔔</span>` : ''}</div>
                 <div style="font-size:0.65rem; line-height:1.1;">${escapeHtml(block.name || '')}</div>
                 <div class="visual-block-time">${escapeHtml(block.timeRange)}</div>
                 <div class="resize-handle"></div>
@@ -3653,7 +3684,7 @@ function getSelectedBlockData() {
         const { dateKey, index } = selectedBlockReference;
         const item = timeData[dateKey] && timeData[dateKey][index];
         if (item) {
-            return { category: item.category, name: item.name, hours: getBlockDurationHours(item), type: item.type || 'actual' };
+            return { category: item.category, name: item.name, hours: getBlockDurationHours(item), type: item.type || 'actual', untimed: isUntimed(item) || undefined };
         }
     }
     if (selectedBacklogId) {
@@ -3743,16 +3774,23 @@ function openBlockContextMenu(e, dateKey, index, category, currentType) {
     }
 
     // #62 Offer the two types this activity isn't already
-    const TYPES = { projected: ['🌫️', 'Convert to Planned'], actual: ['🎯', 'Convert to Completed'], note: ['📝', 'Convert to Note'] };
-    const cur = currentType || 'actual';
-    const others = Object.keys(TYPES).filter(t => t !== cur);
-    ['context-type-a', 'context-type-b'].forEach((id, i) => {
-        const btn = document.getElementById(id);
-        if (!btn) return;
-        btn.dataset.type = others[i];
-        btn.querySelector('.ctx-type-icon').innerText = TYPES[others[i]][0];
-        btn.querySelector('.ctx-type-text').innerText = TYPES[others[i]][1];
-    });
+    // #67 One button flips Planned <-> Completed, the other turns hours on/off
+    const blkNow = timeData[dateKey] && timeData[dateKey][index];
+    const cur = (currentType === 'projected') ? 'projected' : 'actual';
+    const es = currentLang === 'es';
+    const btnA = document.getElementById('context-type-a');
+    if (btnA) {
+        btnA.dataset.type = cur === 'projected' ? 'actual' : 'projected';
+        btnA.querySelector('.ctx-type-icon').innerText = cur === 'projected' ? '🎯' : '🌫️';
+        btnA.querySelector('.ctx-type-text').innerText = cur === 'projected' ? (es ? 'Pasar a Completada' : 'Convert to Completed') : (es ? 'Pasar a Planeada' : 'Convert to Planned');
+    }
+    const btnB = document.getElementById('context-type-b');
+    if (btnB) {
+        const un = isUntimed(blkNow);
+        btnB.dataset.type = un ? 'timed' : 'untimed';
+        btnB.querySelector('.ctx-type-icon').innerText = '⏱';
+        btnB.querySelector('.ctx-type-text').innerText = un ? (es ? 'Contar horas' : 'Count hours') : (es ? 'No contar horas' : "Don't count hours");
+    }
 
     menu.style.display = 'block';
 
@@ -3775,7 +3813,10 @@ function setContextBlockType(type) {
     if (!contextBlockInfo || !type) return;
     const { dateKey, index } = contextBlockInfo;
     if (timeData[dateKey] && timeData[dateKey][index]) {
-        timeData[dateKey][index].type = type;
+        const b = timeData[dateKey][index];
+        if (type === 'untimed') b.untimed = true;
+        else if (type === 'timed') { delete b.untimed; if (b.type === 'note') b.type = 'actual'; }
+        else { b.type = type; }
         saveData();
         refreshApp();
     }
@@ -3941,6 +3982,7 @@ function openQuickAddModal(dateKey, hour, clickEvent) {
     const projectGroupAdd = document.getElementById('modal-project-group');
     if (projectGroupAdd) projectGroupAdd.style.display = 'none';
     setModalType(defaultEntryType);
+    setModalUntimed(defaultEntryUntimed);
     hideModalError();
 
     const startH = hour !== undefined ? hour : getNextAvailableHour(dateKey);
@@ -3985,6 +4027,7 @@ function openEditModal(dateKey, index, clickEvent) {
     const projectGroupEdit = document.getElementById('modal-project-group');
     if (projectGroupEdit) projectGroupEdit.style.display = 'none';
     setModalType(item.type || 'actual');
+    setModalUntimed(isUntimed(item));
     hideModalError();
 
     // timeRange is always stored as "HH:MM to HH:MM" (both the simple-hours
@@ -4045,6 +4088,7 @@ function openBacklogEditModal(backlogId, clickEvent) {
     }
 
     setModalType(item.type || 'actual');
+    setModalUntimed(isUntimed(item));
     hideModalError();
 
     // Backlog items only store a duration, not clock times - represent it
@@ -4141,7 +4185,7 @@ function submitQuickAddModal() {
     if (quickAddSlotInfo.mode === 'add') {
         if (dateVal) {
             if (!timeData[dateVal]) timeData[dateVal] = [];
-            timeData[dateVal].push({ category, name, hours, timeRange, type: modalEntryType });
+            timeData[dateVal].push({ category, name, hours, timeRange, type: modalEntryType, ...(modalEntryUntimed ? { untimed: true } : {}) });
             saveData();
         } else {
             backlogItems.push({
@@ -4149,7 +4193,8 @@ function submitQuickAddModal() {
                 category,
                 name,
                 hours,
-                type: modalEntryType
+                type: modalEntryType,
+                ...(modalEntryUntimed ? { untimed: true } : {})
             });
             saveBacklogItems();
         }
@@ -4168,7 +4213,8 @@ function submitQuickAddModal() {
                     category,
                     name,
                     hours,
-                    type: modalEntryType
+                    type: modalEntryType,
+                ...(modalEntryUntimed ? { untimed: true } : {})
                 });
                 localStorage.setItem('flexibleTimeData', JSON.stringify(timeData));
                 localStorage.setItem('backlogItems', JSON.stringify(backlogItems));
@@ -4179,13 +4225,14 @@ function submitQuickAddModal() {
                 const [item] = timeData[dateKey].splice(index, 1);
                 if (timeData[dateKey].length === 0) delete timeData[dateKey];
                 if (!timeData[dateVal]) timeData[dateVal] = [];
-                timeData[dateVal].push({ category, name, hours, timeRange, type: modalEntryType });
+                timeData[dateVal].push({ category, name, hours, timeRange, type: modalEntryType, ...(modalEntryUntimed ? { untimed: true } : {}) });
                 localStorage.setItem('flexibleTimeData', JSON.stringify(timeData));
                 queueCloudSync();
             } else {
                 timeData[dateKey][index].category = category;
                 timeData[dateKey][index].name = name;
                 timeData[dateKey][index].type = modalEntryType;
+                if (modalEntryUntimed) timeData[dateKey][index].untimed = true; else delete timeData[dateKey][index].untimed;
                 timeData[dateKey][index].hours = hours;
                 timeData[dateKey][index].timeRange = timeRange;
                 saveData();
@@ -4203,7 +4250,7 @@ function submitQuickAddModal() {
                 backlogItems = backlogItems.filter(i => i.id !== backlogId);
                 if (selectedBacklogId === backlogId) selectedBacklogId = null;
                 if (!timeData[dateVal]) timeData[dateVal] = [];
-                timeData[dateVal].push({ category, name, hours, timeRange, type: modalEntryType });
+                timeData[dateVal].push({ category, name, hours, timeRange, type: modalEntryType, ...(modalEntryUntimed ? { untimed: true } : {}) });
                 localStorage.setItem('flexibleTimeData', JSON.stringify(timeData));
                 localStorage.setItem('backlogItems', JSON.stringify(backlogItems));
                 queueCloudSync();
@@ -4212,6 +4259,7 @@ function submitQuickAddModal() {
                 item.category = category;
                 item.name = name;
                 item.type = modalEntryType;
+                if (modalEntryUntimed) item.untimed = true; else delete item.untimed;
                 item.hours = Math.round(hours * 100) / 100;
                 const projectSelect = document.getElementById('modal-project-select');
                 if (projectSelect) item.project = projectSelect.value || null;
@@ -4965,7 +5013,7 @@ function renderBacklogList() {
         const heightPx = Math.max(durationHrs * 40, 18);
 
         const block = document.createElement('div');
-        block.className = `visual-block backlog-block ${item.type || 'actual'}`;
+        block.className = `visual-block backlog-block ${item.type || 'actual'}${isUntimed(item) ? ' untimed' : ''}`;
         if (selectedBacklogId === item.id) block.classList.add('selected-block');
         // #58 Readable cards: as tall as their text needs (never shorter
         // than their hours), stacked one under the other.
@@ -4977,7 +5025,7 @@ function renderBacklogList() {
         block.dataset.backlogId = item.id;
 
         block.innerHTML = `
-            <div class="visual-block-title">${item.type === 'projected' ? '🌫️ ' : item.type === 'note' ? '📝 ' : ''}${escapeHtml(item.category)}</div>
+            <div class="visual-block-title">${item.type === 'projected' ? '🌫️ ' : ''}${escapeHtml(item.category)}</div>
             ${item.name ? `<div style="font-size:0.65rem; line-height:1.1;">${escapeHtml(item.name)}</div>` : ''}
             <div class="visual-block-time">${item.hours} hr${item.hours == 1 ? '' : 's'}</div>
             <div class="resize-handle"></div>
@@ -12628,7 +12676,7 @@ function renderActivityInsights() {
             const k = cat.toLowerCase();
             if (!groups[k]) groups[k] = { cat, days: new Set(), hours: 0, notes: 0 };
             groups[k].days.add(d.getTime());
-            if (b.type === 'note') groups[k].notes++; else groups[k].hours += parseFloat(b.hours) || 0;
+            if (isUntimed(b)) groups[k].notes++; else groups[k].hours += countedHours(b);
             if (!earliest || d < earliest) earliest = d;
         });
     });

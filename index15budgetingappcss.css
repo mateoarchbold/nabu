@@ -6971,10 +6971,21 @@ body.calendar-locked #matrix-grid .matrix-day-col * { pointer-events: none !impo
 .ins-empty { color: var(--text-muted); font-size: 0.85rem; padding: 12px 0; }
 
 /* #66 Notes look see-through (light tint + colored outline), not solid like Completed */
-.visual-block.note {
+.visual-block.note, .visual-block.untimed {
     background: color-mix(in srgb, var(--block-color, #888) 14%, var(--card-bg)) !important;
     border: 2px solid var(--block-color, #888) !important;
     box-shadow: none !important;
     opacity: 1 !important;
 }
-.visual-block.note, .visual-block.note * { color: var(--text) !important; text-shadow: none !important; }
+.visual-block.note, .visual-block.note *, .visual-block.untimed, .visual-block.untimed * { color: var(--text) !important; text-shadow: none !important; }
+
+/* #67 No-time + Planned: still see-through, dashed outline */
+.visual-block.untimed.projected { border-style: dashed !important; opacity: 0.8 !important; }
+/* #67 Count hours switch */
+.count-hours-btn {
+    display: block; width: 100%; margin: 6px 0 10px; padding: 9px 12px;
+    border-radius: 10px; border: 1px solid var(--border-color);
+    background: var(--input-bg); color: var(--text); font: inherit; font-weight: 600;
+    cursor: pointer; text-align: center;
+}
+.count-hours-btn.off { border-style: dashed; color: var(--text-muted); }
