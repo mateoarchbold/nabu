@@ -9357,6 +9357,10 @@ async function handleAuthSession(session) {
     if (!currentUser) {
         unsubscribeFromRealtimeSync();
         setProStatus(null);
+        // #69 Not logged in: wipe anything painted from the last account.
+        // (If this was only a momentary hiccup, the real login event that
+        // follows loads the account again.)
+        clearScreenForGuest(!hasStoredLogin());
         return;
     }
     refreshProStatus(); // in the background - never delays loading your data
@@ -10584,10 +10588,37 @@ let didInitialBoot = false;
 // one is still in flight. If the account logged out or switched since
 // the cache was written, the real fetch corrects it a moment later
 // exactly like it always did.
+// #69 True only if this browser still holds a login (Supabase keeps it
+// under a key like "sb-<project>-auth-token").
+function hasStoredLogin() {
+    try {
+        for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i) || '';
+            if (k.startsWith('sb-') && k.endsWith('-auth-token') && localStorage.getItem(k)) return true;
+        }
+    } catch (_) {}
+    return false;
+}
+// #69 Not logged in = blank screen. Clears everything shown on screen
+// (the account's data stays safe in the cloud).
+function clearScreenForGuest(forgetCache) {
+    timeData = {}; backlogItems = []; categoryGoals = {}; customCategoryColors = {};
+    notesData = []; notesNotebooks = []; boardProjects = []; trashedItems = []; hiddenCategories = [];
+    try { currentNoteId = null; } catch (_) {}
+    if (forgetCache) {
+        try {
+            const last = localStorage.getItem('lastCloudUserId');
+            if (last) localStorage.removeItem('cloudCache_' + last);
+            localStorage.removeItem('lastCloudUserId');
+        } catch (_) {}
+    }
+}
+
 function hydrateInstantlyFromLastKnownCache() {
     try {
         const lastUserId = localStorage.getItem('lastCloudUserId');
         if (!lastUserId) return;
+        if (!hasStoredLogin()) { clearScreenForGuest(true); return; } // #69 logged out: never show the old account
         const cached = localStorage.getItem('cloudCache_' + lastUserId);
         if (!cached) return;
         const data = JSON.parse(cached);
