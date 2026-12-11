@@ -999,6 +999,7 @@ function refreshApp() {
     renderGoals();
     renderMobileCategoryOptions();
     renderCategoryStats();
+    if (typeof renderActivityInsights === 'function') renderActivityInsights();
     renderNotesList();
     refreshAllCategoryDropdowns();
     activeLiveTimerRef = findActiveLiveTimer();
@@ -3740,28 +3741,44 @@ function openBlockContextMenu(e, dateKey, index, category, currentType) {
         remText.innerText = (r === undefined || r === null) ? 'Add reminder' : `Reminder: ${r ? r + ' min before' : 'at start'}`;
     }
 
-    const planeText = document.getElementById('context-plane-text');
-    const planeIcon = document.getElementById('context-plane-icon');
-    if (planeText && planeIcon) {
-        if (currentType === 'projected') {
-            planeText.innerText = 'Convert to Completed';
-            planeIcon.innerText = '🎯';
-        } else {
-            planeText.innerText = 'Convert to Planned';
-            planeIcon.innerText = '🌫️';
-        }
-    }
+    // #62 Offer the two types this activity isn't already
+    const TYPES = { projected: ['🌫️', 'Convert to Planned'], actual: ['🎯', 'Convert to Completed'], note: ['📝', 'Convert to Note'] };
+    const cur = currentType || 'actual';
+    const others = Object.keys(TYPES).filter(t => t !== cur);
+    ['context-type-a', 'context-type-b'].forEach((id, i) => {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        btn.dataset.type = others[i];
+        btn.querySelector('.ctx-type-icon').innerText = TYPES[others[i]][0];
+        btn.querySelector('.ctx-type-text').innerText = TYPES[others[i]][1];
+    });
 
     menu.style.display = 'block';
 
-    let left = e.clientX;
-    let top = e.clientY;
+    // #62 Always fully on screen: measure the real menu size and keep it
+    // inside the window (scrolls inside itself if the screen is short).
+    const margin = 10;
+    content.style.maxHeight = `${window.innerHeight - margin * 2}px`;
+    content.style.overflowY = 'auto';
+    const w = content.offsetWidth || 240, hgt = content.offsetHeight || 300;
+    const pt = (e.changedTouches && e.changedTouches[0]) || (e.touches && e.touches[0]) || e;
+    const cx = Number.isFinite(pt.clientX) ? pt.clientX : (window.innerWidth - w) / 2;
+    const cy = Number.isFinite(pt.clientY) ? pt.clientY : (window.innerHeight - hgt) / 2;
+    let left = Math.min(cx, window.innerWidth - w - margin);
+    let top = Math.min(cy, window.innerHeight - hgt - margin);
+    content.style.left = `${Math.max(margin, left)}px`;
+    content.style.top = `${Math.max(margin, top)}px`;
+}
 
-    if (left + 240 > window.innerWidth) left = window.innerWidth - 250;
-    if (top + 280 > window.innerHeight) top = window.innerHeight - 290;
-
-    content.style.left = `${Math.max(10, left)}px`;
-    content.style.top = `${Math.max(10, top)}px`;
+function setContextBlockType(type) {
+    if (!contextBlockInfo || !type) return;
+    const { dateKey, index } = contextBlockInfo;
+    if (timeData[dateKey] && timeData[dateKey][index]) {
+        timeData[dateKey][index].type = type;
+        saveData();
+        refreshApp();
+    }
+    closeBlockContextMenu();
 }
 
 function closeBlockContextMenu() {
@@ -12535,3 +12552,133 @@ document.addEventListener('touchstart', (e) => {
     if (grid.scrollTop <= 0) grid.scrollTop = 1;
     else if (grid.scrollTop >= max) grid.scrollTop = max - 1;
 }, { passive: true });
+
+
+// #64 Calendar lock (view only). Remembered on this device.
+function applyCalendarLock(locked) {
+    document.body.classList.toggle('calendar-locked', locked);
+    const btn = document.getElementById('calendar-lock-btn');
+    if (btn) {
+        btn.textContent = locked ? '🔒' : '🔓';
+        btn.classList.toggle('locked', locked);
+        btn.title = locked ? 'Calendar locked - tap to unlock' : 'Lock calendar (view only)';
+    }
+}
+function toggleCalendarLock() {
+    const locked = !document.body.classList.contains('calendar-locked');
+    applyCalendarLock(locked);
+    try { localStorage.setItem('nabuCalendarLocked', locked ? '1' : '0'); } catch (_) {}
+    if (typeof showSaveToast === 'function') showSaveToast(locked ? '🔒 Calendar locked - view only' : '🔓 Calendar unlocked');
+}
+function updateCalendarLockBtn() {
+    const btn = document.getElementById('calendar-lock-btn');
+    if (!btn) return;
+    const onPhone = typeof isMobileNavViewport === 'function' && isMobileNavViewport();
+    btn.style.display = (!onPhone || currentMobileSection === 'plan') ? '' : 'none';
+}
+(function initCalendarLock() {
+    let saved = false;
+    try { saved = localStorage.getItem('nabuCalendarLocked') === '1'; } catch (_) {}
+    applyCalendarLock(saved);
+    const original = setMobileSection;
+    setMobileSection = function () { const r = original.apply(this, arguments); updateCalendarLockBtn(); return r; };
+    updateCalendarLockBtn();
+    window.addEventListener('resize', updateCalendarLockBtn);
+})();
+
+
+// #65 "How often": counts how many times each category happened (days in
+// a row = one time), how often on average, and when it last happened.
+let insightsRange = 'year';
+let insightsShowAll = false;
+const insightsOpen = new Set();
+function setInsightsRange(r) {
+    insightsRange = r;
+    document.querySelectorAll('[data-ins-range]').forEach(b => b.classList.toggle('active', String(b.dataset.insRange) === String(r)));
+    renderActivityInsights();
+}
+function toggleInsightRow(key) {
+    if (insightsOpen.has(key)) insightsOpen.delete(key); else insightsOpen.add(key);
+    renderActivityInsights();
+}
+function renderActivityInsights() {
+    const list = document.getElementById('insights-list');
+    if (!list) return;
+    const DAY = 86400000;
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    let start;
+    if (insightsRange === 'year') start = new Date(today.getFullYear(), 0, 1);
+    else if (insightsRange === 'all') start = null;
+    else start = new Date(today.getTime() - insightsRange * DAY);
+    const q = ((document.getElementById('insights-search') || {}).value || '').trim().toLowerCase();
+
+    const groups = {}; // category -> { days:Set, hours, color }
+    let earliest = null;
+    Object.keys(timeData).forEach(dateKey => {
+        const p = dateKey.split('-'); if (p.length !== 3) return;
+        const d = new Date(+p[0], +p[1] - 1, +p[2]);
+        if (start && d < start) return;
+        if (d > today) return;
+        (timeData[dateKey] || []).forEach(b => {
+            if (b.type === 'projected') return;
+            const cat = (b.category || 'General').trim();
+            if (q && !cat.toLowerCase().includes(q) && !(b.name || '').toLowerCase().includes(q)) return;
+            const k = cat.toLowerCase();
+            if (!groups[k]) groups[k] = { cat, days: new Set(), hours: 0, notes: 0 };
+            groups[k].days.add(d.getTime());
+            if (b.type === 'note') groups[k].notes++; else groups[k].hours += parseFloat(b.hours) || 0;
+            if (!earliest || d < earliest) earliest = d;
+        });
+    });
+
+    const rows = Object.entries(groups).map(([k, g]) => {
+        const days = [...g.days].sort((a, b) => a - b);
+        const eps = [];
+        days.forEach(t => {
+            const last = eps[eps.length - 1];
+            if (last && t - last.end <= DAY) last.end = t; else eps.push({ start: t, end: t });
+        });
+        const gaps = eps.slice(1).map((e, i) => (e.start - eps[i].start) / DAY);
+        const avg = gaps.length ? Math.round(gaps.reduce((s, x) => s + x, 0) / gaps.length) : null;
+        const lastAgo = Math.round((today - eps[eps.length - 1].end) / DAY);
+        return { k, ...g, days, eps, avg, lastAgo };
+    }).sort((a, b) => b.eps.length - a.eps.length || b.days.length - a.days.length);
+
+    if (!rows.length) { list.innerHTML = `<div class="ins-empty">${q ? 'Nothing found for “' + escapeHtml(q) + '”.' : 'No activities in this period yet.'}</div>`; return; }
+
+    const rangeStart = start || earliest || today;
+    const span = Math.max(1, (today - rangeStart) / DAY);
+    const fmt = t => { const d = new Date(t); return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
+    const agoText = n => n === 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`;
+    const shown = insightsShowAll ? rows : rows.slice(0, 10);
+
+    list.innerHTML = shown.map(r => {
+        const color = getCategoryColor(r.cat);
+        const times = r.eps.length;
+        const parts = [`${r.days.length} day${r.days.length === 1 ? '' : 's'}`];
+        if (r.avg) parts.push(`about every ${r.avg} days`);
+        parts.push(`last ${agoText(r.lastAgo)}`);
+        if (r.hours) parts.push(`${r.hours.toFixed(r.hours % 1 ? 1 : 0)}h logged`);
+        let detail = '';
+        if (insightsOpen.has(r.k)) {
+            const ticks = r.eps.map(e => {
+                const x = ((e.start - rangeStart) / DAY) / span * 100;
+                const w = Math.max(0.6, ((e.end - e.start) / DAY + 1) / span * 100);
+                return `<rect x="${x.toFixed(2)}%" y="6" width="${w.toFixed(2)}%" height="22" rx="1.5" fill="${color}"/>`;
+            }).join('');
+            const eps = r.eps.slice().reverse().map(e => {
+                const n = Math.round((e.end - e.start) / DAY) + 1;
+                return `<span class="ins-ep">${fmt(e.start)}${n > 1 ? '–' + fmt(e.end) + ' · ' + n + 'd' : ''}</span>`;
+            }).join('');
+            detail = `<div class="ins-detail"><svg class="ins-timeline" role="img" aria-label="When it happened"><rect x="0" y="16" width="100%" height="2" fill="var(--border-color)"/>${ticks}</svg>
+                <div style="display:flex;justify-content:space-between;font-size:0.72rem;color:var(--text-muted);margin:-4px 0 10px;"><span>${fmt(rangeStart)}</span><span>today</span></div>
+                <div class="ins-episodes">${eps}</div></div>`;
+        }
+        return `<div class="ins-row${insightsOpen.has(r.k) ? ' open' : ''}">
+            <div class="ins-head" onclick="toggleInsightRow('${r.k.replace(/'/g, "\\'")}')">
+                <div class="ins-name"><span class="ins-dot" style="background:${color}"></span><span>${escapeHtml(r.cat)}</span></div>
+                <div class="ins-count">${times} time${times === 1 ? '' : 's'}</div>
+                <div class="ins-sub">${parts.join(' · ')}</div>
+            </div>${detail}</div>`;
+    }).join('') + (rows.length > 10 ? `<button class="ins-more" onclick="insightsShowAll=!insightsShowAll;renderActivityInsights()">${insightsShowAll ? 'Show less' : 'Show all ' + rows.length}</button>` : '');
+}

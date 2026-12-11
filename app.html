@@ -20,7 +20,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <!-- fonts load without blocking the first paint -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261211c">
+    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261211d">
     <!-- MP3 encoder for voice notes (smaller files). If it fails to load, voice notes are saved as WAV like before. -->
     <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js" defer></script>
     <!-- Paddle (payments) - loads in the background, never blocks the app -->
@@ -651,6 +651,25 @@
             </div>
         </details>
 
+        <!-- #65 SECTION: ACTIVITY INSIGHTS - how often things happen
+             (e.g. "Sick: 17 times this year, about every 21 days").
+             Counts Completed activities and Notes, not Planned ones. -->
+        <details class="details-section" open data-mobile-section="stats" id="insights-section">
+            <summary class="details-summary">
+                <span><svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span>How often</span></span>
+            </summary>
+            <div class="details-content">
+                <div class="range-bar" style="margin-bottom:12px;">
+                    <button class="range-btn" data-ins-range="90" onclick="setInsightsRange(90)">3 months</button>
+                    <button class="range-btn active" data-ins-range="year" onclick="setInsightsRange('year')">This year</button>
+                    <button class="range-btn" data-ins-range="all" onclick="setInsightsRange('all')">All time</button>
+                </div>
+                <input type="search" id="insights-search" class="insights-search" placeholder="Search a category or a word (e.g. sick, throat)" oninput="renderActivityInsights()">
+                <div id="insights-list" class="insights-list"></div>
+                <div class="insights-foot">Counts completed activities and notes (not planned ones). Days in a row count as one time.</div>
+            </div>
+        </details>
+
         <!-- SECTION: GOAL TRACKING (own collapsible section) -->
         <details class="details-section" open data-mobile-section="stats" id="goals-section">
             <summary class="details-summary">
@@ -924,9 +943,14 @@
 
                 <hr class="context-divider">
 
-                <button class="context-menu-item" onclick="toggleContextBlockPlane()">
-                    <span style="font-size: 1rem;" id="context-plane-icon">🎯</span>
-                    <span id="context-plane-text">Convert to Completed</span>
+                <!-- #62 Convert to either of the two other types (Planned / Completed / Note) -->
+                <button class="context-menu-item" id="context-type-a" onclick="setContextBlockType(this.dataset.type)">
+                    <span style="font-size: 1rem;" class="ctx-type-icon">🎯</span>
+                    <span class="ctx-type-text">Convert to Completed</span>
+                </button>
+                <button class="context-menu-item" id="context-type-b" onclick="setContextBlockType(this.dataset.type)">
+                    <span style="font-size: 1rem;" class="ctx-type-icon">📝</span>
+                    <span class="ctx-type-text">Convert to Note</span>
                 </button>
 
                 <hr class="context-divider">
@@ -1234,6 +1258,8 @@
                  "Ghost" styled (outline only, no solid fill) so it reads
                  as secondary next to undo/redo rather than competing
                  with them for attention. -->
+            <!-- #64 Lock the big calendar: view and scroll only, nothing can be moved or created by accident -->
+            <button type="button" class="mobile-global-undo-btn calendar-lock-btn" id="calendar-lock-btn" onclick="toggleCalendarLock()" title="Lock calendar (view only)" style="display:none;">🔓</button>
             <button type="button" class="mobile-global-undo-btn ghost-save-btn" id="ghost-save-btn" onclick="manualSave()" title="Save now">💾</button>
             <button type="button" class="mobile-global-undo-btn" id="mobile-global-undo-btn" onclick="handleGlobalUndoClick()" title="Undo last action" disabled>↺</button>
             <button type="button" class="mobile-global-undo-btn" id="mobile-global-redo-btn" onclick="handleGlobalRedoClick()" title="Redo" disabled>↻</button>
@@ -1379,6 +1405,6 @@
 
     <!-- account system: loaded here (not in <head>) so the page can paint first -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="index15budgetingappjs.js?v=20261211c"></script>
+    <script src="index15budgetingappjs.js?v=20261211d"></script>
 </body>
 </html>
