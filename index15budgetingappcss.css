@@ -3573,6 +3573,11 @@ summary.details-summary:hover {
 .backlog-drawer .visual-block.backlog-block {
     cursor: grab;
 }
+/* #58 Pending list: readable cards, full text, list scrolls */
+#backlog-block-list.backlog-readable { display: flex; flex-direction: column; gap: 4px; padding: 4px 0; }
+#backlog-block-list.backlog-readable .visual-block.backlog-block { position: relative; left: auto; right: auto; top: auto; margin: 0 4px; height: auto; flex-shrink: 0; }
+#backlog-block-list.backlog-readable .visual-block.backlog-block > div:not(.resize-handle) { white-space: normal; overflow: visible; display: block; -webkit-line-clamp: unset; }
+#backlog-block-list.backlog-readable .visual-block-title { padding-right: 18px; }
 
 .backlog-drawer .visual-block.backlog-block:active {
     cursor: grabbing;
@@ -5298,6 +5303,10 @@ body.timer-page-locked {
     height: 100vh;
     height: 100dvh;
 }
+/* #60 iPhone: keep the Today calendar's scroll inside it, so reaching
+   the top/bottom never hands the swipe to the (locked) page and freezes */
+html:has(body.timer-page-locked) { overflow: hidden; }
+#timer-page-bottom .today-strip-grid { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 
 /* Tab-controlled sections are plain <details open> elements under the
    hood, so their <summary> is still technically clickable - without

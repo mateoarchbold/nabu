@@ -20,7 +20,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <!-- fonts load without blocking the first paint -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261211b">
+    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261211c">
     <!-- MP3 encoder for voice notes (smaller files). If it fails to load, voice notes are saved as WAV like before. -->
     <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js" defer></script>
     <!-- Paddle (payments) - loads in the background, never blocks the app -->
@@ -499,6 +499,7 @@
                 <div class="toggle-container">
                     <button class="toggle-btn" id="type-projected" onclick="setEntryType('projected')" data-i18n="activity.planned">🌫️ Planned</button>
                     <button class="toggle-btn active" id="type-actual" onclick="setEntryType('actual')" data-i18n="activity.completed">🎯 Completed</button>
+                    <button class="toggle-btn" id="type-note" onclick="setEntryType('note')" data-i18n="activity.note" title="Shows on the calendar but doesn't count as time">📝 Note</button>
                 </div>
 
                 <div class="toggle-container">
@@ -1123,6 +1124,7 @@
                 <div class="toggle-container">
                     <button id="modal-type-projected" class="toggle-btn" onclick="setModalType('projected')" data-i18n="activity.planned">🌫️ Planned</button>
                     <button id="modal-type-actual" class="toggle-btn active" onclick="setModalType('actual')" data-i18n="activity.completed">🎯 Completed</button>
+                    <button id="modal-type-note" class="toggle-btn" onclick="setModalType('note')" data-i18n="activity.note" title="Shows on the calendar but doesn't count as time">📝 Note</button>
                 </div>
 
                 <div class="toggle-container">
@@ -1377,6 +1379,6 @@
 
     <!-- account system: loaded here (not in <head>) so the page can paint first -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="index15budgetingappjs.js?v=20261211b"></script>
+    <script src="index15budgetingappjs.js?v=20261211c"></script>
 </body>
 </html>

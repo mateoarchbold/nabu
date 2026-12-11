@@ -90,6 +90,7 @@ const LANG_STRINGS = {
         'common.clickToExpand': 'Click to expand / collapse',
         'activity.planned': '🌫️ Planned',
         'activity.completed': '🎯 Completed',
+        'activity.note': '📝 Note',
         'activity.hoursMode': 'Hours',
         'activity.exactTimes': 'Exact Times',
         'activity.startTime': 'Start Time',
@@ -273,6 +274,7 @@ const LANG_STRINGS = {
         'common.clickToExpand': 'Toca para expandir / colapsar',
         'activity.planned': '🌫️ Planeado',
         'activity.completed': '🎯 Completado',
+        'activity.note': '📝 Nota',
         'activity.hoursMode': 'Horas',
         'activity.exactTimes': 'Horas exactas',
         'activity.startTime': 'Hora de inicio',
@@ -1464,12 +1466,14 @@ function setEntryType(type) {
     defaultEntryType = type;
     document.getElementById('type-projected')?.classList.toggle('active', type === 'projected');
     document.getElementById('type-actual')?.classList.toggle('active', type === 'actual');
+    document.getElementById('type-note')?.classList.toggle('active', type === 'note');
 }
 
 function setModalType(type) {
     modalEntryType = type;
     document.getElementById('modal-type-projected')?.classList.toggle('active', type === 'projected');
     document.getElementById('modal-type-actual')?.classList.toggle('active', type === 'actual');
+    document.getElementById('modal-type-note')?.classList.toggle('active', type === 'note');
 }
 
 // Mirrors setMode() for the main Log Time card, but for the popup
@@ -2046,8 +2050,10 @@ function renderDayScheduleStack() {
         // "Logged today" counts only Completed.
         const startOf = (b) => { const m = String(b.timeRange || '').match(/^(\d{1,2}):(\d{2})/); return m ? (+m[1]) * 60 + (+m[2]) : 9999; };
         filtered.sort((a, b) => startOf(a.block) - startOf(b.block));
-        const doneItems = filtered.filter(({ block }) => block.type !== 'projected');
+        const doneItems = filtered.filter(({ block }) => (block.type || 'actual') === 'actual');
         const plannedItems = filtered.filter(({ block }) => block.type === 'projected');
+        // #59 Notes: on the calendar, but they never count as time
+        const noteItems = filtered.filter(({ block }) => block.type === 'note');
         const sumHrs = (arr) => arr.reduce((t, { block }) => t + (parseFloat(block.hours) || 0), 0);
         const addGroupHeader = (label, hrs, count, kind) => {
             const h = document.createElement('div');
@@ -2060,6 +2066,7 @@ function renderDayScheduleStack() {
         const ordered = [];
         if (doneItems.length) ordered.push({ header: ['✅ Completed', sumHrs(doneItems), doneItems.length, 'done'] }, ...doneItems);
         if (plannedItems.length) ordered.push({ header: ['🌫️ Planned', sumHrs(plannedItems), plannedItems.length, 'planned'] }, ...plannedItems);
+        if (noteItems.length) ordered.push({ header: ['📝 Notes', 0, noteItems.length, 'notes'] }, ...noteItems);
         ordered.forEach((entry) => {
             if (entry.header) { addGroupHeader(...entry.header); return; }
             const { block, index } = entry;
@@ -2150,7 +2157,7 @@ function renderDayScheduleStack() {
 
     const sheetSub = document.getElementById('mobile-sheet-subtitle');
     if (sheetSub) {
-        const fullDayTotal = blocks.reduce((s, b) => s + parseFloat(b.hours || 0), 0);
+        const fullDayTotal = blocks.filter(b => b.type !== 'note').reduce((s, b) => s + parseFloat(b.hours || 0), 0);
         sheetSub.innerText = `${fullDayTotal.toFixed(2)} / 24 Hours`;
     }
 }
@@ -3260,7 +3267,7 @@ function buildDayColumnEl(dateKey) {
             });
 
             vBlock.innerHTML = `
-                <div class="visual-block-title">${blockType === 'projected' ? '🌫️ ' : ''}${escapeHtml(block.category)}${(block.remind !== undefined && block.remind !== null) ? ` <span class="block-reminder-bell" title="Reminder ${block.remind ? block.remind + ' min before' : 'when it starts'}">🔔</span>` : ''}</div>
+                <div class="visual-block-title">${blockType === 'projected' ? '🌫️ ' : blockType === 'note' ? '📝 ' : ''}${escapeHtml(block.category)}${(block.remind !== undefined && block.remind !== null) ? ` <span class="block-reminder-bell" title="Reminder ${block.remind ? block.remind + ' min before' : 'when it starts'}">🔔</span>` : ''}</div>
                 <div style="font-size:0.65rem; line-height:1.1;">${escapeHtml(block.name || '')}</div>
                 <div class="visual-block-time">${escapeHtml(block.timeRange)}</div>
                 <div class="resize-handle"></div>
@@ -3334,47 +3341,7 @@ function buildDayColumnEl(dateKey) {
         nowLine.innerHTML = '<span class="calendar-now-line-label"></span>';
         dayCol.appendChild(nowLine);
 
-        // "Fill Gap" - if there's unlogged time between whatever was
-        // last entered and right now (e.g. logged 3-4, it's now 7, and
-        // you know you've just been doing one thing that whole time),
-        // this is the one-button way to say so - opens the normal Add
-        // Activity modal already pre-filled with that exact gap's start
-        // and end time, so only category/notes are left to type in.
-        const now = new Date();
-        const nowMinutes = now.getHours() * 60 + now.getMinutes();
-        const lastEndMinutes = getLatestActualBlockEndMinutes(dateKey);
-        const gapMinutes = nowMinutes - lastEndMinutes;
-        if (gapMinutes >= 10) { // ignore tiny/noise gaps under 10 min - not worth a button for those
-            const gapZone = document.createElement('div');
-            gapZone.className = 'calendar-fill-gap-zone';
-            gapZone.style.top = `${(lastEndMinutes / 60) * 40}px`;
-            gapZone.style.height = `${Math.max((gapMinutes / 60) * 40, 20)}px`;
-
-            const gapBtn = document.createElement('button');
-            gapBtn.type = 'button';
-            gapBtn.className = 'calendar-fill-gap-btn';
-            const gapLabel = gapMinutes >= 60 ? `${(gapMinutes / 60).toFixed(1)}h` : `${gapMinutes}m`;
-            gapBtn.title = `Fill gap (${gapLabel})`;
-            gapBtn.innerHTML = '<span>+</span>';
-
-            // A single, direct tap/click always works now - the earlier
-            // two-step "hold to reveal, then tap to confirm" was proving
-            // unreliable on real devices, so this trades a little of the
-            // original "completely invisible until hovered" look (see
-            // .calendar-fill-gap-btn in the CSS - it now stays faintly
-            // visible by default on touch) for something that just
-            // works on the first try every time.
-            const activate = (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                openGapFillModal(dateKey, lastEndMinutes, nowMinutes);
-            };
-            gapBtn.addEventListener('click', activate);
-            gapBtn.addEventListener('touchend', activate);
-            gapZone.appendChild(gapBtn);
-
-            dayCol.appendChild(gapZone);
-        }
+        // #61 The "Fill gap" + button that used to sit here was removed.
     }
 
     return dayCol;
@@ -4954,11 +4921,14 @@ function renderBacklogList() {
     list.innerHTML = '';
 
     // 24 hourly background slots, identical look to a calendar day column
-    for (let h = 0; h < 24; h++) {
+    // (#58: only when the list is empty - with items, the cards are
+    // stacked as a normal list so each one is tall enough to read)
+    if (drawerItems.length === 0) for (let h = 0; h < 24; h++) {
         const slot = document.createElement('div');
         slot.className = 'matrix-slot';
         list.appendChild(slot);
     }
+    list.classList.toggle('backlog-readable', drawerItems.length > 0);
 
     if (drawerItems.length === 0) {
         const empty = document.createElement('div');
@@ -4979,15 +4949,16 @@ function renderBacklogList() {
         const block = document.createElement('div');
         block.className = `visual-block backlog-block ${item.type || 'actual'}`;
         if (selectedBacklogId === item.id) block.classList.add('selected-block');
-        block.style.top = `${cursorTop}px`;
-        block.style.height = `${heightPx}px`;
+        // #58 Readable cards: as tall as their text needs (never shorter
+        // than their hours), stacked one under the other.
+        block.style.minHeight = `${heightPx}px`;
         block.style.backgroundColor = color;
         block.style.cursor = 'grab';
         block.draggable = true;
         block.dataset.backlogId = item.id;
 
         block.innerHTML = `
-            <div class="visual-block-title">${item.type === 'projected' ? '🌫️ ' : ''}${escapeHtml(item.category)}</div>
+            <div class="visual-block-title">${item.type === 'projected' ? '🌫️ ' : item.type === 'note' ? '📝 ' : ''}${escapeHtml(item.category)}</div>
             ${item.name ? `<div style="font-size:0.65rem; line-height:1.1;">${escapeHtml(item.name)}</div>` : ''}
             <div class="visual-block-time">${item.hours} hr${item.hours == 1 ? '' : 's'}</div>
             <div class="resize-handle"></div>
@@ -5056,14 +5027,14 @@ function renderBacklogList() {
                 const deltaY = moveEvt.clientY - startY;
                 const rawMins = ((startHeight + deltaY) / 40) * 60;
                 const snappedMins = Math.max(15, Math.round(rawMins / 15) * 15);
-                block.style.height = `${(snappedMins / 60) * 40}px`;
+                block.style.minHeight = `${(snappedMins / 60) * 40}px`;
             };
 
             const onMouseUp = () => {
                 document.removeEventListener('mousemove', onMouseMove);
                 document.removeEventListener('mouseup', onMouseUp);
                 block.draggable = true;
-                resizeBacklogItem(item.id, parseFloat(block.style.height) / 40);
+                resizeBacklogItem(item.id, parseFloat(block.style.minHeight) / 40);
             };
 
             document.addEventListener('mousemove', onMouseMove);
@@ -5088,7 +5059,7 @@ function renderBacklogList() {
 
     // Keep the strip tall enough to hold every stacked item (never shorter
     // than a full 24hr calendar column) so nothing overlaps or gets clipped.
-    list.style.minHeight = `${Math.max(cursorTop, 24 * 40)}px`;
+    list.style.minHeight = '';
 }
 
 // Wire the drawer itself as a drop target so calendar activities dragged in
@@ -12550,3 +12521,17 @@ window.addEventListener('load', () => {
     history.replaceState(null, '', location.pathname + location.search);
     setTimeout(() => { if (!currentUser) openAuthModal(); }, 1800);
 });
+
+
+// #60 iPhone fix for the Today calendar on the phone Timer page: when its
+// scroll sits exactly at the very top or bottom, iOS can give the next
+// swipe to the locked page instead, so the calendar seems stuck. Keeping
+// it 1px away from the edges whenever a touch starts prevents that.
+document.addEventListener('touchstart', (e) => {
+    const grid = e.target && e.target.closest && e.target.closest('#timer-page-bottom .today-strip-grid');
+    if (!grid) return;
+    const max = grid.scrollHeight - grid.clientHeight;
+    if (max <= 2) return;
+    if (grid.scrollTop <= 0) grid.scrollTop = 1;
+    else if (grid.scrollTop >= max) grid.scrollTop = max - 1;
+}, { passive: true });
