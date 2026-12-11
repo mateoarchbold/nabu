@@ -6970,17 +6970,12 @@ body.calendar-locked #matrix-grid .matrix-day-col * { pointer-events: none !impo
 .insights-foot { color: var(--text-muted); font-size: 0.75rem; margin-top: 10px; }
 .ins-empty { color: var(--text-muted); font-size: 0.85rem; padding: 12px 0; }
 
-/* #66 Notes look see-through (light tint + colored outline), not solid like Completed */
+/* #72 "Don't count hours" looks exactly like Planned (faded + dashed) */
 .visual-block.note, .visual-block.untimed {
-    background: color-mix(in srgb, var(--block-color, #888) 14%, var(--card-bg)) !important;
-    border: 2px solid var(--block-color, #888) !important;
-    box-shadow: none !important;
-    opacity: 1 !important;
+    opacity: 0.55 !important;
+    border: 2px dashed rgba(255, 255, 255, 0.8) !important;
+    box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.2) !important;
 }
-.visual-block.note, .visual-block.note *, .visual-block.untimed, .visual-block.untimed * { color: var(--text) !important; text-shadow: none !important; }
-
-/* #67 No-time + Planned: still see-through, dashed outline */
-.visual-block.untimed.projected { border-style: dashed !important; opacity: 0.8 !important; }
 /* #67 Count hours switch */
 .count-hours-btn {
     display: block; width: 100%; margin: 6px 0 10px; padding: 9px 12px;
