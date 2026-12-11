@@ -6967,3 +6967,22 @@ body.calendar-locked #matrix-grid .matrix-day-col * { pointer-events: none !impo
     cursor: pointer; text-align: center;
 }
 .count-hours-btn.off { border-style: dashed; color: var(--text-muted); }
+
+/* #74 Importance */
+.prio-pill { display:inline-block; min-width:1.5em; padding:0 5px; margin-right:5px; border-radius:999px; font-size:0.7em; font-weight:800; line-height:1.5; text-align:center; background:rgba(255,255,255,0.92); color:#374151; vertical-align:1px; }
+.prio-pill.prio-5 { background:#dc2626; color:#fff; }
+.prio-pill.prio-4 { background:#f97316; color:#fff; }
+.prio-pill.prio-3 { background:#facc15; color:#3f2d00; }
+.board-card .prio-pill:not(.prio-5):not(.prio-4):not(.prio-3) { background:var(--border-color); }
+.prio-select { width:100%; padding:8px 10px; border-radius:8px; border:1px solid var(--border-color); background:var(--input-bg); color:var(--text); font:inherit; }
+.prio-sort-btn { display:inline-block; margin:6px 0; padding:6px 12px; border-radius:999px; border:1px solid var(--border-color); background:var(--input-bg); color:var(--text-muted); font:inherit; font-size:0.85rem; font-weight:600; cursor:pointer; }
+.prio-sort-btn.active { background:var(--accent); border-color:var(--accent); color:#fff; }
+.prio-picker { display:flex; gap:8px; }
+.prio-pick { flex:1; height:40px; border-radius:10px; border:1px solid var(--border-color); background:var(--input-bg); color:var(--text); font:inherit; font-weight:700; cursor:pointer; }
+.prio-pick.active { background:var(--accent); border-color:var(--accent); color:#fff; }
+
+/* #75 A long Backlog list no longer stretches the calendar card: on desktop
+   the drawer takes the calendar's height and scrolls inside itself. */
+@media (min-width: 769px) {
+    .backlog-drawer { contain: size; align-self: stretch; }
+}

@@ -524,6 +524,14 @@ let selectedDateStr = formatDateKey(new Date());
 let inputMode = 'simple';
 let defaultEntryType = 'actual'; // Default to Actual when adding block
 let modalEntryType = 'actual';
+// #74 importance state (declared early: lists render before the end of this file)
+let modalPriority = 0;
+let backlogSortByPriority = false;
+let boardSortByPriority = true; // Kanban sorts by importance unless turned off
+try {
+    backlogSortByPriority = localStorage.getItem('nabuBacklogSortPrio') === '1';
+    boardSortByPriority = localStorage.getItem('nabuBoardSortPrio') !== '0';
+} catch (_) {}
 // #67 "Count hours" switch: an activity can be Planned or Completed and
 // still not count as time (sick, a mood, a reminder...). Stored as
 // block.untimed = true. Replaces the old third type 'note'.
@@ -3979,6 +3987,7 @@ function openQuickAddModal(dateKey, hour, clickEvent) {
     if (dateGroup) dateGroup.style.display = '';
     const projectGroupAdd = document.getElementById('modal-project-group');
     if (projectGroupAdd) projectGroupAdd.style.display = 'none';
+    showModalPriority(false); // #74
     setModalType(defaultEntryType);
     setModalUntimed(defaultEntryUntimed);
     hideModalError();
@@ -4024,6 +4033,7 @@ function openEditModal(dateKey, index, clickEvent) {
     if (dateGroup) dateGroup.style.display = '';
     const projectGroupEdit = document.getElementById('modal-project-group');
     if (projectGroupEdit) projectGroupEdit.style.display = 'none';
+    showModalPriority(false); // #74
     setModalType(item.type || 'actual');
     setModalUntimed(isUntimed(item));
     hideModalError();
@@ -4084,6 +4094,7 @@ function openBacklogEditModal(backlogId, clickEvent) {
             boardProjects.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('');
         projectSelect.value = item.project || '';
     }
+    showModalPriority(true, getPriority(item)); // #74
 
     setModalType(item.type || 'actual');
     setModalUntimed(isUntimed(item));
@@ -4258,6 +4269,7 @@ function submitQuickAddModal() {
                 item.name = name;
                 item.type = modalEntryType;
                 if (modalEntryUntimed) item.untimed = true; else delete item.untimed;
+                if (modalPriority) item.priority = modalPriority; else delete item.priority; // #74
                 item.hours = Math.round(hours * 100) / 100;
                 const projectSelect = document.getElementById('modal-project-select');
                 if (projectSelect) item.project = projectSelect.value || null;
@@ -4813,7 +4825,8 @@ function addBacklogItem() {
         name,
         hours,
         type: 'actual',
-        status: 'todo'
+        status: 'todo',
+        ...((p => p ? { priority: p } : {})(readAddPriority('backlog-priority'))) // #74
     });
 
     saveBacklogItems();
@@ -4848,7 +4861,8 @@ function addBoardItem() {
         // project automatically - otherwise it would silently vanish
         // from view the moment it's added, since the filtered columns
         // only show items tagged to the project currently selected.
-        project: activeBoardProject || null
+        project: activeBoardProject || null,
+        ...((p => p ? { priority: p } : {})(readAddPriority('board-add-priority'))) // #74
     });
 
     saveBacklogItems();
@@ -4977,7 +4991,8 @@ function renderBacklogList() {
     // visible in Kanban's own Done column (that reads status directly,
     // unaffected by this filter) - this only controls what shows up
     // here, next to the calendar.
-    const drawerItems = backlogItems.filter(i => (i.status || 'todo') !== 'done');
+    let drawerItems = backlogItems.filter(i => (i.status || 'todo') !== 'done');
+    if (typeof backlogSortByPriority !== 'undefined' && backlogSortByPriority) drawerItems = sortByPriority(drawerItems); // #74
     if (badge) badge.innerText = drawerItems.length;
     renderBoardSection();
     if (!list) return;
@@ -5023,7 +5038,7 @@ function renderBacklogList() {
         block.dataset.backlogId = item.id;
 
         block.innerHTML = `
-            <div class="visual-block-title">${item.type === 'projected' ? '🌫️ ' : ''}${escapeHtml(item.category)}</div>
+            <div class="visual-block-title">${priorityPillHtml(item)}${item.type === 'projected' ? '🌫️ ' : ''}${escapeHtml(item.category)}</div>
             ${item.name ? `<div style="font-size:0.65rem; line-height:1.1;">${escapeHtml(item.name)}</div>` : ''}
             <div class="visual-block-time">${item.hours} hr${item.hours == 1 ? '' : 's'}</div>
             <div class="resize-handle"></div>
@@ -5178,6 +5193,7 @@ function boardItemsByStatus(status) {
     if (activeBoardProject) {
         items = items.filter(i => (i.project || '') === activeBoardProject);
     }
+    if (typeof boardSortByPriority !== 'undefined' && boardSortByPriority) items = sortByPriority(items); // #74
     return items;
 }
 
@@ -5466,7 +5482,7 @@ function buildBoardCardEl(item, status) {
 
     card.innerHTML = `
         <div class="board-card-top">
-            <span class="board-card-category" style="color:${color};">${item.type === 'projected' ? '🌫️ ' : ''}${escapeHtml(item.category)}</span>
+            <span class="board-card-category" style="color:${color};">${priorityPillHtml(item)}${item.type === 'projected' ? '🌫️ ' : ''}${escapeHtml(item.category)}</span>
             <div class="board-card-top-actions">
                 <button type="button" class="board-card-edit" title="Edit">✎</button>
                 <button type="button" class="board-card-del" title="Delete">✕</button>
@@ -12791,3 +12807,52 @@ async function forceAppUpdate() {
 }
 // #68 tidy the address after an update (drop the ?u=... marker)
 try { if (/[?&]u=\d+/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash); } catch (_) {}
+
+
+// =========================================================
+// #74 IMPORTANCE 1-5 for Backlog items and Kanban cards (5 = most important)
+// Same object in both places, so setting it once shows in both.
+// =========================================================
+function getPriority(item) { const n = parseInt(item && item.priority, 10); return n >= 1 && n <= 5 ? n : 0; }
+function sortByPriority(arr) {
+    return arr.map((it, i) => [it, i]).sort((a, b) => (getPriority(b[0]) - getPriority(a[0])) || (a[1] - b[1])).map(x => x[0]);
+}
+function priorityPillHtml(item) {
+    const p = getPriority(item);
+    return p ? `<span class="prio-pill prio-${p}" title="Importance ${p} of 5">${p}</span>` : '';
+}
+function setModalPriority(n) {
+    modalPriority = (modalPriority === n) ? 0 : n; // tap again to clear
+    document.querySelectorAll('#modal-priority-picker .prio-pick').forEach(b => b.classList.toggle('active', parseInt(b.dataset.p, 10) === modalPriority));
+}
+function showModalPriority(show, value) {
+    const g = document.getElementById('modal-priority-group');
+    if (g) g.style.display = show ? '' : 'none';
+    modalPriority = value || 0;
+    document.querySelectorAll('#modal-priority-picker .prio-pick').forEach(b => b.classList.toggle('active', parseInt(b.dataset.p, 10) === modalPriority));
+}
+function updateSortButtons() {
+    const es = currentLang === 'es';
+    const b1 = document.getElementById('backlog-sort-btn');
+    if (b1) { b1.classList.toggle('active', backlogSortByPriority); b1.innerText = backlogSortByPriority ? (es ? '↓ Ordenado por importancia' : '↓ Sorted by importance') : (es ? '↕ Ordenar por importancia' : '↕ Sort by importance'); }
+    const b2 = document.getElementById('board-sort-btn');
+    if (b2) { b2.classList.toggle('active', boardSortByPriority); b2.innerText = boardSortByPriority ? (es ? '↓ Por importancia' : '↓ By importance') : (es ? '↕ Mi orden' : '↕ My order'); }
+}
+function toggleBacklogSort() {
+    backlogSortByPriority = !backlogSortByPriority;
+    try { localStorage.setItem('nabuBacklogSortPrio', backlogSortByPriority ? '1' : '0'); } catch (_) {}
+    updateSortButtons(); renderBacklogList();
+}
+function toggleBoardSort() {
+    boardSortByPriority = !boardSortByPriority;
+    try { localStorage.setItem('nabuBoardSortPrio', boardSortByPriority ? '1' : '0'); } catch (_) {}
+    updateSortButtons(); renderBacklogList();
+}
+function readAddPriority(id) {
+    const el = document.getElementById(id);
+    const n = el ? parseInt(el.value, 10) : 0;
+    if (el) el.value = '';
+    return n >= 1 && n <= 5 ? n : 0;
+}
+document.addEventListener('DOMContentLoaded', updateSortButtons);
+try { updateSortButtons(); } catch (_) {}
