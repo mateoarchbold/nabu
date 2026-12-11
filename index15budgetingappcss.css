@@ -1,0 +1,6902 @@
+/* BUILD MARKER: 2026-08-22 UTC (v5) (light theme now truly neutral white - the previous card-bg had a subtle warm R>G>B bias that read as yellowish/cream; dark theme now pure neutral black, matching the reference screenshot, rather than verdigris-tinted) */
+/* --- THEME VARIABLES --- */
+:root {
+    --bg-color: #ffffff;         /* Pure white */
+    --card-bg: #ffffff;          /* Also pure white now - no tinted separation color, relying on the existing card border/shadow for definition instead */
+    --primary: #000000;
+    --primary-invert: #ffffff;
+    --success: #10b981;          /* Deliberately NOT part of the re-theme - Start stays green */
+    --danger: #ef4444;           /* Deliberately NOT part of the re-theme - Stop stays red */
+    --text: #1F2937;             /* Neutral dark for body-text readability at scale - the logo's own verdigris is used specifically for the title/branding (see .header-title), not diluted across every line of body text */
+    --text-muted: #6b7280;
+    --accent: #3E5C54;           /* Verdigris from the logo - the same color as "NABU" in the logo's own wordmark */
+    --icon-badge-bg: #57606A;    /* Neutral slate for badges - kept deliberately NOT verdigris, so the accent color stays meaningful as "this one is active/highlighted" rather than every icon looking the same as the active one */
+    --border-color: #e5e7eb;
+    --input-bg: #fafafa;         /* Neutral (equal R/G/B), not the previous #f9fafb which had the same slight warm cast */
+    --header-bg: #ffffff;
+    --table-hover: rgba(0, 0, 0, 0.04);
+    --table-even: rgba(0, 0, 0, 0.02);
+}
+
+/* --- LIGHT THEME OVERRIDES --- */
+/* NOTE ON NAMING: this class is still called "light-theme" for backward
+   compatibility with the JS toggle logic, but as of this pass it's
+   actually the DARK variant - :root above (no class) is what's white/
+   verdigris and shows by default. See toggleTheme() in the JS, where
+   the icon logic was flipped to match: sun shows while this class is
+   OFF (meaning you're on the white view, click to go dark), moon shows
+   while it's ON (meaning you're on this dark view, click to go light).
+   Pure neutral black now (not verdigris-tinted like the previous pass) -
+   matching the specific reference screenshot this round. Bronze - the
+   other color in the logo's own gradient - is kept as the dark-mode
+   accent, since verdigris alone reads a little muted against black. */
+html.light-theme {
+    --bg-color: #000000;
+    --card-bg: #141414;
+    --primary: #ffffff;
+    --primary-invert: #000000;
+    --text: #F2EFE6;             /* The logo's own light cream tone, used as text here */
+    --text-muted: #9CA8A3;
+    --accent: #C49566;           /* Bronze from the logo, brightened slightly for contrast against the dark background */
+    --icon-badge-bg: #262626;
+    --border-color: #2A2A2A;
+    --input-bg: #141414;
+    --header-bg: #000000;
+    --table-hover: rgba(255, 255, 255, 0.04);
+    --table-even: rgba(255, 255, 255, 0.02);
+}
+
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+
+html, body {
+    width: 100%;
+    overflow-x: hidden;
+}
+
+/* Applies on every viewport, not just mobile - html.light-theme (see
+   the theme variable overrides near the top of this file) is what
+   actually changes what --bg-color resolves to here; this rule just
+   makes sure html always paints itself with whatever that currently
+   is, on desktop as much as mobile. */
+html {
+    background-color: var(--bg-color);
+}
+
+body {
+    font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+    background-color: var(--bg-color);
+    color: var(--text);
+    margin: 0;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* Apply the same font to form controls - browsers don't inherit
+   font-family into inputs/buttons/selects by default. Buttons
+   specifically also don't inherit `color` by default (the browser's
+   own stylesheet assigns them a fixed system text color instead) - so
+   any button that doesn't set its own explicit color was staying that
+   fixed dark color even in dark mode, reading as invisible against a
+   dark background. Explicitly inheriting fixes that everywhere at
+   once; any button with its own color rule (e.g. white text on a red
+   record button) is unaffected, since a class selector always wins
+   over this plain element one. */
+button, input, select, textarea {
+    font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+    color: inherit;
+}
+
+/* --- Mobile login indicator: circle with account initial --- */
+.user-avatar-circle {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 0.95rem;
+    line-height: 1;
+    flex-shrink: 0;
+}
+
+@media (max-width: 768px) {
+    /* Only rendered at all once logged in (.logged-in), and only on
+       phone widths - desktop already shows "Synced" as text, so a
+       second indicator there would just be clutter. Fixed to the
+       corner of the viewport (not just the header) so it stays put
+       and visible no matter which tab/section you're scrolled into.
+       Parked right next to the ☰ menu button (top-right) rather than
+       the top-left corner it used to sit in - that spot is exactly
+       where several screens (Notes' own "←" back button among them)
+       already put their own controls, so the circle kept landing on
+       top of them. Nothing else lives in this corner, so it's clear. */
+    .user-avatar-circle.logged-in {
+        display: flex;
+        position: fixed;
+        top: 12px;
+        right: 56px;
+        z-index: 1002;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    }
+}
+
+/* --- HEADER BAR --- */
+.header-container {
+    max-width: 1200px;
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    position: relative; /* anchors .header-menu-btn's position:absolute - without this it was positioning against whatever ancestor happened to be positioned instead, landing the hamburger button in the middle of the page on desktop */
+}
+
+.header-title {
+    margin: 0;
+    font-weight: 800;
+    letter-spacing: 2px;
+    font-size: 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    color: var(--accent); /* Verdigris, matching the logo's own "NABU" wordmark color exactly */
+}
+
+.header-logo-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 11px;
+    flex-shrink: 0;
+}
+
+/* Hamburger menu - collapses the Home/Save/Account/Theme/Help/Language/
+   Dropbox row into a single dropdown, on every screen size (desktop
+   included) rather than just phones - one consistent header instead of
+   a different one per device width. toggleHeaderMenu() in the JS adds
+   .open to reveal it. Fixed to the viewport corner (not the header bar)
+   so it floats on top of whatever's on screen instead of taking up its
+   own row of layout space - the header itself still hides on phones
+   when you're not on the Timer tab, but this stays put regardless. */
+.header-menu-btn {
+    display: flex;
+    position: fixed;
+    top: 10px;
+    right: 10px;
+    width: 38px;
+    height: 38px;
+    align-items: center;
+    justify-content: center;
+    background: var(--icon-badge-bg);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    z-index: 1002;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+.header-menu-btn svg {
+    width: 20px;
+    height: 20px;
+}
+
+.header-menu-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.4);
+    z-index: 999;
+}
+.header-menu-backdrop.visible {
+    display: block;
+}
+
+/* The dropdown itself - hidden by default (collapsed, invisible),
+   expands open when toggleHeaderMenu() adds .open. Fixed just below the
+   button, for the same reason the button itself is fixed above. */
+.header-actions-wrap {
+    position: fixed;
+    top: 56px;
+    right: 10px;
+    width: auto;
+    z-index: 1001;
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+    padding: 10px;
+    max-height: 0;
+    overflow-y: auto;
+    opacity: 0;
+    pointer-events: none;
+    transition: max-height 0.2s ease, opacity 0.2s ease;
+}
+.header-actions-wrap.open {
+    /* Grows to fit everything now that Trash/Download/Share etc. live in
+       here too, but never past what's actually left below the button on
+       a short phone screen - it scrolls internally instead of just
+       clipping the last row off the bottom edge with no way to reach it,
+       which is exactly what a fixed 400px cap was doing once this menu
+       grew past that height. */
+    max-height: min(520px, calc(100vh - 70px));
+    opacity: 1;
+    pointer-events: auto;
+}
+.header-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+    overflow: visible;
+    padding: 2px;
+    margin: 0;
+    width: 190px;
+}
+.header-actions .theme-toggle-btn {
+    width: 78px;
+    height: 60px;
+    padding: 6px 4px;
+    justify-content: flex-start;
+}
+.header-actions .theme-toggle-btn span:last-child {
+    display: block;
+    font-size: 0.68rem;
+}
+.header-actions .theme-toggle-btn span:first-child {
+    font-size: 1.1rem;
+}
+
+/* Full-width break inside the wrapped grid of icon-boxes, separating
+   the general app actions above from the Notes-specific ones below
+   (Trash, Delete notebook, Download, Share) - still one menu, just
+   visually grouped instead of an undifferentiated wall of icons. */
+.header-actions-divider {
+    flex-basis: 100%;
+    height: 1px;
+    background: var(--border-color);
+    margin: 2px 0;
+}
+
+.theme-toggle-btn {
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    color: var(--text);
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.75rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding-top: 8px;
+    gap: 4px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+    border-radius: 14px;
+    width: 78px;
+    height: 60px;
+    padding: 6px 4px;
+    text-align: center;
+    line-height: 1.15;
+}
+
+.theme-toggle-btn span:first-child {
+    font-size: 1.15rem;
+    line-height: 1;
+}
+
+/* --- LAYOUT GRID --- */
+.container {
+    max-width: 1200px;
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 20px;
+}
+
+@media (min-width: 1150px) {
+    .grid-3col {
+        display: grid;
+        /* Side columns used to be fixed at 320px/380px, which only ever
+           fit inside a maximized/full-screen window. Any narrower
+           window didn't have room for 320+380+the middle column's own
+           minimum width, so the grid overflowed its container and the
+           right column got sliced off / pushed past the edge of the
+           screen (the "everything looks tilted to the right" look).
+           minmax() lets each column shrink down to a smaller floor
+           instead of forcing that overflow.
+
+           The 3-column layout only turns on above 1150px now (used to
+           be 900px). Below that - which covers most "half a laptop
+           screen" window widths - the layout falls through to the
+           single-column stack further down instead of squeezing three
+           columns into a space that isn't wide enough for them, which
+           used to compress the Log Time form and overflow its Category
+           field. The Log Time column also gets its own floor
+           (minmax(300px, ...)) so it can't be squeezed thinner than
+           the side columns even at 1150-1300px widths. */
+        grid-template-columns: minmax(240px, 320px) minmax(300px, 1fr) minmax(260px, 380px);
+        gap: 20px;
+        width: 100%;
+        min-width: 0;
+    }
+
+    /* Grid items default to min-width: auto, which stops them from
+       ever shrinking below their content's natural width - that's
+       the other half of the overflow bug (a wide input or button
+       inside a column could force the whole column, and therefore
+       the whole grid, wider than the window). This lets them actually
+       shrink to fit. */
+    .grid-3col > * {
+        min-width: 0;
+    }
+}
+
+/* Between phone width (768px) and the full 3-column breakpoint
+   (1150px) - i.e. "half a screen" on most monitors - stack the three
+   cards full-width instead, same as on tablets. This range used to
+   fall through to the desktop 3-column grid at 900px with no floor
+   wide enough for the Log Time form, which is what compressed it and
+   pushed the Category field past the edge of its card. Note this only
+   restyles the .grid-3col cards themselves; the phone-only rules in
+   the 768px query (avatar circle, bottom nav, etc.) are untouched. */
+@media (min-width: 769px) and (max-width: 1149px) {
+    .grid-3col {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+    }
+
+    .grid-3col > .card {
+        width: 100%;
+    }
+}
+
+.card {
+    background: var(--card-bg);
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    margin-bottom: 20px;
+    border: 1px solid var(--border-color);
+}
+
+h2 {
+    margin-top: 0;
+    color: var(--text);
+    border-bottom: 1px solid var(--border-color);
+    padding-bottom: 8px;
+    font-size: 1.2rem;
+    font-weight: 600;
+    letter-spacing: -0.2px;
+}
+
+/* --- STOPWATCH / CHRONOMETER --- */
+.stopwatch { 
+    text-align: center; 
+}
+
+/* --- TODAY STRIP --- */
+/* Deliberately reuses the same visual language (40px/hour, same time
+   labels) as the big calendar's own grid - the whole point is that this
+   reads as "the same thing, just one day" rather than a different
+   widget that happens to look similar. */
+.today-strip-grid {
+    display: flex;
+    width: 100%;
+    max-width: 420px;
+    margin: 0 auto;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+@media (max-width: 768px) {
+    /* Fixed-height, no-page-scroll layout for the Timer page - the
+       wrapper's own height is set in JS (layoutTimerPageForMobile) to
+       exactly the remaining space after the header and bottom nav, and
+       everything inside it splits that fixed space via flex-grow
+       ratios (1 for Chronometer, 2 for Today) rather than each taking
+       its own natural height and pushing the page taller than the
+       screen. Only .today-strip-grid actually scrolls - everything
+       above it is sized to just fit. */
+    #timer-page-flex-wrap {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        overflow: hidden;
+    }
+    #timer-page-top {
+        flex: 1 1 0;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+    #timer-page-top .card.stopwatch {
+        flex: 1;
+        min-height: 0;
+        margin-bottom: 0;
+        padding: 10px 16px;
+        overflow-y: auto; /* safety valve if content genuinely doesn't fit, rather than breaking the layout - normally shouldn't be needed */
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+    }
+    #timer-page-top .card.stopwatch h2 {
+        margin: 0 0 4px 0;
+        padding-bottom: 2px;
+        font-size: 0.85rem;
+        flex-shrink: 1;
+    }
+    #timer-page-top .stopwatch-link-toggle-row {
+        margin-bottom: 4px;
+        flex-shrink: 1;
+    }
+    #timer-page-top .stopwatch-link-toggle-label {
+        font-size: 0.68rem;
+    }
+    #timer-page-top .display {
+        font-size: clamp(1.1rem, 6vw, 1.8rem);
+        padding: 4px 8px;
+        margin: 3px 0;
+        flex-shrink: 0; /* never squeeze below what the digits actually need - this is the one element that must always stay legible, everything else here has more visual "give" */
+        min-height: 38px;
+        line-height: 1.3;
+    }
+    #timer-page-top .controls {
+        gap: 6px;
+        flex-shrink: 1;
+    }
+    #timer-page-top .controls button {
+        width: 44px;
+        height: 44px;
+        font-size: 0.56rem;
+        flex-shrink: 1;
+    }
+    #timer-page-bottom {
+        flex: 2 1 0;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+    #timer-page-bottom .details-section {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        margin-bottom: 0;
+    }
+    #timer-page-bottom .details-content {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        padding-bottom: 0;
+    }
+    #timer-page-bottom .today-strip-grid {
+        flex: none;
+        max-width: none;
+        overflow-y: auto; /* the one place actual scrolling happens */
+    }
+    /* Once Split has been pressed, the Chronometer grows one row at a
+       time (up to 10 rows) - sizes are set in JS by sizeSplitArea() -
+       and the split list scrolls beyond that. */
+    #timer-page-flex-wrap.has-splits #timer-page-top .card.stopwatch {
+        justify-content: flex-start;
+        overflow: hidden;
+    }
+    #timer-page-top .split-container {
+        flex: 1 1 auto;
+        min-height: 90px;
+        max-height: none;
+        margin-top: 8px;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+    #timer-page-top .split-table th,
+    #timer-page-top .split-table td {
+        padding: 3px 6px;
+        font-size: 0.82rem;
+        line-height: 1.25;
+    }
+    #timer-page-top .split-table th {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+    }
+}
+
+.today-strip-day-wrap {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+}
+
+.today-now-line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 0;
+    border-top: 2px solid var(--danger);
+    z-index: 15;
+    pointer-events: none;
+}
+
+.today-now-line-label {
+    position: absolute;
+    left: 4px;
+    top: -8px;
+    background: var(--danger);
+    color: #fff;
+    font-size: 0.62rem;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 4px;
+    white-space: nowrap;
+}
+
+.calendar-now-line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 0;
+    border-top: 2px solid var(--danger);
+    z-index: 15;
+    pointer-events: none;
+}
+
+.calendar-now-line-label {
+    position: absolute;
+    left: 2px;
+    top: -8px;
+    background: var(--danger);
+    color: #fff;
+    font-size: 0.6rem;
+    font-weight: 700;
+    padding: 1px 4px;
+    border-radius: 4px;
+    white-space: nowrap;
+}
+
+/* The gap zone itself is completely invisible/plain by default - just
+   an empty positioned region layered over the grid, zero visual chrome
+   until interacted with. Only the small + icon inside it fades in. */
+.calendar-fill-gap-zone {
+    position: absolute;
+    left: 0;
+    right: 0;
+    z-index: 8;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.calendar-fill-gap-btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: none;
+    background: var(--accent);
+    color: #fff;
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+}
+/* Desktop: hovering anywhere in the gap zone reveals the icon - plain
+   CSS, no JS needed for this half, and mouse hover has never been the
+   unreliable part. */
+.calendar-fill-gap-zone:hover .calendar-fill-gap-btn {
+    opacity: 1;
+}
+
+/* Mobile: no "hover" exists on touch, and the earlier two-step
+   "hold to reveal, then tap to confirm" proved unreliable in practice -
+   so instead the icon just stays faintly visible by default (not
+   fully invisible, but not loud either) and a single direct tap always
+   works immediately, no reveal step required. */
+@media (max-width: 768px) {
+    .calendar-fill-gap-btn {
+        opacity: 0.55;
+    }
+}
+
+.display {
+    font-size: clamp(1.7rem, 9vw, 2.8rem);
+    font-family: monospace; 
+    background: var(--bg-color);
+    color: var(--text); 
+    padding: 15px 8px; 
+    border-radius: 8px; 
+    margin: 10px 0;
+    letter-spacing: clamp(0px, 0.5vw, 2px);
+    border: 1px solid var(--border-color);
+    white-space: nowrap;
+    overflow: hidden;
+    box-sizing: border-box;
+}
+
+.controls {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 14px;
+}
+
+.controls button {
+    width: 72px;
+    height: 72px;
+    border: none;
+    border-radius: 50%;
+    font-weight: bold;
+    cursor: pointer;
+    margin: 0;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    line-height: 1.1;
+    padding: 4px;
+}
+
+.btn-start { background: var(--accent); color: white; }
+.btn-stop { background: var(--danger); color: white; }
+.btn-split { background: #3f3f46; color: white; }
+.btn-reset { background: transparent; color: var(--text-muted); border: 1px solid var(--border-color) !important; }
+.controls button:disabled { opacity: 0.3; cursor: not-allowed; }
+
+.split-container {
+    margin-top: 15px; 
+    max-height: 150px; 
+    overflow-y: auto; 
+    border: 1px solid var(--border-color); 
+    border-radius: 6px;
+}
+
+.split-table { 
+    width: 100%; 
+    border-collapse: collapse; 
+    font-family: monospace; 
+    font-size: 0.95rem; 
+}
+
+.split-table th, .split-table td { 
+    padding: 8px; 
+    text-align: center; 
+    border-bottom: 1px solid var(--border-color); 
+}
+
+.split-table th { 
+    background: var(--header-bg); 
+    color: var(--text-muted); 
+    font-family: sans-serif; 
+}
+
+/* --- MINI MONTHLY CALENDAR --- */
+.calendar-header { 
+    display: flex; 
+    justify-content: space-between; 
+    align-items: center; 
+    margin-bottom: 10px; 
+}
+
+.calendar-header button { 
+    background: var(--border-color); 
+    color: var(--text); 
+    border: none; 
+    padding: 4px 10px; 
+    border-radius: 4px; 
+    cursor: pointer; 
+}
+
+.calendar-header button:hover { opacity: 0.8; }
+
+.calendar-grid { 
+    display: grid; 
+    grid-template-columns: repeat(7, 1fr); 
+    gap: 2px; 
+    text-align: left; 
+    font-size: 0.9rem; 
+}
+
+.weekday { 
+    font-weight: bold; 
+    color: var(--text-muted); 
+    text-align: center;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    padding-bottom: 6px;
+}
+
+.weekday:nth-child(1) { color: var(--danger); }
+.weekday:nth-child(7) { color: var(--accent); }
+
+.day {
+    background: transparent; 
+    padding: 6px 5px; 
+    border-radius: 6px; 
+    cursor: pointer; 
+    position: relative; 
+    min-height: 42px;
+    color: var(--text); 
+    border: 1px solid transparent;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.day-number {
+    font-size: 0.85rem;
+}
+
+.day-total {
+    font-size: 0.66rem;
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 1;
+}
+
+.day:hover { border-color: var(--text-muted); }
+.day.selected { background: transparent; border: 1px solid var(--text); font-weight: bold; }
+
+@media (max-width: 768px) {
+    #calendar-card {
+        margin-left: -20px;
+        margin-right: -20px;
+        width: calc(100% + 40px);
+        border-radius: 0;
+        padding: 14px 8px 10px;
+        border-left: none;
+        border-right: none;
+    }
+
+    .calendar-header { padding: 0 8px; margin-bottom: 16px; }
+    .calendar-header b { font-size: 1.15rem; }
+    .calendar-header button { padding: 6px 14px; font-size: 1rem; }
+
+    .calendar-grid {
+        gap: 0;
+        grid-auto-rows: minmax(80px, auto);
+    }
+
+    .weekday { font-size: 0.75rem; padding-bottom: 14px; }
+
+    .day {
+        min-height: 80px;
+        padding: 10px 6px;
+        border-radius: 0;
+        border-bottom: 1px solid var(--border-color);
+        gap: 5px;
+    }
+
+    .day-number { font-size: 1.05rem; }
+    .day-total { font-size: 0.78rem; }
+    .day.selected { border: 1px solid var(--text); border-radius: 6px; }
+}
+
+/* --- LOG TIME INPUT FORM --- */
+.toggle-container {
+    display: flex; 
+    background: var(--input-bg); 
+    border-radius: 6px; 
+    padding: 3px; 
+    margin-bottom: 15px; 
+    border: 1px solid var(--border-color);
+}
+
+.toggle-btn {
+    flex: 1; 
+    border: none; 
+    background: transparent; 
+    padding: 6px; 
+    font-weight: bold; 
+    cursor: pointer; 
+    border-radius: 4px; 
+    color: var(--text-muted);
+}
+
+.toggle-btn.active { 
+    background: var(--card-bg); 
+    color: var(--text); 
+    box-shadow: 0 2px 4px rgba(0,0,0,0.2); 
+}
+
+.input-box { 
+    display: flex; 
+    flex-direction: column; 
+    gap: 8px; 
+    margin-bottom: 15px; 
+}
+
+input, select { 
+    padding: 10px; 
+    border: 1px solid var(--border-color); 
+    border-radius: 6px; 
+    font-size: 1rem; 
+    background: var(--input-bg); 
+    color: var(--text);
+}
+
+input:focus { 
+    outline: none; 
+    border-color: var(--accent); 
+}
+
+.btn-add { 
+    background: var(--primary); 
+    color: var(--primary-invert); 
+    border: none; 
+    padding: 10px; 
+    border-radius: 6px; 
+    cursor: pointer; 
+    font-weight: bold; 
+    width: 100%; 
+    text-transform: uppercase; 
+}
+
+.btn-add:hover { opacity: 0.9; }
+
+/* --- UNIFIED ADD-ACTIVITY FORM ---
+   Shared by the desktop Log Time card and the popup Add Activity
+   modal, so there's exactly one layout to ever learn instead of two
+   different-looking forms doing the same job. */
+.activity-time-row {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.activity-time-field {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.activity-time-field label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-bottom: 3px;
+}
+
+/* Category + Notes merged into one bordered box split by a single
+   line, instead of two separate labeled boxes - each field just shows
+   greyed placeholder text that disappears once you start typing, and
+   the dropdown arrow (existing categories) and gear (manage
+   categories) icons blend into the box instead of looking like
+   separate buttons. */
+.activity-combo-box {
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: var(--input-bg);
+    margin-bottom: 12px;
+}
+
+.activity-combo-field {
+    padding: 2px 4px;
+}
+
+.activity-combo-box .category-combo-wrap,
+.activity-combo-box .category-select-row {
+    margin-bottom: 0;
+}
+
+.activity-combo-box input {
+    border: none !important;
+    background: transparent !important;
+    padding: 8px 6px !important;
+    text-transform: none;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.activity-combo-box .category-combo-arrow-btn {
+    background: transparent;
+    border: none;
+    width: auto;
+    padding: 4px 8px;
+}
+
+.activity-combo-box .category-manage-btn {
+    background: transparent;
+    border: none;
+    padding: 4px 6px;
+}
+
+.activity-combo-divider {
+    height: 1px;
+    background: var(--border-color);
+    margin: 0 6px;
+}
+
+.activity-submit-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 4px;
+}
+
+.activity-fab-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    font-size: 1.7rem;
+    font-weight: 400;
+    line-height: 1;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+    flex-shrink: 0;
+    margin-left: auto;
+    transition: opacity 0.12s ease;
+}
+
+.activity-fab-btn:hover {
+    opacity: 0.9;
+}
+
+.activity-chrono-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--input-bg);
+    border: 1px solid var(--border-color);
+    color: var(--text);
+    cursor: pointer;
+    font-size: 1.1rem;
+    flex-shrink: 0;
+}
+
+.activity-chrono-btn:hover {
+    border-color: var(--accent);
+}
+
+.activity-delete-fab {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: transparent;
+    border: 1px solid var(--danger);
+    color: var(--danger);
+    cursor: pointer;
+    font-size: 1rem;
+    flex-shrink: 0;
+}
+
+.activity-delete-fab:hover {
+    background: var(--danger);
+    color: #fff;
+}
+
+/* --- DAY SCHEDULE STACK ---
+   Restyled to match the simpler, colored-pill look of the Category
+   Analytics list (.category-stats-row / .category-stats-pct) instead of
+   the old dashed-timeline card, per request. Each entry is a flat row:
+   a colored hours pill, the category + note, and the time on the right.
+   The whole row stays clickable to open the edit modal (openEditModal),
+   same as before - just with a visible hover state and a pencil hint so
+   it actually reads as editable. */
+.timeline-container {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.time-block {
+    background: var(--input-bg);
+    border-radius: 8px;
+    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.time-block:hover {
+    background: var(--table-hover);
+}
+
+.time-block:hover .time-block-edit-hint {
+    opacity: 1;
+}
+
+.time-block.selected-block {
+    outline: 2px solid var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+}
+
+/* The placeholder card shown on empty days so people can see the format
+   of an activity without it looking like real, interactive data - dashed
+   border, muted tones, a plain default cursor, and an "Example" tag. */
+.time-block.example-block {
+    background: transparent;
+    border: 1.5px dashed var(--border-color);
+    opacity: 0.65;
+    cursor: default;
+}
+
+.time-block.example-block:hover {
+    background: transparent;
+}
+
+.time-block.example-block .time-block-pill {
+    background: var(--text-muted);
+}
+
+.time-block.example-block .time-block-cat {
+    color: var(--text-muted);
+}
+
+.example-badge {
+    font-size: 0.65rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--text-muted);
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    padding: 1px 5px;
+}
+
+.time-block-pill {
+    flex-shrink: 0;
+    min-width: 40px;
+    text-align: center;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #fff;
+    padding: 4px 7px;
+    border-radius: 10px;
+}
+
+.time-block-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.time-block-top {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+}
+
+.time-block-cat {
+    font-size: 0.9rem;
+    text-transform: capitalize;
+}
+
+.time-block-desc {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.time-block-side {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.time-block-time {
+    font-family: monospace;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.time-block-edit-hint {
+    font-size: 0.8rem;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+}
+
+.block-actions button {
+    background: transparent; 
+    color: var(--text-muted); 
+    border: 1px solid var(--border-color); 
+    border-radius: 4px; 
+    padding: 4px 8px; 
+    cursor: pointer; 
+    font-size: 0.8rem; 
+    margin-left: 2px;
+}
+
+.block-actions button:hover { 
+    background: var(--border-color); 
+    color: var(--text); 
+}
+
+.block-actions .del-btn { 
+    color: var(--danger); 
+    border-color: rgba(239, 68, 68, 0.3); 
+}
+
+.block-actions .del-btn:hover { 
+    background: rgba(239, 68, 68, 0.1); 
+    color: var(--danger); 
+}
+
+.day-category-filter-input {
+    width: 100%;
+    box-sizing: border-box;
+    background: var(--input-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 9px 12px;
+    color: var(--text);
+    font-size: 0.85rem;
+    margin-bottom: 12px;
+}
+
+.hours-summary {
+    font-size: 1.1rem; 
+    font-weight: bold; 
+    text-align: center; 
+    background: rgba(59, 130, 246, 0.1); 
+    padding: 10px; 
+    border-radius: 6px; 
+    margin-bottom: 15px; 
+    color: var(--accent); 
+    border: 1px solid rgba(59, 130, 246, 0.2);
+}
+
+.category-day-totals {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 15px;
+}
+.category-day-totals:empty {
+    display: none;
+    margin-bottom: 0;
+}
+.category-day-total-pill {
+    background: var(--input-bg);
+    border: 1.5px solid;
+    border-radius: 999px;
+    padding: 5px 12px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--text);
+    white-space: nowrap;
+}
+
+/* --- COLLAPSIBLE SECTION WRAPPERS --- */
+details.details-section {
+    width: 100%;
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    margin-top: 10px;
+}
+
+summary.details-summary {
+    padding: 16px 20px;
+    font-size: 1.1rem;
+    font-weight: 600;
+    cursor: pointer;
+    user-select: none;
+    background: var(--card-bg);
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    transition: background 0.2s ease;
+    border-bottom: 1px solid var(--border-color);
+}
+
+summary.details-summary:hover {
+    background: var(--input-bg);
+}
+
+/* Small inline icon prefixing a section title (Goal Tracking, Category
+   Analytics, etc.) - replaces what used to be an emoji character.
+   Colored with the accent (terracotta) so it reads as "brand", distinct
+   from the plain-text title next to it. */
+.section-icon {
+    width: 17px;
+    height: 17px;
+    margin-right: 8px;
+    vertical-align: -3px;
+    color: var(--accent);
+    flex-shrink: 0;
+}
+
+.details-content {
+    padding: 20px;
+}
+
+/* Nested sub-section (e.g. Category Stats inside Details & Analytics) —
+   same visual language as .details-section but smaller, so it reads as a
+   subsection rather than a peer of the top-level collapsibles. */
+.nested-details {
+    margin-top: 18px;
+    box-shadow: none;
+}
+
+.nested-details summary.details-summary {
+    padding: 12px 16px;
+    font-size: 0.95rem;
+}
+
+.nested-details .details-content {
+    padding: 16px;
+}
+
+/* --- CATEGORY STATS (donut chart + % breakdown) --- */
+.category-stats-wrap {
+    display: flex;
+    gap: 28px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.category-stats-chart-col {
+    display: flex;
+    justify-content: center;
+    flex: 0 0 auto;
+}
+
+.category-stats-donut {
+    width: 170px;
+    height: 170px;
+    border-radius: 50%;
+    position: relative;
+    flex-shrink: 0;
+    background: var(--input-bg);
+}
+
+.category-stats-donut-center {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 96px;
+    height: 96px;
+    border-radius: 50%;
+    background: var(--card-bg);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--text);
+    text-align: center;
+    line-height: 1.2;
+    padding: 8px;
+}
+
+.category-stats-donut-center small {
+    font-size: 0.62rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    text-transform: uppercase;
+}
+
+.category-stats-legend {
+    flex: 1;
+    min-width: 220px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.category-stats-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    background: var(--input-bg);
+    border-radius: 8px;
+}
+
+.category-stats-pct {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #fff;
+    padding: 3px 7px;
+    border-radius: 10px;
+    min-width: 42px;
+    text-align: center;
+    flex-shrink: 0;
+}
+
+.category-stats-name {
+    flex: 1;
+    text-transform: capitalize;
+    font-size: 0.9rem;
+    color: var(--text);
+}
+
+.category-stats-hrs {
+    font-family: monospace;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+}
+
+/* --- ANALYTICS BAR & TABLES --- */
+.analytics-controls {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.range-bar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+/* The actual date/month picker that appears next to the Day/Month
+   toggle - lets you look at any single day or month's breakdown
+   directly from here instead of only ever the current one. */
+.stats-period-picker {
+    background: var(--input-bg);
+    border: 1px solid var(--border-color);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 0.82rem;
+    cursor: pointer;
+}
+
+.range-btn {
+    background: var(--input-bg);
+    border: 1px solid var(--border-color);
+    color: var(--text-muted);
+    padding: 8px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: bold;
+    font-size: 0.85rem;
+}
+
+.range-btn.active {
+    background: var(--accent);
+    color: #ffffff;
+    border-color: var(--accent);
+}
+
+.backup-btn {
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    color: var(--text);
+    padding: 8px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.85rem;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.backup-btn:hover {
+    background: var(--input-bg);
+    border-color: var(--accent);
+}
+
+.dropbox-backup-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.dropbox-status {
+    font-size: 0.82rem;
+    color: var(--text-muted);
+}
+
+.dropbox-status.connected {
+    color: #4ade80;
+}
+
+.dropbox-status.error {
+    color: var(--danger);
+}
+
+.category-search-input {
+    padding: 8px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+    background: var(--input-bg);
+    color: var(--text);
+    min-width: 200px;
+    font-size: 0.9rem;
+}
+
+.category-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 12px;
+    margin-bottom: 25px;
+}
+
+.cat-card {
+    background: var(--input-bg);
+    border: 1px solid var(--border-color);
+    padding: 12px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: border-color 0.2s ease, transform 0.1s ease;
+}
+
+.cat-card:hover {
+    border-color: var(--accent);
+    transform: translateY(-2px);
+}
+
+.cat-card-title {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+    text-transform: lowercase;
+}
+
+.cat-card-value {
+    font-size: 1.4rem;
+    font-weight: bold;
+    color: var(--text);
+}
+
+/* --- GOAL TRACKING --- */
+.goal-controls {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: 16px;
+}
+
+.goal-controls input {
+    padding: 8px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+    background: var(--input-bg);
+    color: var(--text);
+    font-size: 0.85rem;
+}
+
+.goal-controls input[type="text"] {
+    flex: 1 1 180px;
+    min-width: 140px;
+}
+
+.goal-controls input[type="number"] {
+    width: 140px;
+}
+
+.goal-controls .btn-add {
+    width: auto;
+    padding: 8px 16px;
+    margin: 0;
+}
+
+.goals-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 12px;
+    margin-bottom: 25px;
+}
+
+.goals-empty-msg {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    padding: 10px 2px 25px;
+}
+
+.goal-card {
+    background: var(--input-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 12px 14px 14px;
+}
+
+.goal-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+}
+
+.goal-card-title {
+    font-size: 0.9rem;
+    font-weight: bold;
+    color: var(--text);
+    text-transform: lowercase;
+}
+
+.goal-delete-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    cursor: pointer;
+    line-height: 1;
+    padding: 2px 4px;
+}
+
+.goal-delete-btn:hover {
+    color: var(--danger);
+}
+
+.goal-metrics-col {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.goal-metric-block {
+    padding-top: 10px;
+    border-top: 1px dashed var(--border-color);
+}
+
+.goal-metric-block:first-child {
+    padding-top: 0;
+    border-top: none;
+}
+
+.goal-metric-top {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.goal-ring-svg {
+    width: 56px;
+    height: 56px;
+    flex-shrink: 0;
+    transform: rotate(-90deg);
+}
+
+.goal-ring-track {
+    fill: none;
+    stroke: var(--border-color);
+    stroke-width: 5;
+}
+
+.goal-ring-progress {
+    fill: none;
+    stroke-width: 5;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.4s ease, stroke 0.3s ease;
+}
+
+.goal-ring-text {
+    transform: rotate(90deg);
+    transform-box: fill-box;
+    transform-origin: center;
+    fill: var(--text);
+    font-size: 13px;
+    font-weight: bold;
+    text-anchor: middle;
+    font-family: inherit;
+}
+
+.goal-metric-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.goal-metric-label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--text);
+}
+
+.goal-metric-hrs {
+    font-size: 0.72rem;
+    font-family: monospace;
+    color: var(--text-muted);
+    margin-top: 2px;
+}
+
+/* --- Week-over-week / month-over-month trend chart under each ring --- */
+.goal-history-label {
+    font-size: 0.66rem;
+    color: var(--text-muted);
+    margin-top: 10px;
+    margin-bottom: 4px;
+}
+
+.goal-history-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 4px;
+}
+
+.goal-history-bar-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    flex: 1;
+    min-width: 0;
+    cursor: pointer;
+    padding: 4px 2px 0;
+    border-radius: 6px;
+    transition: background 0.15s ease;
+}
+
+.goal-history-bar-wrap:hover {
+    background: var(--table-hover);
+}
+
+.goal-history-bar-wrap:hover .goal-history-bar-track {
+    filter: brightness(1.15);
+}
+
+.goal-history-bar-date {
+    font-size: 0.56rem;
+    color: var(--text-muted);
+    margin-bottom: 3px;
+    white-space: nowrap;
+}
+
+.goal-history-bar-track {
+    width: 100%;
+    max-width: 16px;
+    height: 40px;
+    background: var(--border-color);
+    border-radius: 3px;
+    display: flex;
+    align-items: flex-end;
+    overflow: hidden;
+}
+
+.goal-history-bar-fill {
+    width: 100%;
+    border-radius: 2px 2px 0 0;
+    transition: height 0.3s ease, background 0.3s ease;
+}
+
+.goal-history-bar-fill.current {
+    box-shadow: 0 0 0 2px var(--accent) inset;
+}
+
+.goal-history-bar-pct {
+    font-size: 0.52rem;
+    color: var(--text-muted);
+    margin-top: 3px;
+    font-family: monospace;
+    white-space: nowrap;
+}
+
+.details-table-container {
+    overflow-x: auto;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+}
+
+.details-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.details-table th, .details-table td {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.details-table th {
+    background: var(--header-bg);
+    color: var(--text-muted);
+    font-weight: 500;
+    font-size: 0.9rem;
+}
+
+.details-table tr:nth-child(even) { background: var(--table-even); }
+.details-table tr:hover { background: var(--table-hover); }
+
+.details-table tbody tr.clickable-row {
+    cursor: pointer;
+}
+
+.details-table tbody tr.clickable-row:hover {
+    background: var(--table-hover);
+    box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.details-table tfoot tr {
+    background: var(--input-bg);
+    font-weight: bold;
+}
+
+.details-table tfoot td {
+    border-top: 2px solid var(--border-color);
+    border-bottom: none;
+    font-size: 1rem;
+}
+
+.table-edit-hint {
+    display: block;
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    margin: -6px 0 10px 2px;
+}
+
+.table-filter-indicator {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: rgba(59, 130, 246, 0.1);
+    border: 1px solid rgba(59, 130, 246, 0.25);
+    border-radius: 8px;
+    padding: 8px 12px;
+    margin-bottom: 12px;
+    font-size: 0.85rem;
+    color: var(--text);
+}
+
+.table-filter-clear-btn {
+    flex-shrink: 0;
+    background: transparent;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 4px 9px;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    cursor: pointer;
+}
+
+.table-filter-clear-btn:hover {
+    border-color: var(--accent);
+    color: var(--text);
+}
+
+/* --- VISUAL CALENDAR TIME-BLOCK MATRIX --- */
+.visual-matrix-container {
+    overflow-x: auto;
+    border: 1px solid var(--border-color);
+    border-bottom: none;
+    border-radius: 8px 8px 0 0;
+    background: var(--bg-color);
+    position: relative;
+    cursor: grab;
+}
+
+/* Applied by setupBigCalendarHorizontalScroll (JS) for the duration of an
+   active horizontal drag - shows a "grabbing" cursor for mouse users and
+   stops the drag from selecting the time labels/day headers as text. */
+.visual-matrix-container.matrix-drag-scrolling {
+    cursor: grabbing;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.matrix-grid {
+    display: grid;
+    grid-template-columns: 60px repeat(7, 1fr) 60px;
+    min-width: 860px;
+}
+
+.matrix-header {
+    background: var(--header-bg);
+    padding: 10px 4px;
+    text-align: center;
+    font-weight: 600;
+    font-size: 0.85rem;
+    border-bottom: 1px solid var(--border-color);
+    border-right: 1px solid var(--border-color);
+    color: var(--text-muted);
+}
+
+.matrix-time-col {
+    display: grid;
+    grid-template-rows: repeat(24, 40px);
+}
+
+.time-slot-label {
+    font-size: 0.75rem;
+    font-family: monospace;
+    color: var(--text-muted);
+    border-bottom: 1px solid var(--border-color);
+    border-right: 1px solid var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 40px;
+    box-sizing: border-box;
+}
+
+.matrix-day-col {
+    display: grid;
+    grid-template-rows: repeat(24, 40px);
+    position: relative;
+    border-right: 1px solid var(--border-color);
+}
+
+.matrix-slot {
+    height: 40px;
+    border-bottom: 1px dashed var(--border-color);
+    box-sizing: border-box;
+    /* manipulation (allows native panning in both directions): an
+       earlier attempt here used a custom JS drag-to-scroll instead of
+       the browser's own native scrolling, restricting this to pan-y so
+       the JS could take over horizontal - but that JS approach turned
+       out less reliable on real phones than just letting the browser
+       handle it natively, which is what actually worked. Back to plain
+       native scrolling, same as the version of this app that scrolled
+       correctly. */
+    touch-action: manipulation;
+}
+
+.matrix-slot:hover {
+    background: rgba(255, 255, 255, 0.03);
+}
+
+.visual-block {
+    position: absolute;
+    left: 4px;
+    right: 4px;
+    border-radius: 6px;
+    padding: 6px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #ffffff;
+    overflow: hidden;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+    border: 1px solid rgba(255,255,255,0.2);
+    user-select: none;
+    z-index: 10;
+    transition: transform 0.1s ease, box-shadow 0.1s ease;
+    /* NOT touch-action:none - that used to block ANY native scrolling
+       (horizontal on the big calendar, vertical on the page) for the
+       entire duration of a touch that started on a block, since
+       touch-action is locked in at touchstart regardless of what the JS
+       decides later. With wide multi-day blocks that can cover most of
+       the visible grid, that made the calendar feel unscrollable. The
+       touch JS (see the touchstart listener below) now only calls
+       preventDefault once a deliberate press-and-hold has armed the
+       block, so a plain swipe is left free to scroll natively here too. */
+    touch-action: pan-x pan-y;
+}
+
+.visual-block.selected-block {
+    outline: 2px solid #ffffff;
+    box-shadow: 0 0 12px rgba(255, 255, 255, 0.8);
+    z-index: 20;
+}
+
+/* A block armed for a two-tap move (see toggleArmedMoveBlock in the JS)
+   - pulses with the accent color so it's unmistakable that the NEXT tap
+   anywhere in a day column will move it there, not just that it's
+   "selected" in the ordinary sense. */
+.visual-block.move-armed {
+    outline: 2px dashed var(--accent);
+    z-index: 21;
+    animation: moveArmedPulse 1s ease-in-out infinite;
+}
+@keyframes moveArmedPulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.5); box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); }
+    50% { box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.15); box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 15%, transparent); }
+}
+
+/* Live preview that follows the finger while a block is armed and
+   being dragged (see updateDragGhost) - shows exactly where it would
+   land if released right now. Fixed position + appended to document.body
+   so it floats correctly above everything regardless of which
+   scrollable container it's currently over. */
+.touch-drag-ghost {
+    display: none;
+    position: fixed;
+    z-index: 2000;
+    background: var(--accent);
+    color: #fff;
+    border: 2px dashed #fff;
+    border-radius: 6px;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.75rem;
+    font-weight: 700;
+    font-family: monospace;
+    pointer-events: none;
+    opacity: 0.9;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.4);
+}
+
+.visual-block-title {
+    font-weight: bold;
+    text-transform: capitalize;
+    line-height: 1.2;
+    margin-bottom: 2px;
+}
+
+.visual-block-time {
+    font-size: 0.68rem;
+    opacity: 0.85;
+    font-family: monospace;
+    margin-top: 4px;
+}
+
+.category-legend {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin-bottom: 0;
+}
+
+/* --- LIVE TIMER BAR --- */
+/* --- CHRONOMETER <-> TODAY TOGGLE --- */
+.stopwatch-link-toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+.stopwatch-link-toggle-label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+.stopwatch-link-now-label {
+    font-weight: 400;
+    font-size: 0.72rem;
+    opacity: 0.8;
+}
+.stopwatch-toggle-switch {
+    position: relative;
+    display: inline-block;
+    width: 42px;
+    height: 24px;
+    flex-shrink: 0;
+}
+.stopwatch-toggle-switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+.stopwatch-toggle-slider {
+    position: absolute;
+    cursor: pointer;
+    inset: 0;
+    background: var(--border-color);
+    border-radius: 999px;
+    transition: background-color 0.2s ease;
+}
+.stopwatch-toggle-slider::before {
+    content: '';
+    position: absolute;
+    height: 18px;
+    width: 18px;
+    left: 3px;
+    top: 3px;
+    background: #fff;
+    border-radius: 50%;
+    transition: transform 0.2s ease;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+}
+.stopwatch-toggle-switch input:checked + .stopwatch-toggle-slider {
+    background: var(--accent);
+}
+.stopwatch-toggle-switch input:checked + .stopwatch-toggle-slider::before {
+    transform: translateX(18px);
+}
+
+.live-timer-bar {
+    margin-bottom: 10px;
+}
+.live-timer-idle,
+.live-timer-active {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--input-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 8px 10px;
+    flex-wrap: wrap;
+}
+.live-timer-idle-icon {
+    font-size: 1.1rem;
+    flex-shrink: 0;
+}
+.live-timer-category-input-el,
+.live-timer-notes-input-el {
+    flex: 1;
+    min-width: 110px;
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 7px 10px;
+    color: var(--text);
+    font-size: 0.85rem;
+}
+.live-timer-start-btn {
+    flex-shrink: 0;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 8px 14px;
+    font-weight: 700;
+    font-size: 0.82rem;
+    cursor: pointer;
+}
+.live-timer-active {
+    border-color: var(--accent);
+}
+.live-timer-active-notes {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 140px;
+}
+.live-timer-pulse-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #ef4444;
+    flex-shrink: 0;
+    animation: liveTimerPulse 1.4s ease-in-out infinite;
+}
+/* Paused state uses the same markup but with the pulse animation
+   stopped and the dot dimmed, so "running vs paused" is visible at a
+   glance without reading the button label. */
+.live-timer-active.paused .live-timer-pulse-dot {
+    animation: none;
+    background: var(--text-muted);
+}
+@keyframes liveTimerPulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.8); }
+}
+.live-timer-active-category {
+    font-weight: 700;
+    font-size: 0.85rem;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.live-timer-active-location {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+.live-timer-active-elapsed {
+    font-family: monospace;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--accent);
+    flex-shrink: 0;
+    margin-left: auto;
+}
+.live-timer-ctrl-btn {
+    flex-shrink: 0;
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    color: var(--text);
+}
+.live-timer-finish-btn {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+}
+
+/* The calendar block driven by an active live timer - a subtle pulsing
+   outline so it reads as "currently growing", distinct from an ordinary
+   static block, even when it's too short to fit any text inside. */
+.visual-block.live-timer-running {
+    animation: liveTimerBlockPulse 1.4s ease-in-out infinite;
+}
+@keyframes liveTimerBlockPulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.5); }
+    50% { box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2); }
+}
+
+.planner-header-toggle-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    background: var(--input-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    color: var(--text);
+    font-size: 0.85rem;
+    font-weight: 600;
+    padding: 10px 14px;
+    margin-bottom: 10px;
+    cursor: pointer;
+}
+
+.planner-header-toggle-btn:hover {
+    border-color: var(--accent);
+}
+
+.planner-header-toggle-arrow {
+    transition: transform 0.15s ease;
+    color: var(--text-muted);
+}
+
+.planner-header-toggle-btn.open .planner-header-toggle-arrow {
+    transform: rotate(180deg);
+}
+
+.planner-header-collapsible {
+    display: none;
+    margin-bottom: 15px;
+}
+
+.planner-header-collapsible.expanded {
+    display: block;
+}
+
+.legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+}
+
+.legend-color {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+}
+
+.resize-handle {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: min(10px, 35%);
+    cursor: ns-resize;
+    background: transparent;
+    touch-action: none;
+}
+/* Touch-only enlarged hit area - a 15-minute block is only ~10px
+   tall, making the handle itself far too small to reliably grab with
+   a finger (well under any reasonable touch-target minimum). This
+   extends the actual touchable region well beyond the handle's own
+   tiny visual bounds without changing how it looks or affecting mouse
+   precision on desktop - touches anywhere in this larger invisible
+   area still register on .resize-handle itself. */
+.resize-handle::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -8px;
+    bottom: -8px;
+}
+
+/* --- WEEK / MONTH NAV BAR (below the big calendar grid) --- */
+.calendar-week-nav-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 0 0 8px 8px;
+    background: var(--header-bg);
+}
+
+.week-nav-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.week-nav-btn {
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    color: var(--text);
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 6px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.week-nav-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.week-nav-today-btn {
+    color: var(--accent);
+    border-color: var(--accent);
+}
+
+.week-nav-label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    min-width: 120px;
+    text-align: center;
+    white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+    .calendar-week-nav-bar {
+        justify-content: center;
+    }
+
+    .week-nav-group {
+        flex: 1 1 100%;
+        justify-content: center;
+    }
+}
+
+@media (max-width: 768px) {
+    /* Bigger touch target for the resize handle, but capped as a % of the
+       block's own height so short blocks (e.g. 20-30px tall) don't get
+       almost entirely swallowed by the handle, leaving no room to grab
+       the block itself to move it. */
+    .resize-handle {
+        height: min(18px, 30%);
+        bottom: -3px;
+    }
+}
+
+/* --- CLEAN & SLEEK POPUP OVERLAY --- */
+.modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    /* Same flat grey as .mobile-daily-modal - one consistent overlay color
+       everywhere instead of different opacities per modal. */
+    background: rgba(30, 30, 30, 0.55);
+    /* Above .mobile-daily-modal (10500) - the quick-add modal now also
+       opens from inside that day sheet (the "+ Add Activity" button),
+       and needs to appear on top of it, not behind it. */
+    z-index: 10600;
+    display: none;
+}
+
+.modal-content {
+    position: absolute;
+    background: var(--card-bg);
+    color: var(--text);
+    padding: 20px;
+    border-radius: 10px;
+    width: 320px;
+    box-sizing: border-box;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    border: 1px solid var(--border-color);
+    z-index: 10000;
+    font-family: inherit;
+    /* Belt-and-suspenders alongside positionModalNearClick's own
+       measure-and-clamp logic in the JS: if the form itself is ever
+       taller than the browser window has room for (a short laptop
+       screen, a zoomed-in view), this scrolls internally instead of
+       silently rendering past the bottom edge with no way to reach the
+       rest of it. */
+    max-height: calc(100vh - 20px);
+    overflow-y: auto;
+}
+
+.modal-content h4 {
+    margin: 0 0 14px 0;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--accent);
+}
+
+.modal-content .form-group {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 12px;
+    width: 100%;
+}
+
+.modal-content label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-bottom: 5px;
+}
+
+.modal-content input[type="text"],
+.modal-content input[type="number"],
+.modal-content input[type="time"],
+.modal-content select {
+    width: 100%;
+    padding: 8px 10px;
+    background: var(--input-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    color: var(--text);
+    font-size: 0.88rem;
+    box-sizing: border-box;
+    outline: none;
+}
+
+.modal-content input:focus,
+.modal-content select:focus {
+    border-color: var(--accent);
+}
+
+.modal-content .mode-toggle {
+    display: flex;
+    background: var(--input-bg);
+    padding: 3px;
+    border-radius: 6px;
+    margin-bottom: 14px;
+}
+
+.modal-content .mode-toggle button {
+    flex: 1;
+    padding: 6px 0;
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.modal-content .mode-toggle button.active {
+    background: var(--accent);
+    color: #ffffff;
+}
+
+.modal-content .btn-primary {
+    width: 100%;
+    padding: 9px;
+    background: var(--accent);
+    color: #ffffff;
+    border: none;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: bold;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    transition: filter 0.2s ease;
+}
+
+.modal-content .btn-primary:hover {
+    filter: brightness(0.88);
+}
+
+/* Generic confirm dialog (see showConfirmDialog() in JS) - replaces
+   native browser confirm() popups, which look and feel jarringly out of
+   place next to the rest of the app's own styling. Reuses
+   .modal-content's own card styling, just centered via flex instead of
+   the absolute+transform trick some other modals use, and sized to fit
+   a short prompt instead of a form. */
+.confirm-dialog-content {
+    position: relative;
+    width: 320px;
+    max-width: calc(100vw - 40px);
+}
+#confirm-dialog-overlay.modal-overlay {
+    display: none;
+    align-items: center;
+    justify-content: center;
+}
+#confirm-dialog-overlay.visible {
+    display: flex;
+}
+.confirm-dialog-message {
+    margin: 0 0 18px 0;
+    font-size: 0.95rem;
+    line-height: 1.5;
+    color: var(--text);
+}
+.confirm-dialog-actions {
+    display: flex;
+    gap: 8px;
+}
+.confirm-dialog-actions.btn-primary,
+.confirm-dialog-actions .btn-primary {
+    width: auto;
+    margin: 0;
+    flex: 1;
+}
+.confirm-dialog-cancel-btn {
+    background: var(--input-bg) !important;
+    color: var(--text) !important;
+    border: 1px solid var(--border-color) !important;
+}
+.confirm-dialog-confirm-btn.danger {
+    background: var(--danger) !important;
+}
+
+/* Trash modal */
+.trash-modal-content {
+    width: 480px;
+}
+.trash-modal-subtitle {
+    margin: -8px 0 14px 0;
+    font-size: 0.82rem;
+    color: var(--text-muted);
+}
+.trash-modal-list {
+    max-height: 360px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 14px;
+}
+.trash-empty-state {
+    text-align: center;
+    padding: 30px 10px;
+    color: var(--text-muted);
+    font-size: 0.88rem;
+}
+.trash-item-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+    background: var(--input-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+}
+.trash-item-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+.trash-item-icon {
+    font-size: 1.1rem;
+    flex-shrink: 0;
+}
+.trash-item-label {
+    font-size: 0.85rem;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 220px;
+}
+.trash-item-meta {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+}
+.trash-item-actions {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+}
+.trash-item-actions .backup-btn {
+    padding: 5px 10px;
+    font-size: 0.75rem;
+}
+
+.modal-close-btn {
+    position: absolute;
+    top: 12px;
+    right: 14px;
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font-size: 1.1rem;
+    cursor: pointer;
+}
+
+.modal-close-btn:hover {
+    color: var(--text);
+}
+
+/* --- RIGHT CLICK CONTEXT MENU STYLES --- */
+.context-menu-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    z-index: 10000;
+}
+
+.context-menu-content {
+    position: absolute;
+    background: #1e1e1e;
+    color: #ffffff;
+    padding: 12px;
+    border-radius: 10px;
+    width: 230px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+    border: 1px solid #333333;
+    font-family: inherit;
+    user-select: none;
+}
+
+.context-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 8px 10px;
+    background: transparent;
+    border: none;
+    color: #ffffff;
+    font-size: 0.9rem;
+    font-weight: 600;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.context-menu-item:hover {
+    background: #2a2a2a;
+}
+
+.delete-item:hover {
+    background: rgba(239, 68, 68, 0.2);
+    color: #ef4444;
+}
+
+.context-divider {
+    border: none;
+    border-top: 1px solid #333333;
+    margin: 8px 0;
+}
+
+.context-palette-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 6px 8px 6px;
+}
+
+.color-palette-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 6px;
+    margin-bottom: 10px;
+    padding: 0 2px;
+}
+
+.color-swatch {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    cursor: pointer;
+    transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.color-swatch:hover {
+    transform: scale(1.15);
+    border-color: #ffffff;
+}
+
+.context-default-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    padding: 8px;
+    background: #2a2a2a;
+    border: 1px solid #3d3d3d;
+    border-radius: 20px;
+    color: #ffffff;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.context-default-btn:hover {
+    background: #333333;
+}
+
+.default-circle {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 2px solid #10b981;
+}
+
+/* --- TWO-PLANE FILTER TOGGLE BAR --- */
+/* --- CATEGORY MANAGER DROPDOWN --- */
+.category-manager {
+    position: relative;
+    margin-top: 10px;
+}
+.category-manager-trigger {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--input-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 8px 12px;
+    color: var(--text);
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.category-manager-arrow {
+    margin-left: auto;
+    transition: transform 0.15s ease;
+}
+.category-manager-trigger.open .category-manager-arrow {
+    transform: rotate(180deg);
+}
+.category-manager-panel {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 50;
+    width: 260px;
+    max-height: 0;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+    transition: max-height 0.2s ease, opacity 0.2s ease;
+}
+.category-manager-panel.open {
+    max-height: 400px;
+    overflow-y: auto;
+    opacity: 1;
+    pointer-events: auto;
+}
+.category-manager-add-row {
+    display: flex;
+    gap: 6px;
+    padding: 10px;
+    border-bottom: 1px solid var(--border-color);
+    position: sticky;
+    top: 0;
+    background: var(--card-bg);
+}
+.category-manager-add-row input {
+    flex: 1;
+    background: var(--input-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 6px 8px;
+    color: var(--text);
+    font-size: 0.8rem;
+}
+.category-manager-add-row button {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    width: 28px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.category-manager-list {
+    padding: 4px;
+}
+.category-manager-empty {
+    padding: 14px 10px;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    text-align: center;
+}
+.category-manager-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 6px;
+    border-radius: 6px;
+}
+.category-manager-row:hover {
+    background: var(--input-bg);
+}
+.category-manager-visibility-cb {
+    flex-shrink: 0;
+    cursor: pointer;
+}
+.category-manager-swatch {
+    width: 11px;
+    height: 11px;
+    border-radius: 3px;
+    flex-shrink: 0;
+}
+.category-manager-name {
+    flex: 1;
+    font-size: 0.82rem;
+    color: var(--text);
+    cursor: text;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.category-manager-rename-input {
+    flex: 1;
+    background: var(--input-bg);
+    border: 1px solid var(--accent);
+    border-radius: 4px;
+    padding: 2px 6px;
+    color: var(--text);
+    font-size: 0.82rem;
+}
+.category-manager-del-btn {
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    font-size: 0.78rem;
+    opacity: 0.6;
+    flex-shrink: 0;
+}
+.category-manager-del-btn:hover {
+    opacity: 1;
+}
+
+.plane-toggle-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+    padding: 6px 12px;
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 8px;
+    width: fit-content;
+}
+
+.plane-label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-right: 4px;
+}
+
+.plane-btn {
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: var(--text-main);
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.plane-btn:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.plane-btn.active {
+    background: var(--accent);
+    color: #ffffff;
+    border-color: var(--accent);
+    font-weight: bold;
+}
+
+/* --- VISUAL BLOCK PLANE STYLING --- */
+.visual-block.projected {
+    opacity: 0.55 !important;
+    border: 2px dashed rgba(255, 255, 255, 0.8) !important;
+    box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.2);
+}
+
+.visual-block.actual {
+    opacity: 1 !important;
+    border: 1px solid rgba(255, 255, 255, 0.3) !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+
+.plane-badge {
+    display: inline-block;
+    font-size: 0.6rem;
+    text-transform: uppercase;
+    font-weight: bold;
+    padding: 1px 4px;
+    border-radius: 3px;
+    background: rgba(0, 0, 0, 0.4);
+    margin-bottom: 2px;
+}
+
+/* --- MOBILE DAILY DRAWER MODAL & FLOATING FAB --- */
+.mobile-daily-modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    /* Same flat grey as .modal-overlay (kept as one shared color instead of
+       each overlay having its own opacity) so the backdrop is a smooth,
+       even grey everywhere - including when the quick-add modal opens on
+       top of this sheet, instead of the two overlays stacking into a
+       patchy, unevenly-darker area. */
+    background: rgba(30, 30, 30, 0.55);
+    z-index: 10500;
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+}
+
+.mobile-daily-sheet {
+    background: var(--card-bg);
+    width: 100%;
+    max-width: 500px;
+    height: 88vh;
+    border-top-left-radius: 20px;
+    border-top-right-radius: 20px;
+    border: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    box-shadow: 0 -10px 30px rgba(0,0,0,0.8);
+    overflow: hidden;
+}
+
+.mobile-sheet-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border-color);
+    background: var(--header-bg);
+}
+
+.mobile-sheet-header h3 {
+    margin: 0;
+    font-size: 1.2rem;
+    font-weight: 600;
+    color: var(--text);
+}
+
+.mobile-close-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font-size: 1.5rem;
+    cursor: pointer;
+}
+
+.mobile-sheet-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+}
+
+/* The one action on the zoomed single-day sheet: add an activity for
+   this date. Opens the same lightweight quick-add modal used from the
+   Plan grid, so there's no second "log time" form to maintain. */
+.mobile-add-activity-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 14px;
+    margin-bottom: 16px;
+    border-radius: 12px;
+    border: none;
+    background: var(--accent);
+    color: #ffffff;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.mobile-add-activity-btn span:first-child {
+    font-size: 1.2rem;
+    line-height: 1;
+}
+
+.mobile-day-empty {
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    padding: 30px 10px;
+}
+
+.mobile-category-select {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+    background: var(--input-bg);
+    color: var(--text);
+    font-size: 0.95rem;
+    margin-bottom: 14px;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+/* --- CATEGORY COMBOBOX: type to filter, or click the arrow to browse the
+   full list. Used for every "Category" field in the app (the Log Time form,
+   the Backlog add form, and the calendar quick-add/edit modal) so picking a
+   category works the same way everywhere. The dropdown is always positioned
+   below the input (top: 100%) and given a high z-index so it renders on top
+   of modals instead of being clipped or flipping upward like a native
+   <select> would when there isn't much room below it. */
+.category-combo-wrap {
+    position: relative;
+    display: flex;
+    gap: 6px;
+    align-items: stretch;
+}
+
+.category-combo-input {
+    flex: 1;
+    min-width: 0;
+    margin-bottom: 0 !important;
+    text-transform: capitalize;
+}
+
+.category-combo-arrow-btn {
+    flex-shrink: 0;
+    width: 38px;
+    background: var(--input-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.category-combo-arrow-btn:hover,
+.category-combo-arrow-btn:focus {
+    border-color: var(--accent);
+    color: var(--text);
+}
+
+.category-combo-list {
+    display: none;
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(100% + 4px);
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    max-height: 190px;
+    overflow-y: auto;
+    z-index: 20000;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+}
+
+.category-combo-list.open {
+    display: block;
+}
+
+.category-combo-item {
+    padding: 10px 12px;
+    font-size: 0.9rem;
+    cursor: pointer;
+    color: var(--text);
+    text-transform: capitalize;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.category-combo-item:last-child { border-bottom: none; }
+.category-combo-item:hover,
+.category-combo-item:active {
+    background: var(--accent);
+    color: #fff;
+}
+
+.category-combo-item-new {
+    color: var(--accent);
+    font-weight: 600;
+    text-transform: none;
+}
+
+.category-combo-empty {
+    padding: 10px 12px;
+    font-size: 0.82rem;
+    color: var(--text-muted);
+}
+
+/* --- CATEGORY SELECT + MANAGE (Backlog / matrix "big calendar" forms) --- */
+.category-select-row {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+}
+
+.category-select-row .category-combo-wrap {
+    flex: 1;
+    min-width: 0;
+    margin-bottom: 0;
+}
+
+.category-select-row .category-manage-btn {
+    margin-top: 0;
+}
+
+.category-manage-btn {
+    flex-shrink: 0;
+    background: var(--input-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 8px 10px;
+    cursor: pointer;
+    font-size: 0.95rem;
+    line-height: 1;
+}
+
+.category-manage-btn:hover {
+    border-color: var(--accent);
+}
+
+.category-manage-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 300px;
+    overflow-y: auto;
+}
+
+.category-manage-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--input-bg);
+    border-radius: 8px;
+    padding: 8px 10px;
+}
+
+.category-manage-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.category-manage-name {
+    flex: 1;
+    min-width: 0;
+    font-size: 0.88rem;
+    text-transform: capitalize;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.category-manage-inuse {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    flex-shrink: 0;
+}
+
+.category-manage-del {
+    flex-shrink: 0;
+    background: transparent;
+    border: 1px solid rgba(239, 68, 68, 0.3);
+    color: var(--danger);
+    border-radius: 4px;
+    padding: 3px 7px;
+    font-size: 0.75rem;
+    cursor: pointer;
+}
+
+.category-manage-del:hover {
+    background: rgba(239, 68, 68, 0.1);
+}
+
+.category-manage-del:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.category-manage-empty {
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    padding: 12px 4px;
+}
+
+.mobile-fab-btn {
+    position: absolute;
+    bottom: 24px;
+    right: 20px;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: #ff5252;
+    color: #ffffff;
+    font-size: 2rem;
+    border: none;
+    box-shadow: 0 4px 15px rgba(255, 82, 82, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 10;
+}
+
+
+/* --- BACKLOG DRAWER STYLES --- */
+/* Row that holds the big calendar (untouched) and the backlog drawer side-by-side.
+   The calendar column (.visual-matrix-container) keeps 100% of its original
+   width/behavior at all times - the drawer only adds/removes its own column,
+   it never resizes the calendar itself. */
+.planner-body-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 0;
+}
+
+.visual-matrix-column {
+    width: 100%;
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.backlog-toggle-btn {
+    background: var(--input-bg);
+    border: 1px solid var(--border-color);
+    color: var(--text);
+    padding: 4px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.82rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.2s ease;
+}
+
+.backlog-toggle-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.backlog-count-badge {
+    background: var(--accent);
+    color: #ffffff;
+    font-size: 0.72rem;
+    padding: 1px 6px;
+    border-radius: 10px;
+}
+
+/* The drawer itself is styled to match one "day" of the visual matrix:
+   same header look (.matrix-header) and the same column background/border
+   as .matrix-day-col, just with a freeform textarea instead of hour slots. */
+.backlog-drawer {
+    flex: 0 0 0;
+    width: 0;
+    min-width: 0;
+    opacity: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    border-left: 0 solid var(--border-color);
+    margin-left: 0;
+    transition: width 0.25s ease, min-width 0.25s ease, opacity 0.2s ease,
+                margin-left 0.25s ease, border-left-width 0.25s ease;
+}
+
+.backlog-drawer.open {
+    width: 240px;
+    min-width: 240px;
+    opacity: 1;
+    border-left: 1px solid var(--border-color);
+    margin-left: 14px;
+}
+
+.backlog-drawer-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    white-space: nowrap;
+}
+
+.backlog-drawer-close {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    cursor: pointer;
+    line-height: 1;
+    padding: 2px 4px;
+}
+
+.backlog-drawer-close:hover {
+    color: var(--accent);
+}
+
+.backlog-add-form {
+    padding: 12px;
+    margin-bottom: 0;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.backlog-add-form input {
+    font-size: 0.82rem;
+    padding: 8px;
+}
+
+.backlog-add-form .btn-add {
+    padding: 8px;
+    font-size: 0.8rem;
+}
+
+/* Scrollable viewport around the backlog's day-column strip. */
+.backlog-scroll-wrap {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    min-height: 120px;
+}
+
+/* The backlog list itself is now a literal copy of one .matrix-day-col from
+   the big calendar: same 24 hourly rows at the same 40px scale, same dashed
+   .matrix-slot background, same absolutely-positioned .visual-block items
+   with the same drag-to-resize handle. The only difference is it isn't
+   labeled with a day name (it says "Backlog" in the header instead), and
+   items stack back-to-back in order instead of sitting at a real clock time. */
+.backlog-day-col {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.backlog-empty-msg {
+    position: absolute;
+    top: 12px;
+    left: 8px;
+    right: 8px;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    padding: 12px 4px;
+}
+
+/* --- BOARD (To Do / Doing / Done) --- */
+/* The quick-add form itself now reuses .input-box.backlog-add-form's
+   own vertical (stacked) layout directly (see the HTML) rather than a
+   separate horizontal one - this just adds a little breathing room
+   below it before the columns start. */
+.board-quick-add {
+    margin-bottom: 16px;
+}
+
+/* Kanban's single "Projects" dropdown row - see #board-project-manager
+   in the HTML (reuses the .category-manager styling) and
+   renderBoardProjectManagerDropdown() in the JS. */
+.board-projects-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+}
+
+.board-columns {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+}
+
+.board-column {
+    flex: 1;
+    min-width: 0;
+    background: var(--input-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    min-height: 520px;
+}
+
+.board-column-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: 700;
+    font-size: 0.88rem;
+    color: var(--text);
+    padding: 2px 4px 10px 4px;
+    border-bottom: 1px solid var(--border-color);
+    margin-bottom: 8px;
+}
+
+.board-count {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    background: var(--card-bg);
+    border-radius: 999px;
+    padding: 2px 8px;
+}
+
+/* Turns red once Doing is at its work-in-progress limit - a visual nudge
+   that finishing something is the way to make room, not just piling on. */
+.board-count.board-count-full {
+    color: #fff;
+    background: var(--danger);
+}
+
+.board-column-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1;
+    min-height: 260px;
+}
+
+/* Circular "+" pinned to the bottom of the Backlog column - the common
+   "add" affordance in most apps, instead of a rectangular text button
+   sitting between the input fields and the list above. Sits naturally
+   at the bottom because .board-column-list is flex:1 and pushes
+   everything after it down. */
+.board-add-fab {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    font-size: 1.6rem;
+    font-weight: 400;
+    line-height: 1;
+    cursor: pointer;
+    margin: 12px 2px 2px auto;
+    flex-shrink: 0;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+    transition: opacity 0.12s ease;
+}
+
+.board-add-fab:hover {
+    opacity: 0.88;
+}
+
+.board-empty-msg {
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    padding: 16px 4px;
+}
+
+.board-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-left: 4px solid transparent;
+    border-radius: 8px;
+    padding: 8px 10px;
+    cursor: grab;
+    transition: box-shadow 0.12s ease, border-color 0.12s ease;
+}
+
+.board-card:hover {
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+.board-card.board-card-drop-target {
+    border-top: 2px solid var(--accent);
+}
+
+/* Drag-to-reorder feedback for note blocks (text, voice notes) - same
+   idea as the Kanban card drop indicator above. */
+.note-block-drop-target {
+    border-top: 2px solid var(--accent) !important;
+}
+
+.board-card-done {
+    opacity: 0.6;
+}
+
+.board-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.board-card-category {
+    font-weight: 700;
+    font-size: 0.82rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.board-card-top-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+.board-card-edit {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 0.72rem;
+    padding: 2px 4px;
+    line-height: 1;
+}
+.board-card-edit:hover {
+    color: var(--accent);
+}
+.board-card-del {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 0.75rem;
+    padding: 2px 4px;
+    line-height: 1;
+    flex-shrink: 0;
+}
+
+.board-card-del:hover {
+    color: var(--danger);
+}
+
+/* Armed for a two-tap move (see toggleArmedMoveBoardCard) - same
+   pulsing treatment as the calendar's .move-armed, for a consistent
+   "this will move on your next tap" visual language across the app. */
+.board-card-move-armed {
+    outline: 2px dashed var(--accent);
+    animation: moveArmedPulse 1s ease-in-out infinite;
+}
+
+.board-card-name {
+    font-size: 0.78rem;
+    color: var(--text);
+    margin-top: 3px;
+    line-height: 1.3;
+}
+
+/* Explicit "move one column over" buttons - dragging never really
+   worked on touch (native HTML5 drag-and-drop only fires reliably from
+   a mouse on most mobile browsers), so this is the actual way to move
+   a card between Backlog/Doing/Done on a phone, not just a nicety. */
+.board-card-move-row {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 6px;
+}
+
+.board-card-move-btn {
+    background: var(--input-bg);
+    border: 1px solid var(--border-color);
+    color: var(--text);
+    border-radius: 6px;
+    width: 30px;
+    height: 26px;
+    font-size: 0.75rem;
+    cursor: pointer;
+}
+
+.board-card-move-btn:hover:not(:disabled) {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.board-card-move-btn:disabled {
+    opacity: 0.25;
+    cursor: default;
+}
+
+.board-card-hours {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    margin-top: 4px;
+}
+
+/* Phones: three side-by-side columns don't fit - stack them instead. */
+@media (max-width: 768px) {
+    .board-columns {
+        flex-direction: column;
+    }
+    .board-column {
+        width: 100%;
+    }
+}
+
+/* Backlog items reuse .visual-block itself as-is (same background/colors,
+   same title + time typography, same border/shadow, same absolute
+   top/height positioning) so they are pixel-identical to an activity in the
+   big calendar. */
+.backlog-drawer .visual-block.backlog-block {
+    cursor: grab;
+}
+
+.backlog-drawer .visual-block.backlog-block:active {
+    cursor: grabbing;
+}
+
+/* Single delete button, top-right corner of each backlog card. Reordering
+   is done by dragging the card itself (see .backlog-drop-target below) -
+   there used to be separate up/down arrow buttons here too, but they sat
+   at this exact same position and rendered hidden underneath this button,
+   so they've been replaced entirely by drag-to-reorder. */
+.backlog-block-del {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(0, 0, 0, 0.35);
+    color: #ffffff;
+    font-size: 0.6rem;
+    line-height: 16px;
+    padding: 0;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 5;
+}
+
+.backlog-block-del:hover {
+    background: rgba(0, 0, 0, 0.65);
+}
+
+/* Highlights the backlog card currently under the pointer while dragging
+   another card over it, showing where it'll land on drop. */
+.backlog-drop-target {
+    outline: 2px dashed rgba(255, 255, 255, 0.85);
+    outline-offset: -2px;
+}
+
+@media (max-width: 768px) {
+    .planner-body-row {
+        flex-direction: column;
+    }
+
+    /* --- Backlog drawer: on desktop it slides out as a side panel, but on
+       phones it now opens as a genuine full-page view instead of a small
+       floating panel over a translucent backdrop (which is what made it
+       "see-through" and cramped). Full inset, opaque background, no
+       rounded corners/backdrop-blur - it's a page, not a popover. --- */
+    #backlog-drawer.open {
+        position: fixed;
+        inset: 0;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        width: 100%;
+        height: 100%;
+        max-height: 100vh;
+        max-height: 100dvh;
+        margin: 0;
+        z-index: 2000;
+        border: none;
+        border-radius: 0;
+        background: var(--card-bg);
+        box-shadow: none;
+        padding: 14px;
+        padding-top: max(14px, env(safe-area-inset-top));
+        padding-bottom: max(14px, env(safe-area-inset-bottom));
+    }
+
+    .backlog-drawer {
+        width: 0;
+        min-width: 0;
+        height: 0;
+        margin-left: 0;
+        border-left: none;
+    }
+
+    .backlog-drawer-header {
+        padding-bottom: 10px;
+        margin-bottom: 10px;
+        border-bottom: 1px solid var(--border-color);
+        font-size: 1.05rem;
+    }
+
+    .backlog-drawer-close {
+        font-size: 1.2rem;
+        padding: 4px 8px;
+    }
+
+    /* The backdrop is now redundant (the drawer itself is a fully opaque
+       full page), but kept opaque too rather than transparent in case
+       anything peeks past the drawer's edges during the open transition. */
+    .backlog-drawer-backdrop {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: var(--card-bg);
+        z-index: 1999;
+    }
+
+    .backlog-drawer-backdrop.open {
+        display: block;
+    }
+
+    /* Locks the page underneath from scrolling while the full-page
+       backlog is open (set/cleared by toggleBacklogDrawer()). */
+    body.backlog-drawer-open {
+        overflow: hidden !important;
+        position: fixed;
+        width: 100%;
+    }
+}
+
+/* =================================================== */
+/*             COMPLETE MOBILE FIX & LAYOUT            */
+/* =================================================== */
+
+@media (max-width: 768px) {
+  html {
+    width: 100% !important;
+    max-width: 100vw !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background-color: var(--bg-color); /* belt-and-suspenders: even if anything ever pokes through body's edges, html shows the correct theme color instead of the browser's own default */
+  }
+  body {
+    width: 100% !important;
+    max-width: 100vw !important;
+    overflow-x: hidden !important;
+    margin: 0 auto !important;
+    padding: 12px !important;
+    box-sizing: border-box !important;
+    /* touch-action deliberately NOT set here anymore (it used to be
+       "manipulation !important", to block pinch/double-tap zoom
+       app-wide). iOS Safari has a real quirk where declaring
+       touch-action on html/body - even a permissive value like
+       "manipulation" - can suppress horizontal touch-scrolling for
+       elements nested inside, even ones with their own explicit
+       "allow sideways scrolling" rule (like .visual-matrix-container's
+       touch-action: pan-x below). That's what was silently breaking the
+       weekly planner's left/right drag on phones. Zoom-blocking now
+       lives in a small JS gesturestart/touchmove listener instead
+       (search "PINCH-ZOOM / DOUBLE-TAP-ZOOM" in the JS), which achieves
+       the same app-like no-zoom feel without touching touch-action at
+       this top level, so it can't interfere with any element further
+       down the tree the way this did. */
+  }
+
+  .container, 
+  .app-container, 
+  .main-content {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    padding-bottom: 100px !important; /* clears the floating .mobile-bottom-nav pill (+ safe-area inset on notched phones) - without this, whichever tab's content runs longest ends up with its last ~100px hidden behind the nav bar instead of scrolling clear of it */
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  .header-container, 
+  header {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: center !important;
+    text-align: center !important;
+    gap: 8px !important;
+    position: relative !important;
+  }
+
+  /* On phones, the title/logo (now the only thing left in
+     .header-container - the hamburger button and its menu moved to
+     their own fixed overlay above, unaffected by this) only shows on
+     the Timer tab, toggled by JS via updateMobileHeaderVisibility() -
+     freeing that vertical space back up for content on every other
+     tab, same as before the hamburger menu existed. */
+  .header-container.mobile-header-hidden {
+    display: none !important;
+  }
+
+  .grid-3col {
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+  }
+
+  /* 1. Chronometer at the VERY TOP */
+  .card.stopwatch, 
+  .chronometer-section { 
+    order: -1 !important; 
+  }
+
+  /* 2. Mini Monthly Calendar directly under Chronometer */
+  .grid-3col > .card:nth-child(1), 
+  .small-calendar-section { 
+    order: 1 !important; 
+  }
+
+  /* Form & Desktop Stack order */
+  .grid-3col > .card:nth-child(2) { 
+    order: 2 !important; 
+  }
+
+  .grid-3col > .card:nth-child(3), 
+  .big-calendar-section { 
+    order: 3 !important; 
+  }
+
+  .visual-matrix-container, 
+  .big-calendar-container {
+    width: 100% !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    -webkit-overflow-scrolling: touch;
+    /* No touch-action restriction here on purpose. At tablet/desktop
+       widths this container has never had one - overflow-x:auto is left
+       to the browser's own native touch-panning, and that's confirmed
+       working (scrollbar and all). The phone-width query used to
+       override this to pan-x, then pan-y, to make room for a custom JS
+       drag-to-scroll - but that JS turned out to be exactly what was
+       standing in the way of the native behavior that already works
+       fine at wider widths. So: let touch-action fall through to its
+       default here too, same as tablet/desktop, and let the browser
+       handle real touch input on its own. The JS drag-to-scroll (see
+       setupBigCalendarHorizontalScroll in the JS file) now explicitly
+       skips touch input entirely and only drives mouse drags, so it
+       can't compete with native touch-scrolling here. */
+  }
+
+  .matrix-grid, 
+  .big-calendar-inner {
+    min-width: 700px !important;
+  }
+
+  /* Center Popups on Mobile Screens */
+  .modal-content {
+    position: fixed !important;
+    top: 50% !important;
+    left: 50% !important;
+    transform: translate(-50%, -50%) !important;
+    width: 90% !important;
+    max-width: 360px !important;
+  }
+
+
+
+}
+/* =========================================================
+   NOTES SECTION
+   Two-pane layout, like a real notes app: a narrow vertical
+   list on the left (title + short preview per note, colored by
+   category the same way as the calendar/backlog), and one big
+   always-visible editing pane on the right showing whichever
+   note is selected. No popup/modal - clicking a note just
+   swaps what's shown in the right pane. No Save button either:
+   edits autosave a moment after you stop typing.
+   ========================================================= */
+
+.notes-layout {
+    display: flex;
+    gap: 16px;
+    min-height: 100vh;
+    min-height: 100dvh;
+}
+
+/* --- Left: the vertical note list --- */
+.notes-sidebar {
+    width: 260px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: var(--card-bg);
+    overflow: hidden;
+}
+
+.notes-sidebar-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.notes-sidebar-title {
+    font-weight: 600;
+    font-size: 0.9rem;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.notes-count {
+    color: var(--text-muted);
+    font-weight: 400;
+    font-size: 0.8rem;
+}
+
+/* Overflow menu (Trash, Delete this notebook) - tucked behind one
+   small icon instead of separate always-visible buttons, since both
+   are occasional actions rather than everyday ones. */
+.notes-header-menu-wrap {
+    position: relative;
+}
+
+.notes-header-menu-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    background: var(--input-bg);
+    color: var(--text);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.notes-header-menu-btn svg {
+    width: 15px;
+    height: 15px;
+}
+
+.notes-header-menu-btn:hover,
+.notes-header-menu-btn.open {
+    border-color: var(--accent);
+}
+
+.notes-header-menu-panel {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 40;
+    min-width: 190px;
+    max-height: 0;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+    transition: max-height 0.2s ease, opacity 0.2s ease;
+    display: flex;
+    flex-direction: column;
+    padding: 0 6px;
+}
+
+.notes-header-menu-panel.open {
+    max-height: 200px;
+    overflow-y: auto;
+    opacity: 1;
+    pointer-events: auto;
+    padding: 6px;
+}
+
+.notes-header-menu-panel button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: transparent;
+    border: none;
+    color: var(--text);
+    font-size: 0.85rem;
+    padding: 9px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.notes-header-menu-panel button:hover {
+    background: var(--input-bg);
+}
+
+.notes-header-menu-panel button.active {
+    color: var(--accent);
+    font-weight: 700;
+}
+
+.trash-header-badge {
+    position: absolute;
+    top: 2px;
+    right: 10px;
+    background: var(--danger);
+    color: #fff;
+    font-size: 0.62rem;
+    font-weight: 700;
+    border-radius: 999px;
+    padding: 1px 5px;
+    min-width: 14px;
+    line-height: 1.4;
+    text-align: center;
+    align-items: center;
+    justify-content: center;
+    display: none; /* toggled to 'flex' in JS (renderTrashModal) when count > 0 */
+}
+
+/* Notebook + Search merged into one bordered box, split by a line -
+   same treatment as the Add Activity form's Category/Notes box, each
+   row ending in the "+" that starts the action it's next to (a new
+   notebook, a new note). */
+.notes-combo-box {
+    margin: 10px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: var(--input-bg);
+}
+
+.notes-combo-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 4px;
+    position: relative; /* anchors the notebook dropdown panel (position:absolute) to this row specifically */
+}
+
+.notes-combo-select,
+.notes-combo-input {
+    flex: 1;
+    min-width: 0;
+    background: transparent;
+    border: none;
+    color: var(--text);
+    font-size: 0.82rem;
+    padding: 8px 6px;
+}
+
+.notes-combo-select {
+    cursor: pointer;
+    text-align: left;
+    font-family: inherit;
+}
+
+.notes-combo-select:focus,
+.notes-combo-input:focus {
+    outline: none;
+}
+
+/* The "+" buttons here reuse .board-add-fab (the same circular FAB
+   used for Kanban's "+ Add to Backlog" and the Add Activity form) so
+   every "+" in the app looks the same - just scaled down to fit this
+   compact row instead of the 44px original. */
+.notes-combo-fab {
+    width: 28px;
+    height: 28px;
+    font-size: 1.1rem;
+    margin: 0;
+    box-shadow: none;
+}
+
+.notes-combo-divider {
+    height: 1px;
+    background: var(--border-color);
+    margin: 0 6px;
+}
+
+/* Inline "new notebook" row - revealed in place instead of a native
+   prompt() popup, which looked jarring and out of place next to the
+   rest of the app's own styling. */
+.notes-combo-new-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 4px 6px;
+}
+
+.notes-combo-confirm-btn {
+    flex-shrink: 0;
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 50%;
+    font-size: 0.9rem;
+    cursor: pointer;
+}
+
+.notes-combo-confirm-btn:hover {
+    opacity: 0.88;
+}
+
+/* Sort toggle (A-Z / Custom) + the "Show Notes" collapse toggle -
+   same row, sort choice on the left, whether the list itself is even
+   showing on the right. */
+.notes-list-controls-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 12px 10px;
+}
+
+.notes-sort-toggle {
+    margin-bottom: 0;
+    width: auto;
+}
+
+.notes-sort-toggle .toggle-btn {
+    padding: 5px 12px;
+    font-size: 0.76rem;
+}
+
+.notes-show-toggle-btn {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 4px 2px;
+}
+
+.notes-show-toggle-btn:hover {
+    color: var(--text);
+}
+
+.notes-show-toggle-arrow {
+    display: inline-block;
+    transition: transform 0.15s ease;
+}
+
+.notes-show-toggle-btn.open .notes-show-toggle-arrow {
+    transform: rotate(180deg);
+}
+
+.notes-search-input {
+    width: 100%;
+    box-sizing: border-box;
+    background: var(--input-bg);
+    color: var(--text);
+    border: 1px solid var(--border-color);
+    border-radius: 5px;
+    padding: 6px 8px;
+    font-size: 0.82rem;
+}
+
+.notes-search-input:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
+.notes-list {
+    overflow-y: auto;
+    flex: 1;
+}
+
+.note-list-item {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border-color);
+    border-left: 3px solid var(--text);
+    cursor: pointer;
+    transition: background 0.12s ease, border-left-color 0.12s ease;
+}
+
+.note-list-item:hover {
+    background: var(--bg-color);
+}
+
+/* Selected note: a soft rounded tint instead of a hard square ring -
+   noticeably lighter/friendlier while still being unmistakable which
+   row is open. The background tint covers most notes; the thin,
+   half-opacity border underneath it is what still shows correctly
+   even on notes that have their own custom page color set as an
+   inline background above (which would otherwise hide a background-
+   only indicator). */
+.note-list-item.active {
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--accent) 12%, var(--card-bg));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent);
+}
+
+.note-list-item[draggable="true"] {
+    cursor: grab;
+}
+
+.note-list-item.dragging {
+    opacity: 0.4;
+}
+
+.note-list-item.note-drop-target {
+    box-shadow: inset 0 2px 0 var(--accent);
+}
+
+.note-list-item-title {
+    font-weight: 600;
+    font-size: 0.85rem;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    margin-bottom: 3px;
+}
+
+.note-list-item-preview {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    line-height: 1.3;
+}
+
+.note-list-item-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 4px;
+}
+
+.note-list-item-date {
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    opacity: 0.8;
+    flex-shrink: 0;
+}
+
+/* Category badge on the note's miniature - tap to set/change it without
+   opening the note (the old "Category (optional)" field inside the open
+   note now only exists as a hidden input kept in sync from here). */
+.note-list-item-category {
+    background: transparent;
+    border: 1px solid currentColor;
+    border-radius: 20px;
+    padding: 2px 8px;
+    font-size: 0.68rem;
+    font-weight: 600;
+    cursor: pointer;
+    max-width: 60%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.note-list-item-category:hover {
+    opacity: 0.8;
+}
+
+.note-list-item-category-empty {
+    opacity: 0.5;
+    font-weight: 400;
+}
+
+.notes-empty-msg {
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    padding: 16px 12px;
+}
+
+/* --- Right: the big editing page --- */
+.notes-editor-pane {
+    flex: 1;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: var(--note-bg, var(--card-bg));
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    transition: background 0.2s ease;
+}
+
+.notes-empty-state {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    text-align: center;
+    padding: 30px;
+}
+
+.notes-editor {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 16px 20px 14px;
+    min-height: 0;
+}
+
+.notes-editor-topbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+}
+
+/* Back-to-list button: only meaningful in the single-screen mobile
+   layout (see the list/detail rules further down), so it's hidden on
+   desktop/tablet where the list and the open note already sit side by
+   side and there's nothing to "go back" to. Icon-only ("←") - the
+   word "Notes" next to it was redundant (you're already looking at
+   the notes list you'd be going back to) and just ate up space on a
+   small screen. */
+.notes-back-btn {
+    display: none;
+    background: transparent;
+    border: none;
+    color: var(--accent);
+    font-size: 1.1rem;
+    font-weight: 700;
+    padding: 4px 6px;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+    line-height: 1;
+}
+
+.note-title-notebook-row {
+    flex: 1;
+    min-width: 140px;
+    display: flex;
+    align-items: stretch;
+    gap: 10px;
+}
+
+.note-title-input {
+    flex: 2;
+    min-width: 100px;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid var(--border-color);
+    color: var(--note-text, var(--text));
+    font-size: 1.25rem;
+    font-weight: 600;
+    padding: 4px 2px 10px;
+}
+
+textarea.note-title-input {
+    resize: none;
+    overflow: hidden;
+    font-family: inherit;
+    line-height: 1.3;
+    display: block;
+    word-break: break-word;
+}
+
+.note-title-input:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
+/* Vertical divider between the title and the notebook field - one row,
+   name on the left, notebook on the right, instead of two separate
+   places to look for the same note's identity. */
+.note-title-notebook-divider {
+    width: 1px;
+    flex-shrink: 0;
+    background: var(--border-color);
+    margin: 2px 0 10px;
+}
+
+.note-notebook-inline-input {
+    flex: 1;
+    min-width: 90px;
+    max-width: 220px;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid var(--border-color);
+    color: var(--note-text, var(--text-muted));
+    font-size: 0.95rem;
+    padding: 4px 2px 10px;
+}
+
+.note-notebook-inline-input:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
+.note-notebook-inline-input::placeholder {
+    color: var(--note-text, var(--text-muted));
+    opacity: 0.7;
+}
+
+/* --- "More options" menu (replaces the old standalone delete button -
+   Delete, Download, Copy, and Duplicate now all live in one dropdown
+   instead of separate icons scattered around the editor). --- */
+.note-actions-menu-wrap {
+    position: relative;
+    flex-shrink: 0;
+}
+
+.note-actions-menu-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    background: var(--input-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    color: var(--text);
+    cursor: pointer;
+}
+
+.note-actions-menu-btn:hover,
+.note-actions-menu-btn.open {
+    border-color: var(--accent);
+}
+
+.note-actions-menu-panel {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 60;
+    min-width: 190px;
+    max-height: 0;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+    transition: max-height 0.2s ease, opacity 0.2s ease;
+    display: flex;
+    flex-direction: column;
+    padding: 0 6px;
+}
+
+.note-actions-menu-panel.open {
+    max-height: 320px;
+    opacity: 1;
+    pointer-events: auto;
+    padding: 6px;
+}
+
+.note-actions-menu-panel button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: transparent;
+    border: none;
+    color: var(--text);
+    font-size: 0.85rem;
+    padding: 9px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.note-actions-menu-panel button:hover {
+    background: var(--input-bg);
+}
+
+.note-actions-menu-divider {
+    height: 1px;
+    background: var(--border-color);
+    margin: 4px 2px;
+    flex-shrink: 0;
+}
+
+.note-actions-menu-danger {
+    color: var(--danger) !important;
+}
+
+/* --- Toolbar: page-color swatches + Photo + Record, grouped into one
+   compact bar under the title. On phones this same bar becomes the
+   fixed "keyboard accessory" toolbar - see the max-width:768px rules
+   further down, and positionNotesToolbar() in JS for the part that
+   pins it just above the on-screen keyboard. --- */
+.notes-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+    padding: 6px 0;
+}
+
+.notes-toolbar-divider {
+    width: 1px;
+    align-self: stretch;
+    background: var(--border-color);
+    flex-shrink: 0;
+}
+
+/* --- Page color picker: a single button showing the current color
+   (or a rainbow dot when using the theme default), instead of always
+   showing every swatch inline - that row got crowded, especially in
+   the fixed mobile toolbar. Clicking it opens the same swatches in a
+   small popover. --- */
+.notes-color-picker-wrap {
+    position: relative;
+    flex-shrink: 0;
+}
+
+.notes-color-trigger {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: var(--input-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    padding: 3px 8px 3px 3px;
+    cursor: pointer;
+}
+
+.notes-color-trigger:hover {
+    border-color: var(--accent);
+}
+
+.notes-color-trigger-dot {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 1px solid var(--border-color);
+    background: conic-gradient(red, orange, yellow, green, blue, violet, red);
+    flex-shrink: 0;
+}
+
+.notes-color-trigger-arrow {
+    font-size: 0.65rem;
+    color: var(--text-muted);
+    transition: transform 0.15s ease;
+}
+
+.notes-color-trigger.open .notes-color-trigger-arrow {
+    transform: rotate(180deg);
+}
+
+.notes-color-picker-panel {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 60;
+    width: 176px;
+    max-height: 0;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+    padding: 0 10px;
+    transition: max-height 0.2s ease, opacity 0.2s ease;
+}
+
+.notes-color-picker-panel.open {
+    max-height: 90px;
+    opacity: 1;
+    pointer-events: auto;
+    padding: 10px;
+}
+
+.notes-color-swatches {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.notes-color-swatch {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 1px solid var(--border-color);
+    cursor: pointer;
+    padding: 0;
+    box-sizing: border-box;
+    position: relative;
+}
+
+.notes-color-swatch:hover {
+    transform: scale(1.12);
+}
+
+.notes-color-swatch.active {
+    box-shadow: 0 0 0 2px var(--card-bg), 0 0 0 4px var(--accent);
+}
+
+.notes-color-swatch.notes-color-reset {
+    background: repeating-linear-gradient(45deg, var(--border-color), var(--border-color) 2px, transparent 2px, transparent 5px);
+}
+
+.note-saved-indicator {
+    font-size: 0.75rem;
+    color: var(--note-text, var(--text-muted));
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    align-self: flex-end;
+    margin-top: 6px;
+}
+
+.note-saved-indicator.visible {
+    opacity: 1;
+}
+
+/* --- Record button (toolbar) --- */
+.notes-voice-record-btn {
+    background: var(--danger);
+    color: white;
+    border: none;
+    border-radius: 50%;
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.notes-voice-record-btn:hover {
+    opacity: 0.9;
+}
+
+.notes-voice-record-btn.recording {
+    animation: notes-voice-pulse 1s ease-in-out infinite;
+}
+
+@keyframes notes-voice-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.55; }
+}
+
+/* --- Photo button (toolbar) --- */
+.notes-photo-btn {
+    background: var(--input-bg);
+    color: var(--note-text, var(--text));
+    border: 1px solid var(--border-color);
+    border-radius: 50%;
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.notes-photo-btn:hover {
+    opacity: 0.85;
+}
+
+.notes-photo-btn.uploading {
+    animation: notes-voice-pulse 1s ease-in-out infinite;
+}
+
+.notes-voice-status {
+    font-size: 0.75rem;
+    color: var(--note-text, var(--text-muted));
+    min-height: 1.1em;
+}
+
+/* --- Block stack: ordered mix of text + voice-note blocks. Record
+   drops a player card in wherever the cursor last was, then opens a
+   fresh text block right after it so typing can continue immediately.
+   Every block (text or audio) can be nudged up/down or deleted. --- */
+.note-blocks-container {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1;
+    min-height: 220px;
+    overflow-y: auto;
+}
+
+/* Empty tappable space after the last block - clicking here lands the
+   cursor at the end of the note (opening a fresh text block first if
+   the note currently ends on a photo or voice note), same as clicking
+   below the last line in a normal notes app. */
+.note-blocks-spacer {
+    flex: 1;
+    min-height: 60px;
+    cursor: text;
+}
+
+.note-text-block-wrap {
+    display: flex;
+    align-items: flex-start;
+    gap: 4px;
+    border-radius: 6px;
+    transition: background-color 0.12s ease;
+}
+
+.note-text-block-wrap.block-selected {
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+/* Small grip to the left of the text, only visible on hover - clicking
+   it selects the block (see selectBlock() in JS) without interfering
+   with a normal click into the textarea itself, which just places the
+   cursor for typing like always. */
+.block-select-handle {
+    flex-shrink: 0;
+    width: 16px;
+    padding-top: 8px;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 0.7rem;
+    letter-spacing: -1px;
+    cursor: grab;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+    user-select: none;
+}
+
+.note-text-block-wrap:hover .block-select-handle,
+.note-text-block-wrap.block-selected .block-select-handle {
+    opacity: 0.5;
+}
+
+.block-select-handle:hover {
+    opacity: 1 !important;
+}
+
+.note-text-block {
+    background: transparent;
+    color: var(--note-text, var(--text));
+    border: none;
+    padding: 6px 2px;
+    font-family: inherit;
+    font-size: 0.92rem;
+    line-height: 1.6;
+    resize: none;
+    flex: 1;
+    min-width: 0;
+    min-height: 32px;
+    overflow: hidden;
+}
+
+.note-text-block:focus {
+    outline: none;
+}
+
+.note-block-actions {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+    padding-top: 6px;
+}
+
+.note-text-block-wrap:hover .note-block-actions {
+    opacity: 0.6;
+}
+
+.note-block-actions:hover {
+    opacity: 1 !important;
+}
+
+.note-block-icon-btn {
+    background: transparent;
+    border: none;
+    color: var(--note-text, var(--text-muted));
+    font-size: 0.8rem;
+    cursor: pointer;
+    padding: 3px 5px;
+    border-radius: 4px;
+    line-height: 1;
+}
+
+.note-block-icon-btn:hover {
+    background: var(--input-bg);
+    color: var(--note-text, var(--text));
+}
+
+.note-block-icon-btn.note-block-delete:hover {
+    color: var(--danger);
+}
+
+/* --- Voice-note block: small player card, insertable/movable inline
+       between text blocks --- */
+.note-audio-block {
+    background: var(--input-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 8px 10px;
+    margin: 4px 0;
+    outline: 2px solid transparent;
+    transition: outline-color 0.12s ease;
+}
+
+.note-audio-block.block-selected {
+    outline-color: var(--accent);
+}
+
+.note-audio-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.note-audio-row .block-select-handle {
+    padding-top: 0;
+    width: auto;
+}
+
+.note-audio-play-btn {
+    flex-shrink: 0;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: none;
+    background: var(--accent);
+    color: white;
+    font-size: 0.85rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.note-audio-play-btn:hover {
+    opacity: 0.9;
+}
+
+.note-audio-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.note-audio-label {
+    flex: 1;
+    min-width: 0;
+    background: transparent;
+    border: none;
+    color: var(--text);
+    font-size: 0.85rem;
+    font-weight: 500;
+    padding: 2px 0;
+}
+
+.note-audio-label:focus {
+    outline: none;
+    border-bottom: 1px solid var(--accent);
+}
+
+.note-audio-seek-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+/* Custom-styled range input so it matches the app's own look instead
+   of each browser's default slider - lets you click or drag anywhere
+   along the bar to jump playback straight there, not just play from
+   the start. */
+.note-audio-seek {
+    flex: 1;
+    min-width: 0;
+    -webkit-appearance: none;
+    appearance: none;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--border-color);
+    cursor: pointer;
+    outline: none;
+}
+
+.note-audio-seek::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+}
+
+.note-audio-seek::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border: none;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+}
+
+.note-audio-seek::-moz-range-track {
+    height: 4px;
+    border-radius: 999px;
+    background: var(--border-color);
+}
+
+.note-audio-duration {
+    flex-shrink: 0;
+    color: var(--text-muted);
+    font-size: 0.72rem;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.note-audio-actions {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    opacity: 0.55;
+    transition: opacity 0.15s ease;
+}
+
+.note-audio-block:hover .note-audio-actions {
+    opacity: 1;
+}
+
+.note-audio-icon-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    cursor: pointer;
+    padding: 3px 5px;
+    border-radius: 4px;
+    line-height: 1;
+}
+
+.note-audio-icon-btn:hover {
+    background: var(--card-bg);
+    color: var(--text);
+}
+
+.note-audio-icon-btn.note-audio-delete:hover {
+    color: var(--danger);
+}
+
+/* --- Photo block: thumbnail card, insertable/movable inline between
+       text blocks, same shell as the voice-note card --- */
+.note-image-block {
+    /* Just the photo, full stop - no surrounding "card" padding/
+       background. The only visual change on selection is a thin ring
+       drawn directly on the photo's own rounded corners (see
+       .note-image-thumb-wrap below), not a box around it. */
+    position: relative;
+    margin: 4px 0;
+}
+
+/* --- Photo ⋮ menu: delete/copy/cut/WhatsApp/reorder, the touch-
+       reachable equivalent of the Ctrl+C / Delete-key shortcuts above.
+       Sits as a sibling of .note-image-thumb-wrap (not inside it) so
+       the dropdown panel isn't clipped by that wrap's overflow:hidden. */
+.note-image-block-menu-wrap {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 5;
+}
+.note-image-menu-btn {
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    border: none;
+    background: rgba(0,0,0,0.55);
+    color: #fff;
+    font-size: 1.1rem;
+    line-height: 1;
+    cursor: pointer;
+}
+.note-image-menu-btn:hover {
+    background: rgba(0,0,0,0.75);
+}
+.note-image-menu-panel {
+    display: none;
+    flex-direction: column;
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    min-width: 175px;
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+    padding: 4px;
+}
+.note-image-block-menu-wrap.open .note-image-menu-panel {
+    display: flex;
+}
+.note-image-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: transparent;
+    border: none;
+    text-align: left;
+    padding: 7px 10px;
+    border-radius: 6px;
+    font-size: 0.82rem;
+    color: var(--text);
+    cursor: pointer;
+    white-space: nowrap;
+}
+.note-image-menu-item:hover {
+    background: var(--input-bg);
+}
+.note-image-menu-divider {
+    height: 1px;
+    background: var(--border-color);
+    margin: 4px 2px;
+}
+.note-image-menu-danger {
+    color: #ef4444;
+}
+
+.note-image-thumb-wrap {
+    position: relative;
+    width: 100%;
+    min-width: 120px;
+    max-width: 100%;
+    border-radius: 7px;
+    overflow: hidden;
+    background: var(--card-bg);
+    border: 2px solid transparent;
+    transition: border-color 0.12s ease;
+}
+
+.note-image-block.block-selected .note-image-thumb-wrap {
+    border-color: var(--accent);
+}
+
+.note-image-thumb {
+    display: block;
+    width: 100%;
+    max-height: 340px;
+    object-fit: contain;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+.note-image-broken {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 20px 12px;
+    text-align: center;
+}
+.note-image-broken-icon {
+    font-size: 1.3rem;
+}
+.note-image-broken-text {
+    font-size: 0.82rem;
+    color: var(--text);
+    font-weight: 600;
+}
+.note-image-broken-url {
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    font-family: monospace;
+    word-break: break-all;
+    max-width: 90%;
+}
+
+/* --- DIVIDER BLOCK (toolbar-inserted line to separate ideas) --- */
+.note-divider-block {
+    margin: 4px 0;
+    padding: 10px 0;
+    cursor: pointer;
+    border-radius: 8px;
+    border: 2px solid transparent;
+    transition: border-color 0.12s ease;
+}
+
+.note-divider-block .note-divider-line {
+    height: 1px;
+    width: 100%;
+    background: var(--border-color);
+}
+
+.note-divider-block.block-selected {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.note-list-item-voice-badge {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    margin-top: 2px;
+}
+
+.note-list-item-photo-badge {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    margin-top: 2px;
+}
+
+/* --- Full-screen photo lightbox --- */
+.photo-lightbox-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.88);
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    cursor: zoom-out;
+}
+
+.photo-lightbox-img {
+    max-width: 100%;
+    max-height: 100%;
+    border-radius: 6px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+    cursor: default;
+}
+
+.photo-lightbox-close {
+    position: absolute;
+    top: 18px;
+    right: 22px;
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+    border: none;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    font-size: 1.1rem;
+    cursor: pointer;
+}
+
+.photo-lightbox-close:hover {
+    background: rgba(255, 255, 255, 0.22);
+}
+
+@media (max-width: 768px) {
+    .notes-layout {
+        flex-direction: column;
+        min-height: 100vh;
+        min-height: 100dvh;
+    }
+
+    .notes-sidebar {
+        width: 100%;
+        max-height: 32vh;
+        max-height: 32dvh;
+    }
+
+    .notes-list {
+        max-height: none;
+    }
+
+    .notes-editor-pane {
+        flex: 1;
+        min-height: 60vh;
+        min-height: 60dvh;
+    }
+
+    .note-block-actions {
+        opacity: 0.6;
+    }
+
+    .note-image-thumb {
+        max-height: 260px;
+    }
+}
+
+/* =========================================================
+   MOBILE BOTTOM NAV
+   On phone widths, the page stops being one long scroll and
+   becomes a set of screens - Timer / Log / Plan / Stats / Notes -
+   switched with a fixed bottom tab bar, like a native app. Each
+   top-level section is tagged data-mobile-section="..." in the
+   HTML; JS shows only the one matching the active tab and hides
+   the rest with .mobile-section-hidden. Desktop/tablet is
+   completely unaffected - the nav bar stays display:none and
+   nothing gets the hidden class.
+   ========================================================= */
+
+.mobile-section-hidden {
+    display: none !important;
+}
+
+.mobile-bottom-nav {
+    position: fixed;
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    z-index: 1000;
+    display: none;
+    justify-content: space-around;
+    align-items: stretch;
+    background: var(--header-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 26px;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+    position: fixed; /* re-stated: also needs position:relative behavior for the glass indicator below to anchor against - see note on .mobile-nav-glass */
+}
+
+/* Frosted-glass highlight that slides behind the active tab - a single
+   element, positioned/sized via JS (updateMobileNavGlassPosition) to
+   exactly match whichever button is currently active, animated with a
+   CSS transition rather than re-created on every tab switch. Backdrop-
+   filter is what gives the actual "glass" look (blurring/lightening
+   whatever's behind it); browsers without backdrop-filter support just
+   fall back to the plain translucent background, which still reads
+   fine as a highlight. */
+.mobile-nav-glass {
+    position: absolute;
+    top: 6px;
+    bottom: 6px;
+    left: 0;
+    width: 0;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.10);
+    backdrop-filter: blur(10px) saturate(160%);
+    -webkit-backdrop-filter: blur(10px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15), inset 0 1px 0 rgba(255,255,255,0.08);
+    transition: transform 0.32s cubic-bezier(0.34, 1.4, 0.64, 1), opacity 0.2s ease;
+    will-change: transform;
+    pointer-events: none;
+    opacity: 0;
+    z-index: 0;
+}
+.mobile-nav-glass.positioned {
+    opacity: 1;
+}
+body.light-theme .mobile-nav-glass {
+    background: rgba(0, 0, 0, 0.06);
+    border-color: rgba(0, 0, 0, 0.08);
+}
+
+.mobile-tab-btn {
+    flex: 1;
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 10px 2px;
+    cursor: pointer;
+    border-radius: 20px;
+    position: relative;
+    z-index: 1; /* sits above .mobile-nav-glass so the icon/label remain crisp, not blurred */
+}
+
+.mobile-tab-label {
+    font-size: 0.68rem;
+    font-weight: 600;
+}
+
+.mobile-tab-btn.active {
+    color: var(--text);
+}
+
+/* --- ICON BADGES (shared by header row + mobile nav) --- */
+/* Small squircle behind each icon glyph, in the style of a flat/2D
+   system-app icon - not an emoji, not a photo, just a simple monochrome
+   line-icon on a solid card. Every badge uses the SAME neutral "ink"
+   color everywhere (header row and mobile nav alike) - the only thing
+   that ever changes color is whichever mobile nav tab is currently
+   active, which shifts to the terracotta accent. One consistent color
+   language, not a different color per icon. */
+.icon-badge {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    color: #fff;
+    flex-shrink: 0;
+    background: var(--icon-badge-bg);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+    transition: background-color 0.2s ease;
+}
+.icon-badge svg {
+    width: 17px;
+    height: 17px;
+}
+.mobile-tab-btn .icon-badge {
+    width: 32px;
+    height: 32px;
+    transition: background-color 0.2s ease, transform 0.2s ease;
+}
+.mobile-tab-btn.active .icon-badge {
+    background: var(--accent);
+    color: var(--bg-color);
+    transform: scale(1.06);
+}
+
+/* Room at the bottom of the page so content doesn't sit under the
+   floating nav bar (its own height, plus the 10px gap above and
+   below it). */
+body.mobile-nav-mode {
+    padding-bottom: 96px;
+}
+
+/* Locks page-level scrolling while the Timer page is active on mobile -
+   only .today-strip-grid inside #timer-page-flex-wrap scrolls. Toggled
+   in layoutTimerPageForMobile(). */
+body.timer-page-locked {
+    overflow: hidden;
+    height: 100vh;
+    height: 100dvh;
+}
+
+/* Tab-controlled sections are plain <details open> elements under the
+   hood, so their <summary> is still technically clickable - without
+   this, tapping the section header would collapse it via the native
+   disclosure behavior even though a tab is what's supposed to control
+   visibility now. The "click to expand/collapse" hint and marker are
+   just noise in this mode, so they're hidden too; JS additionally
+   calls preventDefault() on these summaries while mobile-nav-mode is
+   active so a tap can't collapse them. Nested sub-sections (like
+   Category Stats inside Stats) keep their normal collapse behavior.
+   */
+body.mobile-nav-mode [data-mobile-section] > summary.details-summary {
+    cursor: default;
+    list-style: none;
+}
+
+body.mobile-nav-mode [data-mobile-section] > summary.details-summary::-webkit-details-marker {
+    display: none;
+}
+
+body.mobile-nav-mode [data-mobile-section] > summary.details-summary small {
+    display: none;
+}
+
+/* Floating global undo/redo (phones have no Ctrl+Z key) - a small
+/* Floating global undo/redo (Ctrl+Z has no equivalent to tap on a
+   phone, and even on desktop this gives a one-click undo without
+   needing to remember the shortcut) - a small pill parked in the
+   bottom-right corner, reachable from every section on every screen
+   size. JS (updateGlobalUndoBtn) toggles each button's disabled state;
+   this rule only handles position/sizing. Desktop gets a plain
+   bottom-right position; the mobile media query below re-parks it
+   above the bottom tab bar instead. */
+.mobile-global-undo {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 999; /* below .notes-toolbar (1001) and .mobile-bottom-nav (1000) on mobile, so it never sits on top of either */
+    display: flex;
+    gap: 8px;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.mobile-global-undo-btn {
+    background: var(--header-bg);
+    color: var(--text);
+    border: 1px solid var(--border-color);
+    border-radius: 50%;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    font-size: 1.25rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+}
+
+.mobile-global-undo-btn:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+
+/* Ghost variant for the save button in that same floating group -
+   outline only, no solid fill, so it visually reads as a secondary
+   action sitting next to undo/redo rather than competing with them. */
+.ghost-save-btn {
+    background: transparent;
+    box-shadow: none;
+}
+.ghost-save-btn:hover {
+    background: var(--header-bg);
+}
+
+/* --- FIRST-TIME WALKTHROUGH / REPLAYABLE TOUR ---
+   Auto-starts once for genuinely new installs (see
+   maybeAutoStartWalkthrough() in the JS, which skips it entirely for
+   anyone who already has real data), and is always reachable again
+   afterward via the ❓ Help button in the header. */
+.walkthrough-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.6);
+    z-index: 10000;
+}
+
+/* The "spotlight" - toggled directly on whichever element is the
+   current step's target. The huge 9999px box-shadow spread is the
+   trick: it paints a dimmed rectangle across the ENTIRE viewport
+   (box-shadow isn't clipped to the element's own box), while the
+   element itself sits above that shadow and reads as a bright cutout -
+   no separate overlay or mask needed, and it automatically follows the
+   element's own size, position, and border-radius wherever it is on
+   the page. */
+.walkthrough-spotlight {
+    position: relative !important;
+    z-index: 10001 !important;
+    border-radius: 10px;
+    box-shadow: 0 0 0 5px var(--accent), 0 0 0 9999px rgba(0, 0, 0, 0.6) !important;
+    transition: box-shadow 0.2s ease;
+}
+
+.walkthrough-popover {
+    position: fixed;
+    z-index: 10002;
+    width: 280px;
+    max-width: calc(100vw - 32px);
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+    padding: 16px;
+}
+
+.walkthrough-popover-progress {
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+}
+
+.walkthrough-popover-title {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 6px;
+}
+
+.walkthrough-popover-text {
+    font-size: 0.86rem;
+    line-height: 1.4;
+    color: var(--text);
+    margin-bottom: 14px;
+}
+
+.walkthrough-popover-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.walkthrough-popover-actions-right {
+    display: flex;
+    gap: 8px;
+}
+
+.walkthrough-skip-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font-size: 0.82rem;
+    cursor: pointer;
+    padding: 6px 4px;
+}
+
+.walkthrough-skip-btn:hover {
+    color: var(--text);
+    text-decoration: underline;
+}
+
+.walkthrough-back-btn,
+.walkthrough-next-btn {
+    border: none;
+    border-radius: 6px;
+    padding: 7px 14px;
+    font-size: 0.84rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.walkthrough-back-btn {
+    background: var(--input-bg);
+    color: var(--text);
+    border: 1px solid var(--border-color);
+}
+
+.walkthrough-next-btn {
+    background: var(--accent);
+    color: #fff;
+}
+
+.walkthrough-back-btn:disabled {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    .mobile-bottom-nav {
+        display: flex;
+    }
+
+    /* Lifted above the bottom nav (which is 10px tall + ~64px) so the
+       two floating pills sit stacked, not overlapping. Hidden entirely
+       while the keyboard is open (see the rule right below) - and
+       raised further up specifically on the Notes tab (see
+       .raised-for-notes below), so it doesn't collide with the note's
+       own toolbar, which floats at this same bottom offset. */
+    .mobile-global-undo {
+        right: 10px;
+        bottom: 84px;
+    }
+
+    body.keyboard-open .mobile-global-undo {
+        display: none;
+    }
+
+    /* On the Notes tab, the note's own toolbar (#notes-toolbar) is
+       ALSO fixed at bottom:84px - same corner this group already
+       occupies - so without this the toolbar (higher z-index) simply
+       painted over save/undo/redo, hiding them completely even though
+       they were still technically on the page and fully working.
+       Raising this group clear of that toolbar's height fixes it
+       without needing a z-index fight. Set by updateGlobalUndoBtn() in
+       the JS whenever the Notes tab is the active mobile section. */
+    .mobile-global-undo.raised-for-notes {
+        bottom: 150px;
+    }
+
+    /* --- Log tab, simplified: the calendar is the whole screen ---
+       On phones the "Log" tab used to stack the calendar, the full Log
+       Time form, and the Day Schedule Stack card one under another,
+       needing a long scroll to see it all. Now only the calendar shows;
+       tapping a date opens the zoomed single-day sheet
+       (#mobile-daily-modal) instead, so the form and stack card are
+       never shown inline here. They stay untouched (and visible) in the
+       desktop 3-column layout, which this rule doesn't reach. */
+    #log-time-card,
+    #day-schedule-card {
+        display: none !important;
+    }
+
+    /* --- Toolbar becomes a fixed "keyboard accessory" bar on phones,
+       floating above the mobile bottom-nav by default and slid up to sit
+       right above the keyboard while a text field in the note is
+       focused (positionNotesToolbar() in JS drives the `bottom` offset
+       and toggles body.keyboard-open). Styled as the same floating
+       rounded pill as .mobile-bottom-nav (10px side insets, 26px radius)
+       instead of the old edge-to-edge bar, which is what was reading as
+       "overflowing" past the left edge. --- */
+    .notes-toolbar {
+        position: fixed;
+        left: 10px;
+        right: 10px;
+        bottom: 84px;
+        z-index: 1001;
+        margin: 0;
+        padding: 8px 12px;
+        padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+        background: var(--header-bg);
+        border: 1px solid var(--border-color);
+        border-radius: 26px;
+        box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+        transition: bottom 0.15s ease;
+    }
+
+    /* Room at the bottom of the block stack so the last block in a
+       note isn't hidden behind the now-fixed toolbar. */
+    #notes-section .note-blocks-container {
+        padding-bottom: 60px;
+    }
+
+    /* While the keyboard is open, the toolbar already sits right above
+       it - the separate bottom-nav tab bar underneath would just be
+       wasted, hidden-behind space, so it steps out of the way. */
+    body.keyboard-open .mobile-bottom-nav {
+        display: none;
+    }
+
+    /* --- Edge-to-edge notes, like a dedicated notes app screen ---
+       Scoped to #notes-section only, so no other card/section on the
+       page is affected. Cancels out the page's own side padding with a
+       negative margin so the notes panel reaches both edges of the phone
+       screen instead of floating in a bordered card, and cancels the
+       page's top padding too so it starts right at the very top of the
+       screen instead of leaving a gap above it. */
+    #notes-section {
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+        background: transparent;
+        margin-top: -12px;
+        margin-left: -12px;
+        margin-right: -12px;
+        width: calc(100% + 24px);
+    }
+
+    /* The "📝 Notes / Click to expand" section header is redundant on
+       phones - the bottom-nav tab you tapped to get here already says
+       "Notes" - and eating a full header's worth of height at the top of
+       what's meant to feel like a dedicated notes-app screen was wasted
+       space. Hidden here (not via the shared mobile-nav-mode rule further
+       below, which only strips the "click to expand" hint) so every
+       other tab keeps its own title. */
+    body.mobile-nav-mode #notes-section > summary.details-summary {
+        display: none;
+    }
+
+    #notes-section > .details-content {
+        padding: 0;
+    }
+
+    #notes-section .notes-layout {
+        gap: 0;
+        min-height: calc(100vh - 96px);
+        min-height: calc(100dvh - 96px);
+    }
+
+    #notes-section .notes-sidebar {
+        border-left: none;
+        border-right: none;
+        border-radius: 0;
+        border-top: none;
+    }
+
+    /* The list view is the one screen inside Notes that now starts at the
+       very top of the phone screen (see #notes-section margin-top above) -
+       which put it directly under the fixed login-avatar circle, covering
+       the start of the "Notes" title. */
+    #notes-section.mobile-view-list .notes-sidebar-header {
+        margin-top: 48px;
+    }
+
+    #notes-section .notes-editor-pane {
+        border-left: none;
+        border-right: none;
+        border-bottom: none;
+        border-radius: 0;
+    }
+
+    /* No side padding - the note occupies the full width of the screen,
+       edge to edge, instead of floating with margins on either side. */
+    #notes-section .notes-editor {
+        padding: 14px 0 16px;
+    }
+
+    /* Just enough (4px) so button borders/icons in the topbar don't get
+       visually clipped by the screen edge - negligible next to the old
+       14px, so it still reads as edge-to-edge. */
+    #notes-section .notes-editor-topbar,
+    #notes-section .note-blocks-container {
+        padding-left: 4px;
+        padding-right: 4px;
+    }
+
+    /* --- Single-screen mobile notes: show either the full list or the
+       full open note, never both stacked on top of each other like the
+       desktop side-by-side layout collapses into by default. JS toggles
+       #notes-section between these two classes (setMobileNotesView) -
+       tapping a note in the list switches to "detail"; the new "← Notes"
+       back button (shown here, hidden on desktop above) switches back
+       to "list". --- */
+    #notes-section.mobile-view-list .notes-editor-pane {
+        display: none !important;
+    }
+
+    #notes-section.mobile-view-list .notes-sidebar {
+        max-height: none !important;
+        flex: 1;
+    }
+
+    #notes-section.mobile-view-detail .notes-sidebar {
+        display: none !important;
+    }
+
+    #notes-section.mobile-view-detail .notes-editor-pane {
+        flex: 1;
+        min-height: 0;
+    }
+
+    .notes-back-btn {
+        display: inline-flex;
+    }
+
+    /* The note's own "More options" button (Download/Copy/Duplicate/
+       Delete for just this note) lands in this same top-right corner as
+       the global ☰ menu button once Notes goes edge-to-edge on phone -
+       one covering the other, so only one was ever actually tappable.
+       Hidden here in favor of the global menu, which now carries the
+       exact same four actions in its own Notes section (see
+       header-actions-wrap in the HTML) - reachable from there instead,
+       with nothing lost. Desktop/tablet keep this button as-is; there's
+       no collision there since Notes isn't pinned edge-to-edge. */
+    .note-actions-menu-wrap {
+        display: none;
+    }
+
+    /* Notes should feel like a normal notes-app page on a phone: plain
+       up/down scrolling only, no pinch-to-zoom or double-tap-to-zoom.
+       touch-action is what actually controls this on mobile - the old
+       viewport-meta trick (user-scalable=no) is deliberately ignored by
+       iOS Safari for accessibility, so it can't be relied on alone.
+       (Zoom itself is now blocked via a small JS listener instead of
+       touch-action on html/body - see "PINCH-ZOOM / DOUBLE-TAP-ZOOM" in
+       the JS; this rule just narrows notes further to vertical-only, no
+       horizontal panning, matching a plain notes-app page.) */
+    #notes-section,
+    #notes-section .notes-layout,
+    #notes-section .notes-sidebar,
+    #notes-section .notes-list,
+    #notes-section .notes-editor-pane,
+    #notes-section .notes-editor,
+    #notes-section .note-blocks-container,
+    #notes-section .note-text-block,
+    #notes-section .notes-empty-state {
+        touch-action: pan-y;
+    }
+}
+
+/* --- SAVE TOAST (manualSave() / Ctrl+S confirmation) --- */
+.save-toast {
+    position: fixed;
+    left: 50%;
+    bottom: 28px;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--card-bg);
+    color: var(--text);
+    border: 1px solid var(--border-color);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    padding: 10px 20px;
+    border-radius: 999px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    z-index: 20000;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.save-toast.visible {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+}
+
+/* Shown only if bootAppWithSession catches an error during startup (see
+   showBootErrorBanner in JS) - previously any such error just left the
+   page stuck behind the loading overlay forever with no explanation at
+   all. This is the visible fallback instead. */
+.boot-error-banner {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 50000;
+    background: #7c2d12;
+    color: #fff;
+    padding: 12px 16px;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+}
+
+.boot-error-banner-text {
+    flex: 1;
+}
+
+.boot-error-banner-detail {
+    margin-top: 4px;
+    font-size: 0.72rem;
+    opacity: 0.8;
+    font-family: monospace;
+    word-break: break-all;
+}
+
+.boot-error-banner-close {
+    flex-shrink: 0;
+    background: transparent;
+    border: none;
+    color: #fff;
+    font-size: 1rem;
+    cursor: pointer;
+    padding: 2px 6px;
+    opacity: 0.8;
+}
+
+.boot-error-banner-close:hover {
+    opacity: 1;
+}
+
+/* --- SESSION TAKEOVER OVERLAY --- */
+/* Shown when another tab/device claims the active session (see
+   showSessionTakeoverOverlay() in JS). Hidden by default; JS toggles
+   .visible. Sits at the same top tier as the initial load overlay -
+   deliberately above modals, since this needs to block interaction with
+   literally everything else on the page. */
+.session-takeover-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.75);
+    z-index: 99998;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+.session-takeover-overlay.visible {
+    display: flex;
+}
+.session-takeover-box {
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    padding: 32px 28px;
+    max-width: 360px;
+    text-align: center;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+}
+.session-takeover-icon {
+    font-size: 2.2rem;
+    margin-bottom: 10px;
+}
+.session-takeover-box h3 {
+    margin: 0 0 10px 0;
+    font-size: 1.1rem;
+    color: var(--text);
+}
+.session-takeover-box p {
+    margin: 0 0 20px 0;
+    font-size: 0.88rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+.session-takeover-box .btn-primary {
+    width: 100%;
+    padding: 10px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-weight: 700;
+    cursor: pointer;
+    font-size: 0.88rem;
+}
+
+/* --- INITIAL LOAD OVERLAY --- */
+/* Covers the whole page for the brief window (on refresh, while logged
+   in) between the page appearing and cloud data finishing its fetch, so
+   nothing empty is ever visible even for a moment - see initBootstrap()
+   in the JS. Sits above literally everything, including modals, since it
+   only exists for that first fraction of a second on load. */
+.initial-load-overlay {
+    position: fixed;
+    inset: 0;
+    background: var(--bg-color);
+    z-index: 99999;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.initial-load-overlay.hidden {
+    display: none;
+}
+
+.initial-load-spinner {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 3px solid var(--border-color);
+    border-top-color: var(--accent);
+    animation: initial-load-spin 0.8s linear infinite;
+}
+
+@keyframes initial-load-spin {
+    to { transform: rotate(360deg); }
+}
+
+/* --- NOTES SIDEBAR: one Notas | Cuadernos switch + one search/+ row --- */
+.notes-mode-switch {
+    display: flex;
+    gap: 3px;
+    margin: 10px 12px;
+    padding: 3px;
+    background: var(--input-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+}
+.notes-mode-btn {
+    flex: 1;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 0.88rem;
+    font-weight: 700;
+    padding: 9px 6px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+.notes-mode-btn.active {
+    background: var(--card-bg);
+    color: var(--text);
+    box-shadow: 0 1px 4px rgba(0,0,0,0.25);
+}
+.notes-search-add-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 12px 10px;
+}
+.notes-search-field {
+    flex: 1;
+    min-width: 0;
+    background: var(--input-bg);
+    color: var(--text);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 0.85rem;
+}
+.notes-search-field:focus { outline: none; border-color: var(--accent); }
+.notes-add-hint {
+    flex: 1;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    padding: 0 4px;
+}
+.notes-combo-new-row {
+    margin: 0 12px 10px;
+    padding: 3px 4px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: var(--input-bg);
+}
+.notes-filter-chip {
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0 12px 10px;
+    padding: 6px 10px;
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--text);
+}
+.notes-filter-chip button {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 0.9rem;
+}
+.notes-filter-chip button:hover { color: var(--text); }
+
+/* =========================================================
+   NOTES SIDEBAR - reorganized (2026-11-04)
+   Top to bottom: "+ New note" button, search with a sort icon
+   inside it, the notebook list ("All notes" + each notebook with
+   its count), then the notes of the selected notebook. Replaces
+   the old Notes | Notebooks switch and the separate A-Z row.
+   ========================================================= */
+.notes-sidebar-header {
+    border-bottom: none;
+    padding: 12px 12px 10px;
+}
+
+.notes-new-note-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.12s ease;
+}
+.notes-new-note-btn:hover { opacity: 0.9; }
+.notes-new-note-plus {
+    font-size: 1.1rem;
+    line-height: 1;
+    font-weight: 500;
+}
+
+.notes-search-wrap {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    display: flex;
+}
+.notes-search-wrap .notes-search-field {
+    padding-right: 36px;
+}
+.notes-sort-icon-btn {
+    position: absolute;
+    right: 4px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    color: var(--text-muted);
+    cursor: pointer;
+}
+.notes-sort-icon-btn svg { width: 15px; height: 15px; }
+.notes-sort-icon-btn:hover { background: var(--table-hover); color: var(--text); }
+.notes-sort-icon-btn.sorted-alpha { color: var(--accent); }
+
+.notes-sort-menu {
+    display: none;
+    position: absolute;
+    right: 0;
+    top: calc(100% + 4px);
+    z-index: 30;
+    min-width: 150px;
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.2);
+    padding: 4px;
+    flex-direction: column;
+}
+.notes-sort-menu.open { display: flex; }
+.notes-sort-option {
+    background: transparent;
+    border: none;
+    text-align: left;
+    padding: 7px 10px;
+    border-radius: 6px;
+    font-size: 0.82rem;
+    color: var(--text);
+    cursor: pointer;
+}
+.notes-sort-option:hover { background: var(--table-hover); }
+.notes-sort-option.active { font-weight: 700; color: var(--accent); }
+.notes-sort-option.active::after { content: '  ✓'; }
+
+.notes-block-label {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    padding: 0 14px 6px;
+}
+
+.notes-notebooks-block {
+    padding-bottom: 8px;
+    margin-bottom: 8px;
+    border-bottom: 1px solid var(--border-color);
+}
+.notes-notebooks-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: 0 6px;
+    max-height: 220px; /* many notebooks scroll here instead of pushing the notes off screen */
+    overflow-y: auto;
+}
+.notes-notebook-row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    padding: 7px 8px;
+    font-size: 0.86rem;
+    color: var(--text);
+    text-align: left;
+    cursor: pointer;
+}
+.notes-notebook-row:hover { background: var(--table-hover); }
+.notes-notebook-row.active {
+    background: var(--input-bg);
+    border-color: var(--border-color);
+    font-weight: 600;
+}
+.notes-notebook-row.note-drop-target {
+    border: 1px dashed var(--accent);
+    background: var(--table-hover);
+}
+.notes-notebook-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    margin: 0 3px;
+}
+.notes-notebook-all-icon {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+    color: var(--text-muted);
+}
+.notes-notebook-name {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.notes-notebook-count {
+    font-size: 0.74rem;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.notes-new-notebook-link {
+    display: block;
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 6px 14px 2px;
+    cursor: pointer;
+    text-align: left;
+}
+.notes-new-notebook-link:hover { color: var(--accent); }
+.notes-notebooks-block .notes-combo-new-row { margin: 6px 12px 0; }
+
+.notes-list-label { padding-top: 2px; }
+
+/* Right pane when nothing is open: icon, a short prompt, and the same
+   "+ New note" button, instead of a blank page. */
+.notes-empty-state {
+    flex-direction: column;
+    gap: 12px;
+}
+.notes-empty-state-icon {
+    width: 40px;
+    height: 40px;
+    color: var(--text-muted);
+    opacity: 0.6;
+}
+.notes-empty-state-btn {
+    width: auto;
+    padding: 9px 18px;
+}
+
+
+/* --- Phone notes: one title box, full title, clearer paragraph controls --- */
+@media (max-width: 768px) {
+    /* Only the title on top - the notebook box is reachable from the
+       menu instead ("Move to notebook") */
+    #notes-section .note-title-notebook-divider,
+    #notes-section .note-notebook-inline-input {
+        display: none;
+    }
+    #notes-section .note-title-input {
+        flex: 1;
+        width: 100%;
+    }
+    /* keep long titles clear of the floating ☰ menu button */
+    #notes-section .note-title-notebook-row {
+        padding-right: 52px;
+    }
+    /* Paragraph arrows/trash + grip: only on the paragraph being edited */
+    #notes-section .note-text-block-wrap .note-block-actions,
+    #notes-section .note-text-block-wrap .block-select-handle {
+        display: none;
+    }
+    #notes-section .note-text-block-wrap.block-active .note-block-actions {
+        display: flex;
+        opacity: 0.8;
+    }
+    #notes-section .note-text-block-wrap.block-active .block-select-handle {
+        display: block;
+        opacity: 0.5;
+    }
+}
+
+
+/* --- Notes list: number first + "Last opened" --- */
+.note-list-item-num {
+    font-weight: 800;
+    color: var(--accent);
+}
+.note-list-item.last-opened {
+    background: color-mix(in srgb, var(--text-muted) 14%, var(--card-bg)) !important;
+    opacity: 0.85;
+}
+.note-list-item-last-opened {
+    display: inline-block;
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    background: color-mix(in srgb, var(--text-muted) 18%, transparent);
+    border-radius: 999px;
+    padding: 1px 8px;
+    margin-bottom: 4px;
+}
+
+
+/* --- Installable app: offline banner + install banner --- */
+.offline-banner,
+.install-banner {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    z-index: 10002;
+    background: var(--card-bg);
+    color: var(--text);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    padding: 10px 14px;
+    font-size: 0.85rem;
+    line-height: 1.35;
+}
+.offline-banner {
+    top: calc(env(safe-area-inset-top, 0px) + 8px);
+    text-align: center;
+    border-color: #d97706;
+}
+.install-banner {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 110px);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.install-banner-text { flex: 1; }
+.install-share-icon {
+    display: inline-block;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    padding: 0 4px;
+    font-size: 0.8rem;
+}
+.install-banner-btn {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+}
+.install-banner-close {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font-size: 1rem;
+    cursor: pointer;
+    padding: 4px;
+}
+@media (min-width: 769px) {
+    .install-banner { left: auto; right: 20px; bottom: 20px; max-width: 380px; }
+}
+
+
+/* --- Upgrade to Pro (Paddle) --- */
+.upgrade-modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10003;
+    background: rgba(0, 0, 0, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+.upgrade-modal {
+    position: relative;
+    width: 100%;
+    max-width: 380px;
+    background: var(--card-bg);
+    color: var(--text);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    padding: 24px 20px 18px;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+}
+.upgrade-close {
+    position: absolute;
+    top: 10px;
+    right: 12px;
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font-size: 1.1rem;
+    cursor: pointer;
+}
+.upgrade-title { font-size: 1.35rem; font-weight: 800; margin-bottom: 6px; }
+.upgrade-sub { color: var(--text-muted); font-size: 0.9rem; line-height: 1.5; margin-bottom: 16px; }
+.upgrade-plan {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    background: var(--input-bg);
+    color: var(--text);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 10px;
+    font-family: inherit;
+    font-size: 0.95rem;
+    cursor: pointer;
+    text-align: left;
+}
+.upgrade-plan:first-of-type { border: 2px solid var(--accent); }
+.upgrade-plan-name { font-weight: 700; }
+.upgrade-plan-price { font-weight: 800; white-space: nowrap; }
+.upgrade-plan-price small { font-weight: 500; color: var(--text-muted); }
+.upgrade-save {
+    font-size: 0.72rem;
+    background: var(--accent);
+    color: #fff;
+    border-radius: 999px;
+    padding: 2px 7px;
+    margin-left: 4px;
+}
+.upgrade-fine { color: var(--text-muted); font-size: 0.75rem; line-height: 1.5; margin-top: 6px; text-align: center; }
+.upgrade-fine a { color: var(--accent); }
+.upgrade-notice {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    top: calc(env(safe-area-inset-top, 0px) + 12px);
+    z-index: 10004;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    background: var(--card-bg);
+    color: var(--text);
+    border: 1px solid var(--accent);
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-size: 0.88rem;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+.upgrade-notice span { flex: 1; }
+.upgrade-notice button { background: transparent; border: none; color: var(--text-muted); cursor: pointer; font-size: 1rem; }
+@media (min-width: 769px) {
+    .upgrade-notice { left: auto; right: 20px; max-width: 420px; }
+}
+
+
+/* --- Pro status --- */
+.avatar-pro {
+    box-shadow: 0 0 0 2px var(--card-bg), 0 0 0 4px #d4a017 !important;
+}
+.manage-warn {
+    background: color-mix(in srgb, #d97706 15%, transparent);
+    border: 1px solid #d97706;
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 0.85rem;
+    margin-bottom: 12px;
+}
+.manage-portal-btn {
+    justify-content: center;
+    text-decoration: none;
+    font-weight: 700;
+}
+
+.upgrade-reason {
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    margin: 0 28px 12px 0;
+}
+
+
+/* --- Hold-to-move voice notes and photos --- */
+.note-audio-block, .note-image-thumb {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+.note-audio-block input { -webkit-user-select: text; user-select: text; }
+.block-lifted {
+    position: relative;
+    z-index: 60;
+    opacity: 0.92;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3);
+    border-radius: 12px;
+    transition: box-shadow 0.15s ease;
+    pointer-events: none;
+}
+.note-block-drop-line {
+    position: fixed;
+    height: 3px;
+    border-radius: 3px;
+    background: var(--accent);
+    z-index: 61;
+    pointer-events: none;
+}
+
+
+/* --- Drag grips for voice notes and photos --- */
+.note-drag-grip { touch-action: none; cursor: grab; }
+.note-audio-block { cursor: grab; }
+.note-audio-block button, .note-audio-block input { cursor: auto; }
+.note-audio-block .note-audio-play-btn, .note-audio-block .note-audio-icon-btn { cursor: pointer; }
+.note-audio-row .note-drag-grip { opacity: 0.55 !important; }
+.note-image-thumb-wrap { position: relative; }
+.note-image-grip {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    border: none;
+    background: rgba(0, 0, 0, 0.55);
+    color: #fff;
+    font-size: 1rem;
+    line-height: 30px;
+    padding: 0;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+}
+.note-image-thumb-wrap:hover .note-image-grip,
+.note-image-block.block-selected .note-image-grip { opacity: 1; }
+@media (hover: none) {
+    .note-image-grip { opacity: 0.85; } /* phones: always visible */
+}
+body.note-block-dragging, body.note-block-dragging * { cursor: grabbing !important; user-select: none !important; -webkit-user-select: none !important; }
+
+
+/* --- Voice note number + short note --- */
+.note-audio-title-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+.note-audio-num {
+    flex-shrink: 0;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 20px;
+    text-align: center;
+}
+.note-audio-memo {
+    width: 100%;
+    resize: none;
+    overflow: hidden;
+    border: none;
+    border-bottom: 1px dashed var(--border-color);
+    background: transparent;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 0.82rem;
+    line-height: 1.4;
+    padding: 2px 0 4px;
+    margin: 0 0 4px;
+    cursor: text;
+    -webkit-user-select: text;
+    user-select: text;
+}
+.note-audio-memo::placeholder { color: var(--text-muted); opacity: 0.8; }
+.note-audio-memo:focus { outline: none; border-bottom-color: var(--accent); }
+
+
+/* --- Voice note markers --- */
+.note-audio-seek-wrap { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; }
+.note-audio-seek-wrap .note-audio-seek { width: 100%; }
+.note-audio-marker-ticks { position: absolute; left: 0; right: 0; top: 50%; height: 0; pointer-events: none; }
+.note-audio-tick {
+    position: absolute;
+    top: -9px;
+    width: 3px;
+    height: 18px;
+    margin-left: -1px;
+    border-radius: 2px;
+    background: #d97706;
+}
+.note-audio-marker-btn {
+    flex-shrink: 0;
+    background: transparent;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 2px 6px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    line-height: 1.2;
+}
+.note-audio-marker-btn:active { transform: scale(0.92); }
+.note-audio-markers { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
+.note-audio-markers:empty { display: none; }
+.note-audio-marker { display: flex; align-items: center; gap: 6px; }
+.note-audio-marker-time {
+    flex-shrink: 0;
+    background: color-mix(in srgb, #d97706 14%, transparent);
+    color: var(--text);
+    border: none;
+    border-radius: 999px;
+    padding: 3px 9px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+}
+.note-audio-marker-label {
+    flex: 1;
+    min-width: 0;
+    background: transparent;
+    border: none;
+    border-bottom: 1px dashed transparent;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 0.82rem;
+    padding: 2px 0;
+    -webkit-user-select: text;
+    user-select: text;
+}
+.note-audio-marker-label:focus { outline: none; border-bottom-color: var(--accent); }
+.note-audio-marker-label::placeholder { color: var(--text-muted); opacity: 0.7; }
+.note-audio-marker-del {
+    flex-shrink: 0;
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font-size: 1.05rem;
+    cursor: pointer;
+    padding: 0 4px;
+}
+
+
+/* --- Notebooks: show the whole list (A-Z), no small scroll box --- */
+.notes-notebooks-list { max-height: none; overflow: visible; }
+
+@media (max-width: 768px) {
+    /* phone voice notes: name + buttons on top, then the note line, then a
+       full-width player (bigger bar, ticks and pins for fingers), then markers */
+    .note-audio-row {
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        grid-template-areas:
+            "grip title actions"
+            "memo memo memo"
+            "play seek seek"
+            "markers markers markers";
+        column-gap: 10px;
+        row-gap: 8px;
+        align-items: center;
+    }
+    .note-audio-info { display: contents; }
+    .note-audio-row .note-drag-grip { grid-area: grip; padding: 6px 2px; }
+    .note-audio-title-row { grid-area: title; }
+    .note-audio-actions { grid-area: actions; opacity: 0.7; }
+    .note-audio-memo { grid-area: memo; margin: 0; }
+    .note-audio-play-btn { grid-area: play; width: 44px; height: 44px; font-size: 1rem; }
+    .note-audio-seek-row { grid-area: seek; gap: 8px; }
+    .note-audio-markers { grid-area: markers; margin-top: 0; gap: 6px; }
+    .note-audio-seek { height: 8px; }
+    .note-audio-seek::-webkit-slider-thumb { width: 22px; height: 22px; }
+    .note-audio-seek::-moz-range-thumb { width: 22px; height: 22px; }
+    .note-audio-tick { top: -13px; height: 26px; width: 4px; margin-left: -2px; }
+    .note-audio-marker-btn { padding: 7px 10px; font-size: 1.05rem; }
+    .note-audio-marker-time { padding: 7px 12px; font-size: 0.9rem; }
+    .note-audio-marker-label { font-size: 0.92rem; }
+    .note-audio-marker-del { padding: 6px 10px; font-size: 1.2rem; }
+}
+
+
+/* --- "All notes" header opens/closes the notes list --- */
+.notes-list-label-toggle { cursor: pointer; user-select: none; display: flex; align-items: center; gap: 6px; }
+.notes-list-label-toggle:hover { color: var(--accent); }
+.notes-list-chevron { font-size: 0.8rem; width: 12px; display: inline-block; }
+.notes-list-count { font-weight: 500; opacity: 0.8; }
+
+
+/* the notes order is automatic now (recent first / by number in a notebook) */
+#notes-sort-btn, #notes-sort-menu { display: none !important; }
+
+
+/* --- Page color: Soft / Strong choice --- */
+.notes-color-strength {
+    display: flex;
+    gap: 4px;
+    width: 100%;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border-color);
+}
+.notes-color-strength-btn {
+    flex: 1;
+    background: transparent;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 5px 8px;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 0.8rem;
+    cursor: pointer;
+}
+.notes-color-strength-btn.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); font-weight: 600; }
+
+/* --- Photos: just the picture (no box around it), menu on the picture,
+       and a place to write next to it --- */
+.note-image-block { display: block; clear: both; }
+.note-image-thumb-wrap {
+    width: auto;
+    max-width: 100%;
+    flex: 0 0 auto;
+    background: transparent;
+    overflow: visible;
+    line-height: 0;
+}
+.note-image-thumb-wrap .note-image-thumb {
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: 340px;
+    border-radius: 7px;
+}
+/* resized by dragging its edge: the picture itself grows/shrinks */
+.note-image-thumb-wrap.sized .note-image-thumb { width: 100%; max-height: none; }
+.note-image-thumb-wrap .note-image-block-menu-wrap { top: 6px; right: 6px; line-height: normal; }
+.note-image-side-text {
+    flex: 1 1 180px;
+    min-width: 160px;
+    align-self: stretch;
+    resize: none;
+    overflow: hidden;
+    border: none;
+    background: transparent;
+    color: var(--note-text, var(--text));
+    font-family: inherit;
+    font-size: 0.92rem;
+    line-height: 1.6;
+    padding: 6px 2px;
+    -webkit-user-select: text;
+    user-select: text;
+    cursor: text;
+}
+.note-image-side-text::placeholder { color: var(--text-muted); opacity: 0.55; }
+.note-image-side-text:focus { outline: none; }
+/* room for the Soft / Strong buttons under the colors */
+.notes-color-picker-panel.open { max-height: 150px; }
+
+
+/* --- Photo with text next to it (⋮ → "Text next to photo") --- */
+.note-image-block.wrap-text {
+    float: left;
+    clear: both;
+    max-width: 75%;
+    margin: 4px 18px 10px 0;
+}
+.note-image-block.wrap-text .note-image-thumb-wrap,
+.note-image-block.wrap-text .note-image-thumb-wrap .note-image-thumb { width: 100%; max-height: none; }
+/* text goes beside a floated photo; everything else starts below it */
+.note-audio-block, .note-divider-block, .note-blocks-spacer { clear: both; }
+/* the note body is a normal flow (not flex) so a photo can sit on the
+   left with text beside it; same 4px spacing between blocks as before */
+.note-blocks-container { display: block; }
+.note-blocks-container > * + * { margin-top: 4px; }
+.note-blocks-container > .note-image-block.wrap-text { margin-top: 4px; }
+.note-blocks-spacer { min-height: 120px; }
+
+
+/* --- Photos: only the picture's own size + optional text that belongs to it --- */
+.note-image-block { display: flex; align-items: flex-start; gap: 12px; clear: both; float: none; width: auto; max-width: none; margin: 4px 0; }
+.note-image-block.wrap-text { float: none; width: auto; max-width: none; margin: 4px 0; }
+.note-image-figure { display: inline-flex; flex-direction: column; max-width: 100%; flex: 0 0 auto; }
+.note-image-figure .note-image-thumb-wrap { display: inline-block; width: auto; max-width: 100%; }
+.note-image-figure.sized .note-image-thumb-wrap { width: 100%; }
+.note-image-figure.sized .note-image-thumb-wrap .note-image-thumb { width: 100%; max-height: none; }
+.note-image-caption {
+    width: 100%;
+    min-width: 180px;
+    resize: none;
+    overflow: hidden;
+    margin-top: 6px;
+    padding: 6px 10px;
+    border: none;
+    border-left: 3px solid var(--accent);
+    border-radius: 0 8px 8px 0;
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+    color: var(--note-text, var(--text));
+    font-family: inherit;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    -webkit-user-select: text;
+    user-select: text;
+    cursor: text;
+}
+.note-image-caption:focus { outline: none; background: color-mix(in srgb, var(--accent) 13%, transparent); }
+.note-image-caption::placeholder { color: var(--text-muted); }
+/* text next to the photo */
+.note-image-block.cap-side .note-image-caption { flex: 1 1 200px; width: auto; margin-top: 0; align-self: stretch; }
+@media (max-width: 768px) {
+    .note-image-block.cap-side { flex-wrap: wrap; }
+    .note-image-block.cap-side .note-image-caption { flex-basis: 100%; }
+}
+
+
+/* Top of a note: the title, then the date it was created (instead of the
+   notebook name repeated). Notebook changes: ☰ → Move to notebook. */
+#notes-section .note-notebook-inline-input { display: none; }
+.note-created-label {
+    flex-shrink: 0;
+    align-self: center;
+    color: var(--note-text, var(--text-muted));
+    opacity: 0.75;
+    font-size: 0.85rem;
+    white-space: nowrap;
+    padding: 4px 2px 10px;
+}
+@media (max-width: 768px) {
+    .note-created-label { display: none; }
+}
+
+/* --- Kanban: each column scrolls inside instead of making the page huge --- */
+.board-column { min-height: 0; }
+.board-column-list {
+    max-height: 62vh;
+    max-height: 62dvh;
+    overflow-y: auto;
+    min-height: 120px;
+    padding-right: 2px;
+    overscroll-behavior: contain;
+}
+@media (max-width: 768px) {
+    .board-column-list { max-height: 48vh; max-height: 48dvh; }
+}
+
+
+/* --- Shortcuts window --- */
+.shortcuts-modal { max-width: 420px; }
+.shortcuts-list { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 14px; }
+.shortcuts-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 0.9rem; }
+.shortcuts-key {
+    min-width: 110px;
+    background: var(--input-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.82rem;
+    color: var(--text);
+    cursor: pointer;
+}
+.shortcuts-key.listening { border-color: var(--accent); color: var(--accent); }
+.shortcuts-reset {
+    width: 100%;
+    background: transparent;
+    border: 1px dashed var(--border-color);
+    border-radius: 8px;
+    padding: 8px;
+    color: var(--text-muted);
+    font-family: inherit;
+    cursor: pointer;
+}
+
+
+/* --- Computer: the note toolbar (color, photo, record, divider) stays
+       visible at the top while scrolling a long note --- */
+@media (min-width: 769px) {
+    #notes-section .notes-toolbar {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        background: var(--note-bg, var(--card-bg));
+        padding: 8px 0;
+        margin-bottom: 8px;
+        border-bottom: 1px solid color-mix(in srgb, var(--border-color) 60%, transparent);
+    }
+}
+@media (min-width: 769px) {
+    /* "clip" keeps the rounded corners but, unlike "hidden", lets the
+       note toolbar stay stuck to the top while scrolling */
+    #notes-section { overflow: clip; }
+}
+@media (min-width: 769px) {
+    /* "hidden" on html/body silently turned the body into its own scroll
+       box, which stops anything from sticking to the top of the screen;
+       "clip" hides sideways overflow the same way without that */
+    html, body { overflow-x: clip; }
+}
+
+
+/* --- Reminders window + in-app alarm --- */
+.reminders-modal { max-width: 440px; }
+.reminders-device {
+    background: var(--input-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 12px;
+    margin-bottom: 12px;
+    font-size: 0.9rem;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.reminders-main-btn {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-family: inherit;
+    font-weight: 700;
+    font-size: 0.9rem;
+    cursor: pointer;
+}
+.reminders-main-btn.secondary { background: transparent; color: var(--text); border: 1px solid var(--border-color); }
+.reminders-hint { font-size: 0.8rem; color: var(--text-muted); line-height: 1.4; }
+.reminders-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border-color);
+    font-size: 0.88rem;
+}
+.reminders-row select, .reminders-row input[type="time"] {
+    background: var(--input-bg);
+    color: var(--text);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 5px 8px;
+    font-family: inherit;
+}
+.reminders-modal .shortcuts-reset { margin-top: 12px; }
+.alarm-modal { text-align: center; }
+.alarm-bell { font-size: 2.6rem; animation: alarm-shake 0.6s ease-in-out infinite; }
+.alarm-modal .reminders-main-btn { width: 100%; margin-top: 14px; font-size: 1rem; padding: 12px; }
+@keyframes alarm-shake { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-14deg); } 75% { transform: rotate(14deg); } }
+
+.block-reminder-bell { font-size: 0.7rem; margin-left: 2px; }
+.context-menu-item.reminder-picked { font-weight: 700; }
+
+
+/* --- Day list: Completed / Planned groups --- */
+.day-group-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    padding: 10px 4px 6px;
+    border-bottom: 1px solid var(--border-color);
+    margin: 4px 0 6px;
+}
+.day-group-header.day-group-planned { margin-top: 14px; }
+.day-group-total { font-weight: 600; text-transform: none; letter-spacing: 0; }
+
+
+/* --- Activity notes: a real multi-line note box --- */
+.modal-activity-notes {
+    width: 100%;
+    min-height: 72px;
+    resize: none;
+    border: none;
+    background: transparent;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 0.95rem;
+    line-height: 1.5;
+    padding: 8px 2px;
+    overscroll-behavior: contain;
+}
+.modal-activity-notes:focus { outline: none; }
+
+/* Phones too: "clip" instead of "hidden" for sideways overflow. With
+   "hidden", iPhones can treat the page body as its own scroll box and
+   jump to the top when you tap into a text box. */
+@supports (overflow: clip) {
+    html, body { overflow-x: clip; }
+}
+
+
+/* Phone: the paragraph's grip and ↑ ↓ 🗑 float over its corner instead of
+   squeezing the text - tapping into a paragraph no longer re-wraps it */
+@media (max-width: 768px) {
+    #notes-section .note-text-block-wrap { position: relative; }
+    #notes-section .note-text-block-wrap.block-active .note-block-actions {
+        position: absolute;
+        top: -26px;
+        right: 2px;
+        z-index: 5;
+        background: var(--note-bg, var(--card-bg));
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        padding: 0 2px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+    }
+    #notes-section .note-text-block-wrap.block-active .block-select-handle {
+        position: absolute;
+        left: -2px;
+        top: 4px;
+        z-index: 5;
+    }
+}
