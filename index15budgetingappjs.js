@@ -3072,6 +3072,7 @@ function buildDayColumnEl(dateKey) {
             vBlock.style.top = `${topPx}px`;
             vBlock.style.height = `${heightPx}px`;
             vBlock.style.backgroundColor = color;
+            vBlock.style.setProperty('--block-color', color); // #66 used by the see-through Note style
             vBlock.style.cursor = isLiveTimer ? 'default' : 'grab';
             vBlock.draggable = !isLiveTimer;
 
@@ -4970,6 +4971,7 @@ function renderBacklogList() {
         // than their hours), stacked one under the other.
         block.style.minHeight = `${heightPx}px`;
         block.style.backgroundColor = color;
+        block.style.setProperty('--block-color', color); // #66
         block.style.cursor = 'grab';
         block.draggable = true;
         block.dataset.backlogId = item.id;
