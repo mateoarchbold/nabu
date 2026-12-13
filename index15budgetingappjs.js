@@ -6192,6 +6192,52 @@ function stopNoteRecordingKeepAliveAudio() {
     }
 }
 
+// #86 Keeping the screen on while recording. On many iPhones (especially
+// when Nabu is installed on the home screen) the normal "keep screen on"
+// request isn't available, so the phone locked after ~1 minute and the
+// microphone was muted from then on: the voice note kept its full length
+// but the rest was silent. A tiny invisible looping video is the
+// well-known way to keep phones from locking; it's used alongside the
+// normal request and only while recording.
+const NOSLEEP_VIDEO = 'data:video/mp4;base64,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aHJvbWFfbWU9MSB0cmVsbGlzPTEgOHg4ZGN0PTAgY3FtPTAgZGVhZHpvbmU9MjEsMTEgZmFzdF9wc2tpcD0xIGNocm9tYV9xcF9vZmZzZXQ9LTQgdGhyZWFkcz0xIGxvb2thaGVhZF90aHJlYWRzPTEgc2xpY2VkX3RocmVhZHM9MCBucj0wIGRlY2ltYXRlPTEgaW50ZXJsYWNlZD0wIGJsdXJheV9jb21wYXQ9MCBjb25zdHJhaW5lZF9pbnRyYT0wIGJmcmFtZXM9MCB3ZWlnaHRwPTAga2V5aW50PTI1MCBrZXlpbnRfbWluPTEgc2NlbmVjdXQ9NDAgaW50cmFfcmVmcmVzaD0wIHJjX2xvb2thaGVhZD00MCByYz1jcmYgbWJ0cmVlPTEgY3JmPTIzLjAgcWNvbXA9MC42MCBxcG1pbj0wIHFwbWF4PTY5IHFwc3RlcD00IGlwX3JhdGlvPTEuNDAgYXE9MToxLjIwAIAAAAAPZYiEBfOf//8PRQABV5+AARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcAAAAHQZo4C+c6gAEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAH';
+let noteRecordingNoSleepVideo = null;
+function startNoteRecordingNoSleep() {
+    try {
+        if (!noteRecordingNoSleepVideo) {
+            const v = document.createElement('video');
+            v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', ''); v.setAttribute('muted', '');
+            v.muted = true; v.loop = true; v.src = NOSLEEP_VIDEO;
+            v.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0.01;pointer-events:none;z-index:-1;';
+            // restart a little before the end so the loop never "finishes"
+            v.addEventListener('timeupdate', () => { if (v.duration && v.currentTime > v.duration - 0.6) v.currentTime = 0; });
+            document.body.appendChild(v);
+            noteRecordingNoSleepVideo = v;
+        }
+        noteRecordingNoSleepVideo.play().catch(() => {});
+    } catch (e) {}
+}
+function stopNoteRecordingNoSleep() {
+    if (noteRecordingNoSleepVideo) { try { noteRecordingNoSleepVideo.pause(); } catch (e) {} }
+}
+// Coming back to the app during a recording: ask to keep the screen on again
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && noteRecordingIsActive) {
+        if (!noteRecordingWakeLock) acquireNoteRecordingWakeLock();
+        startNoteRecordingNoSleep();
+    }
+});
+// If the phone mutes the microphone in the middle of a recording, remember
+// when, so we can say so instead of saving a note that just goes quiet.
+let noteRecordingMicMutedAt = null;
+let noteRecordingMicMutedTotal = 0;
+function watchNoteRecordingMic(stream) {
+    noteRecordingMicMutedAt = null; noteRecordingMicMutedTotal = 0;
+    stream.getAudioTracks().forEach(tr => {
+        tr.onmute = () => { if (noteRecordingIsActive && noteRecordingMicMutedAt === null) { noteRecordingMicMutedAt = Date.now(); setVoiceStatus('⚠️ The phone paused the microphone – keep the screen on and Nabu open while recording.'); } };
+        tr.onunmute = () => { if (noteRecordingMicMutedAt !== null) { noteRecordingMicMutedTotal += Date.now() - noteRecordingMicMutedAt; noteRecordingMicMutedAt = null; } };
+    });
+}
+
 let noteRecordingWakeLock = null;
 async function acquireNoteRecordingWakeLock() {
     if (!('wakeLock' in navigator)) return; // not supported (older Safari/WebViews) - recording still works, it just won't stop the OS from timing out the screen on its own
@@ -6390,6 +6436,7 @@ async function startNoteRecording() {
     }
     if (!currentNoteId) return;
     if (noteRecordingIsStarting) return; // already mid-request from a previous tap - don't spawn a second stream
+    startNoteRecordingNoSleep(); // #86 started right in the tap, which phones require
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !AudioContextClass) {
         setVoiceStatus("This browser can't record audio here - try a different browser, or make sure the page is loaded over https.");
@@ -6435,7 +6482,7 @@ async function startNoteRecording() {
     // concerned, even when the site already has permission. Only ask
     // again when there's genuinely no usable stream left (first
     // recording ever, or the mic was revoked/disconnected since).
-    let stream = (noteRecordingStream && noteRecordingStream.getAudioTracks().every(tr => tr.readyState === 'live'))
+    let stream = (noteRecordingStream && noteRecordingStream.getAudioTracks().every(tr => tr.readyState === 'live' && !tr.muted))
         ? noteRecordingStream
         : null;
 
@@ -6568,9 +6615,12 @@ async function startNoteRecording() {
         updateNoteRecordingTimerLabel();
         acquireNoteRecordingWakeLock(); // keep the screen (and this recording) alive - see the note above noteRecordingWakeLock
         startNoteRecordingKeepAliveAudio(); // and keep the tab itself alive if the screen locks anyway - see the note above
+        startNoteRecordingNoSleep(); // #86 and stop the phone from locking after a minute
+        watchNoteRecordingMic(stream);
     } catch (err) {
         console.error('Could not start recording:', err);
         setVoiceStatus("Couldn't start recording - try again.");
+        stopNoteRecordingNoSleep();
         noteRecordingIsActive = false;
         releaseNoteRecordingStreamForGood(true);
     }
@@ -6600,7 +6650,14 @@ async function startNoteRecording() {
 function stopNoteRecordingIfActive() {
     releaseNoteRecordingWakeLock();
     stopNoteRecordingKeepAliveAudio();
+    stopNoteRecordingNoSleep();
     if (noteRecordingIsActive) {
+        if (noteRecordingMicMutedAt !== null) { noteRecordingMicMutedTotal += Date.now() - noteRecordingMicMutedAt; noteRecordingMicMutedAt = null; }
+        if (noteRecordingMicMutedTotal > 3000) {
+            const lost = Math.round(noteRecordingMicMutedTotal / 1000);
+            setTimeout(() => setVoiceStatus(`⚠️ About ${formatAudioDuration(lost)} of this voice note is silent: the phone paused the microphone (screen locked or another app). Keep the screen on while recording.`), 3000);
+            setTimeout(() => setVoiceStatus(''), 12000);
+        }
         pendingRecordingDurationSec = noteRecordingStartTime ? (Date.now() - noteRecordingStartTime) / 1000 : 0;
         noteRecordingIsActive = false;
 
@@ -6656,7 +6713,7 @@ function updateNoteRecordingTimerLabel() {
         return;
     }
     const left = MAX_VOICE_NOTE_SECONDS - secs;
-    setVoiceStatus(`Recording… ${formatAudioDuration(secs)} / ${formatAudioDuration(MAX_VOICE_NOTE_SECONDS)}` + (left <= 30 ? ` · ${left}s left` : ''));
+    setVoiceStatus(`Recording… ${formatAudioDuration(secs)} / ${formatAudioDuration(MAX_VOICE_NOTE_SECONDS)}` + (left <= 30 ? ` · ${left}s left` : '') + (noteRecordingMicMutedAt !== null ? ' · ⚠️ the phone paused the mic – keep the screen on' : ''));
 }
 var MAX_VOICE_NOTE_SECONDS = 5 * 60;
 
