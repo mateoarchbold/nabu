@@ -6649,8 +6649,16 @@ function releaseNoteRecordingStreamForGood(force) {
 function updateNoteRecordingTimerLabel() {
     if (!noteRecordingStartTime) return;
     const secs = Math.floor((Date.now() - noteRecordingStartTime) / 1000);
-    setVoiceStatus(`Recording… ${formatAudioDuration(secs)}`);
+    // #85 voice notes can be up to 5 minutes long; it stops and saves by itself at 5:00
+    if (secs >= MAX_VOICE_NOTE_SECONDS) {
+        stopNoteRecordingIfActive();
+        setTimeout(() => { if (!noteRecordingIsActive) setVoiceStatus('Saved – voice notes can be up to 5 minutes.'); }, 2500);
+        return;
+    }
+    const left = MAX_VOICE_NOTE_SECONDS - secs;
+    setVoiceStatus(`Recording… ${formatAudioDuration(secs)} / ${formatAudioDuration(MAX_VOICE_NOTE_SECONDS)}` + (left <= 30 ? ` · ${left}s left` : ''));
 }
+var MAX_VOICE_NOTE_SECONDS = 5 * 60;
 
 // Merges the captured PCM chunks into one WAV file - see the note on
 // noteRecordingAudioContext above for why WAV specifically (universal
