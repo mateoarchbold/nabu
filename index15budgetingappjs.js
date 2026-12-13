@@ -3746,7 +3746,7 @@ function pasteBlockToCalendar(targetDate, startHour, startMinutes) {
 }
 
 function pasteBlockToBacklog() {
-    backlogItems.push({
+    backlogItems.unshift({ // #80 new items on top
         id: 'bl_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
         category: clipboardBlockData.category,
         name: clipboardBlockData.name,
@@ -4197,7 +4197,7 @@ function submitQuickAddModal() {
             timeData[dateVal].push({ category, name, hours, timeRange, type: modalEntryType, ...(modalEntryUntimed ? { untimed: true } : {}) });
             saveData();
         } else {
-            backlogItems.push({
+            backlogItems.unshift({ // #80 new items on top
                 id: 'bl_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
                 category,
                 name,
@@ -4217,7 +4217,7 @@ function submitQuickAddModal() {
                 pushUndoSnapshot();
                 const [item] = timeData[dateKey].splice(index, 1);
                 if (timeData[dateKey].length === 0) delete timeData[dateKey];
-                backlogItems.push({
+                backlogItems.unshift({ // #80 new items on top
                     id: 'bl_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
                     category,
                     name,
@@ -4819,7 +4819,7 @@ function addBacklogItem() {
     const name = nameInput.value.trim();
     const hours = parseFloat(hoursInput.value) || 1;
 
-    backlogItems.push({
+    backlogItems.unshift({ // #80 new items on top
         id: 'bl_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
         category,
         name,
@@ -4850,7 +4850,7 @@ function addBoardItem() {
     const category = catInput.value.trim() || 'general';
     const name = nameInput.value.trim();
 
-    backlogItems.push({
+    backlogItems.unshift({ // #80 new items on top
         id: 'bl_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
         category,
         name,
@@ -4949,7 +4949,7 @@ function sendCalendarBlockToBacklog(sourceDate, index, targetStatus) {
     const [item] = timeData[sourceDate].splice(index, 1);
     if (timeData[sourceDate].length === 0) delete timeData[sourceDate];
 
-    backlogItems.push({
+    backlogItems.unshift({ // #80 new items on top
         id: 'bl_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
         category: item.category,
         name: item.name,

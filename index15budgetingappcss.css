@@ -7026,3 +7026,11 @@ body.calendar-locked #matrix-grid .matrix-day-col * { pointer-events: none !impo
     /* #78 compact notebooks on phone too */
     #notes-notebooks-list { max-height: 170px !important; overflow-y: auto !important; }
 }
+
+/* #81 Desktop: the notes column is one screen tall; the list of notes
+   scrolls inside it (the page doesn't get longer with many notes). */
+@media (min-width: 769px) {
+    .notes-layout { align-items: flex-start; }
+    .notes-sidebar { position: sticky; top: 12px; height: calc(100vh - 24px); height: calc(100dvh - 24px); }
+    .notes-sidebar .notes-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+}
