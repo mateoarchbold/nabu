@@ -20,7 +20,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <!-- fonts load without blocking the first paint -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261213c">
+    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261213d">
     <!-- MP3 encoder for voice notes (smaller files). If it fails to load, voice notes are saved as WAV like before. -->
     <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js" defer></script>
     <!-- Paddle (payments) - loads in the background, never blocks the app -->
@@ -918,6 +918,24 @@
                                 <input type="file" id="note-photo-input" accept="image/*" multiple style="display:none;" onchange="handlePhotoFilesSelected(event)">
                                 <button type="button" class="notes-voice-record-btn" id="notes-voice-record-btn" onclick="toggleNoteRecording()" title="Record a voice note here">●</button>
                                 <button type="button" class="notes-photo-btn" id="notes-divider-btn" onclick="insertDividerBlock()" title="Insert a divider line"><svg style="width:16px; height:16px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16"/></svg></button>
+                                <div class="notes-toolbar-divider"></div>
+                                <!-- #84 text formatting -->
+                                <div class="note-format-bar" id="note-format-bar" onmousedown="if (event.target.closest('button')) event.preventDefault()">
+                                    <button type="button" class="nf-btn" data-fmt="bold" onclick="noteFormat('bold')" title="Bold (Ctrl+B)"><b>B</b></button>
+                                    <button type="button" class="nf-btn" data-fmt="italic" onclick="noteFormat('italic')" title="Italic (Ctrl+I)"><i style="font-family:Georgia,serif;">I</i></button>
+                                    <button type="button" class="nf-btn" data-fmt="underline" onclick="noteFormat('underline')" title="Underline (Ctrl+U)"><u>U</u></button>
+                                    <button type="button" class="nf-btn" data-fmt="strikeThrough" onclick="noteFormat('strikeThrough')" title="Strikethrough"><s>S</s></button>
+                                    <button type="button" class="nf-btn" data-fmt="hilite" onclick="noteFormat('hiliteColor', 'rgba(250, 204, 21, 0.45)')" title="Highlight"><span class="nf-hl">ab</span></button>
+                                    <span class="nf-tc-wrap" id="note-text-color-wrap"><button type="button" class="nf-btn" onclick="toggleNoteTextColors(event)" title="Text color"><span class="nf-tc-a">A</span></button><div class="note-tc-panel" id="note-text-colors" onmousedown="event.preventDefault()"></div></span>
+                                    <span class="nf-sep"></span>
+                                    <button type="button" class="nf-btn nf-txt" data-fmt="H1" onclick="noteFormat('heading', 'H1')" title="Big heading">H1</button>
+                                    <button type="button" class="nf-btn nf-txt" data-fmt="H2" onclick="noteFormat('heading', 'H2')" title="Small heading">H2</button>
+                                    <button type="button" class="nf-btn" data-fmt="insertUnorderedList" onclick="noteFormat('insertUnorderedList')" title="Bullet list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4" cy="6" r="1.2" fill="currentColor"/><circle cx="4" cy="12" r="1.2" fill="currentColor"/><circle cx="4" cy="18" r="1.2" fill="currentColor"/></svg></button>
+                                    <button type="button" class="nf-btn" data-fmt="insertOrderedList" onclick="noteFormat('insertOrderedList')" title="Numbered list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 6h10M10 12h10M10 18h10"/><text x="1.5" y="8.5" font-size="7" fill="currentColor" stroke="none" font-family="sans-serif">1</text><text x="1.5" y="14.5" font-size="7" fill="currentColor" stroke="none" font-family="sans-serif">2</text><text x="1.5" y="20.5" font-size="7" fill="currentColor" stroke="none" font-family="sans-serif">3</text></svg></button>
+                                    <button type="button" class="nf-btn" data-fmt="check" onclick="noteFormat('check')" title="Checklist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="16" height="16" rx="3"/><path d="M7.5 12l3 3 5-6"/></svg></button>
+                                    <button type="button" class="nf-btn" data-fmt="quote" onclick="noteFormat('quote')" title="Quote"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 7h4v4H8.5c0 2 .8 3 2.5 3.5V17c-3-.4-4-2.6-4-5.5V7zm7 0h4v4h-2.5c0 2 .8 3 2.5 3.5V17c-3-.4-4-2.6-4-5.5V7z"/></svg></button>
+                                    <button type="button" class="nf-btn nf-txt" onclick="noteFormat('clear')" title="Clear formatting"><span style="text-decoration:line-through; opacity:.8;">T</span><small>x</small></button>
+                                </div>
                             </div>
 
                             <div class="notes-voice-status" id="notes-voice-status"></div>
@@ -1437,6 +1455,6 @@
 
     <!-- account system: loaded here (not in <head>) so the page can paint first -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="index15budgetingappjs.js?v=20261213c"></script>
+    <script src="index15budgetingappjs.js?v=20261213d"></script>
 </body>
 </html>
