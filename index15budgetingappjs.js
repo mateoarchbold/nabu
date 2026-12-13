@@ -3634,6 +3634,15 @@ document.addEventListener('keydown', (e) => {
         }
     }
 
+    if (!isTyping && ctrlOrCmd && e.key.toLowerCase() === 'x' && selectedBlockReference) { // #83 Cut
+        const data = getSelectedBlockData();
+        if (data) {
+            clipboardBlockData = data;
+            deleteBlock(selectedBlockReference.dateKey, selectedBlockReference.index);
+            e.preventDefault();
+        }
+    }
+
     if (!isTyping && ctrlOrCmd && e.key.toLowerCase() === 'v') {
         if (clipboardBlockData) {
             pasteClipboardBlock();
@@ -3737,6 +3746,7 @@ function pasteBlockToCalendar(targetDate, startHour, startMinutes) {
         timeRange: `${String(startHour).padStart(2, '0')}:${String(startMinutes).padStart(2, '0')} to ${String(Math.floor(totalEndMins / 60)).padStart(2, '0')}:${String(totalEndMins % 60).padStart(2, '0')}`,
         type: clipboardBlockData.type || 'actual'
     };
+    if (clipboardBlockData.untimed) newBlock.untimed = true;
 
     if (!timeData[targetDate]) timeData[targetDate] = [];
     timeData[targetDate].push(newBlock);
@@ -3895,6 +3905,21 @@ function toggleContextBlockPlane() {
     const { dateKey, index } = contextBlockInfo;
     toggleBlockPlane(dateKey, index);
     closeBlockContextMenu();
+}
+
+// #83 Cut: takes the activity off the calendar and keeps it ready to
+// paste (Ctrl+V on a computer). On touch screens there is no paste
+// key, so it works like Move: drag a finger to the new spot.
+function cutContextBlock() {
+    if (!contextBlockInfo) return;
+    const { dateKey, index } = contextBlockInfo;
+    const item = timeData[dateKey] && timeData[dateKey][index];
+    if (!item) { closeBlockContextMenu(); return; }
+    const isTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    if (isTouch) { moveContextBlock(); return; }
+    clipboardBlockData = { category: item.category, name: item.name, hours: getBlockDurationHours(item), type: item.type || 'actual', untimed: isUntimed(item) || undefined };
+    closeBlockContextMenu();
+    deleteBlock(dateKey, index);
 }
 
 function deleteContextBlock() {
