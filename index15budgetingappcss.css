@@ -7064,3 +7064,10 @@ body.calendar-locked #matrix-grid .matrix-day-col * { pointer-events: none !impo
 .note-tc-panel { display: none; position: fixed; z-index: 5000; background: var(--card-bg, #fff); border: 1px solid var(--border-color); border-radius: 10px; padding: 6px; gap: 5px; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
 .note-tc-panel.open { display: flex; }
 .note-tc-swatch { width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--border-color); cursor: pointer; padding: 0; font-weight: 700; font-size: .75rem; background: transparent; color: var(--text); }
+
+/* #87 The note page goes all the way down (one screen tall on computer) */
+@media (min-width: 769px) {
+    .notes-editor-pane { align-self: stretch; min-height: calc(100vh - 24px); min-height: calc(100dvh - 24px); }
+    .note-blocks-container, .notes-editor-pane, #notes-editor { cursor: text; }
+    .notes-editor-topbar, .notes-toolbar { cursor: default; }
+}

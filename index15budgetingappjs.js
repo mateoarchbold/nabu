@@ -7258,8 +7258,22 @@ function renderNoteBlocks(note) {
     // ends on a photo or voice note, it opens a fresh text block first.
     const spacer = document.createElement('div');
     spacer.className = 'note-blocks-spacer';
-    spacer.addEventListener('click', () => continueWritingBelow(note));
+    spacer.addEventListener('click', (e) => continueWritingBelow(note, e));
     container.appendChild(spacer);
+    // #87 clicking the empty page below the text (not just the spacer)
+    // also lands the cursor there, like in Word
+    const pane = container.closest('.notes-editor-pane') || container;
+    if (!pane._clickAnywhere) {
+        pane._clickAnywhere = true;
+        pane.addEventListener('click', (e) => {
+            const box = document.getElementById('note-blocks-container');
+            if (!box) return;
+            if (!(e.target === box || e.target.id === 'notes-editor' || e.target === pane)) return;
+            if (e.clientY < box.getBoundingClientRect().top) return; // above the writing area (title/toolbar)
+            const n = notesData.find(x => x.id === currentNoteId);
+            if (n) continueWritingBelow(n, e);
+        });
+    }
 
     const restoreScroll = () => {
         if (keepScroller && keepScroller.scrollTop !== keepInner) keepScroller.scrollTop = keepInner;
@@ -7286,16 +7300,35 @@ function renderNoteBlocks(note) {
     }
 }
 
-function continueWritingBelow(note) {
+// #87 Clicking lower down on the page adds empty lines down to where you
+// clicked and puts the cursor there - like clicking any line in Word.
+function padLinesToClick(ta, e) {
+    if (!ta || !e || !ta.isContentEditable) return;
+    const cs = getComputedStyle(ta);
+    const lineH = parseFloat(cs.lineHeight) || 23;
+    const gap = e.clientY - (ta.getBoundingClientRect().bottom - parseFloat(cs.paddingBottom || 0));
+    const n = Math.min(80, Math.floor(gap / lineH));
+    if (n <= 0) return;
+    // an empty box already shows one line: start filling from there
+    const empty = !ta.textContent.trim() && !ta.querySelector('.nchk, li, img');
+    if (empty) ta.innerHTML = '<div><br></div>';
+    for (let i = 0; i < n; i++) { const d = document.createElement('div'); d.appendChild(document.createElement('br')); ta.appendChild(d); }
+    richCommit(ta);
+}
+
+function continueWritingBelow(note, e) {
     const blocks = note.blocks;
     const last = blocks[blocks.length - 1];
 
     if (last && last.type === 'text') {
         const ta = document.querySelector(`.note-text-block[data-block-id="${last.id}"]`);
         if (ta) {
+            const keepY = window.scrollY;
+            padLinesToClick(ta, e);
             ta.focus({ preventScroll: true });
-            const end = ta.value.length;
-            ta.setSelectionRange(end, end);
+            const r = document.createRange(); r.selectNodeContents(ta); r.collapse(false);
+            const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+            if (window.scrollY !== keepY) window.scrollTo(window.scrollX, keepY);
         }
         lastFocusedBlockId = last.id;
         return;
