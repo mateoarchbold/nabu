@@ -8726,8 +8726,10 @@ function renderNotesList() {
     //  - inside a notebook: by number/title (1, 2, 3 ... 10 - real number order)
     //  - All notes: most recently used first (opened or edited)
     if (activeNotebookFilter) {
+        // #76 newest first: highest number at the top, the first one at the bottom
         visibleNotes = [...visibleNotes].sort((a, b) =>
-            (a.title || 'Untitled note').localeCompare(b.title || 'Untitled note', undefined, { sensitivity: 'base', numeric: true })
+            (b.title || 'Untitled note').localeCompare(a.title || 'Untitled note', undefined, { sensitivity: 'base', numeric: true })
+            || ((b.createdAt || 0) - (a.createdAt || 0))
         );
     } else {
         const opened = getNotesLastOpenedMap();
@@ -8735,6 +8737,7 @@ function renderNotesList() {
         visibleNotes = [...visibleNotes].sort((a, b) => used(b) - used(a));
     }
     const lastOpenedId = (() => { try { return localStorage.getItem('lastOpenedNoteId'); } catch (_) { return null; } })();
+    const openedMapForList = getNotesLastOpenedMap(); // #77
 
     if (badge) badge.innerText = visibleNotes.length;
     renderNotesListLabel(visibleNotes.length);
@@ -8793,6 +8796,9 @@ function renderNotesList() {
         }
 
         const dateLabel = new Date(note.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+        // #77 when this note was last opened (date + hour)
+        const openedAt = (openedMapForList || {})[note.id];
+        const openedLabel = openedAt ? new Date(openedAt).toLocaleString(currentLang === 'es' ? 'es' : undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
         const voiceCount = getNoteVoiceCount(note);
         const voiceBadge = voiceCount > 0
             ? `<div class="note-list-item-voice-badge">🎙️ ${voiceCount} voice note${voiceCount > 1 ? 's' : ''}</div>`
@@ -8815,7 +8821,8 @@ function renderNotesList() {
 
         item.innerHTML = `
             <div class="note-list-item-title">${formatNoteListTitle(note.title)}</div>
-            ${note.id === lastOpenedId ? '<div class="note-list-item-last-opened">Last opened</div>' : ''}
+            ${note.id === lastOpenedId ? `<div class="note-list-item-last-opened">${currentLang === 'es' ? 'Última abierta' : 'Last opened'}</div>` : ''}
+            ${openedLabel ? `<div class="note-list-item-opened-at">👁 ${currentLang === 'es' ? 'Abierta' : 'Opened'} ${escapeHtml(openedLabel)}</div>` : ''}
             <div class="note-list-item-preview">${escapeHtml(getNotePreviewText(note))}</div>
             ${voiceBadge}
             ${photoBadge}
@@ -12856,3 +12863,153 @@ function readAddPriority(id) {
 }
 document.addEventListener('DOMContentLoaded', updateSortButtons);
 try { updateSortButtons(); } catch (_) {}
+
+
+// =========================================================
+// #79 INSIGHTS CHARTS (Stats tab): simple bar charts built from the
+// activities, following the same period + search as "How often".
+// Tap a category bar to look only at that category.
+// =========================================================
+let insightsMetric = 'hours';
+function setInsightsMetric(m) {
+    insightsMetric = m;
+    document.querySelectorAll('[data-ins-metric]').forEach(b => b.classList.toggle('active', b.dataset.insMetric === m));
+    renderInsightCharts();
+}
+function insightsFilterCategory(cat) {
+    const inp = document.getElementById('insights-search');
+    if (!inp) return;
+    inp.value = (inp.value.trim().toLowerCase() === cat.toLowerCase()) ? '' : cat;
+    renderActivityInsights();
+}
+function renderInsightCharts() {
+    const box = document.getElementById('insights-charts');
+    if (!box) return;
+    const es = currentLang === 'es';
+    const DAY = 86400000;
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    let start;
+    if (insightsRange === 'year') start = new Date(today.getFullYear(), 0, 1);
+    else if (insightsRange === 'all') start = null;
+    else start = new Date(today.getTime() - insightsRange * DAY);
+    const q = ((document.getElementById('insights-search') || {}).value || '').trim().toLowerCase();
+    const useHours = insightsMetric === 'hours';
+
+    const rows = [];
+    Object.keys(timeData || {}).forEach(dateKey => {
+        const p = dateKey.split('-'); if (p.length !== 3) return;
+        const d = new Date(+p[0], +p[1] - 1, +p[2]);
+        if ((start && d < start) || d > today) return;
+        (timeData[dateKey] || []).forEach(b => {
+            if (b.type === 'projected') return;
+            const cat = (b.category || 'General').trim();
+            if (q && !cat.toLowerCase().includes(q) && !(b.name || '').toLowerCase().includes(q)) return;
+            const m = String(b.timeRange || '').match(/^(\d{1,2}):(\d{2})/);
+            rows.push({ d, cat, val: useHours ? countedHours(b) : 1, hour: m ? +m[1] : null });
+        });
+    });
+
+    if (!rows.length || !rows.some(r => r.val > 0)) {
+        box.innerHTML = `<div class="ins-empty">${es ? 'Nada que mostrar en este periodo.' : 'Nothing to show for this period yet.'}${useHours && rows.length ? (es ? ' Prueba con "Veces".' : ' Try "Times".') : ''}</div>`;
+        return;
+    }
+    const fmt = (v) => { const n = v >= 10 ? Math.round(v) : Math.round(v * 10) / 10; return useHours ? n + 'h' : String(n); };
+    const unit = useHours ? (es ? 'horas' : 'hours') : (es ? 'veces' : 'times');
+    const sum = (arr) => arr.reduce((t, r) => t + r.val, 0);
+
+    // 1) Over time: weeks for 3 months, months otherwise
+    const timeBuckets = [];
+    if (insightsRange !== 'year' && insightsRange !== 'all') {
+        const monday = new Date(today); monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+        for (let i = 12; i >= 0; i--) {
+            const s0 = new Date(monday.getTime() - i * 7 * DAY), e0 = new Date(s0.getTime() + 7 * DAY);
+            const prev = timeBuckets[timeBuckets.length - 1];
+            const newMonth = !prev || prev.s.getMonth() !== s0.getMonth();
+            timeBuckets.push({ label: newMonth ? s0.toLocaleDateString(es ? 'es' : undefined, { month: 'short', day: 'numeric' }) : String(s0.getDate()), s: s0, e: e0 });
+        }
+    } else {
+        let first = start || rows.reduce((m, r) => r.d < m ? r.d : m, today);
+        first = new Date(first.getFullYear(), first.getMonth(), 1);
+        const months = [];
+        for (let d = new Date(first); d <= today; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) months.push(new Date(d));
+        months.slice(-24).forEach(s0 => timeBuckets.push({ label: s0.toLocaleDateString(es ? 'es' : undefined, { month: 'short' }) + (months.length > 12 ? " '" + String(s0.getFullYear()).slice(2) : ''), s: s0, e: new Date(s0.getFullYear(), s0.getMonth() + 1, 1) }));
+    }
+    timeBuckets.forEach(b => { b.v = sum(rows.filter(r => r.d >= b.s && r.d < b.e)); });
+
+    // 2) Days of the week (Mon..Sun)
+    const dayNames = es ? ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'] : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const dayFull = es ? ['los lunes', 'los martes', 'los miércoles', 'los jueves', 'los viernes', 'los sábados', 'los domingos'] : ['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'];
+    const dow = dayNames.map((label, i) => ({ label, v: sum(rows.filter(r => (r.d.getDay() + 6) % 7 === i)) }));
+
+    // 3) Time of day
+    const parts = es
+        ? [['Mañana', 5, 12, 'en la mañana'], ['Tarde', 12, 18, 'en la tarde'], ['Noche', 18, 23, 'en la noche'], ['Madrugada', 23, 5, 'en la madrugada']]
+        : [['Morning', 5, 12, 'in the morning'], ['Afternoon', 12, 18, 'in the afternoon'], ['Evening', 18, 23, 'in the evening'], ['Night', 23, 5, 'at night']];
+    const inPart = (h, a, b) => a < b ? (h >= a && h < b) : (h >= a || h < b);
+    const tod = parts.map(([label, a, b, phrase]) => ({ label, phrase, v: sum(rows.filter(r => r.hour !== null && inPart(r.hour, a, b))) }));
+
+    // 4) Top categories
+    const catMap = {};
+    rows.forEach(r => { const k = r.cat.toLowerCase(); (catMap[k] = catMap[k] || { cat: r.cat, v: 0 }).v += r.val; });
+    const cats = Object.values(catMap).filter(c => c.v > 0).sort((a, b) => b.v - a.v);
+
+    const maxOf = (arr) => Math.max(...arr.map(x => x.v), 0) || 1;
+    const vBars = (arr, highlightLast) => {
+        const mx = maxOf(arr);
+        return `<div class="ins-vbars">${arr.map((x, i) => `
+            <div class="ins-vbar-col" title="${escapeHtml(x.label)}: ${fmt(x.v)}">
+                <div class="ins-vbar-val">${x.v ? fmt(x.v) : ''}</div>
+                <div class="ins-vbar-track"><div class="ins-vbar${x.v === mx && x.v > 0 ? ' top' : ''}${highlightLast && i === arr.length - 1 ? ' now' : ''}" style="height:${Math.round(x.v / mx * 100)}%"></div></div>
+                <div class="ins-vbar-label">${escapeHtml(x.label)}</div>
+            </div>`).join('')}</div>`;
+    };
+    const best = (arr) => arr.reduce((m, x) => x.v > m.v ? x : m, arr[0]);
+
+    // one-line takeaways
+    const total = sum(rows);
+    const nonZero = timeBuckets.filter(b => b.v > 0);
+    const avg = timeBuckets.length ? total / timeBuckets.length : 0;
+    const per = (insightsRange === 'year' || insightsRange === 'all') ? (es ? 'por mes' : 'a month') : (es ? 'por semana' : 'a week');
+    const lastB = timeBuckets[timeBuckets.length - 1], prevB = timeBuckets[timeBuckets.length - 2];
+    let trend = '';
+    if (prevB && (lastB.v || prevB.v)) {
+        trend = lastB.v > prevB.v ? (es ? ' · subiendo ↑' : ' · going up ↑') : lastB.v < prevB.v ? (es ? ' · bajando ↓' : ' · going down ↓') : '';
+    }
+    const bDow = best(dow), bTod = best(tod);
+    const bDowIdx = dow.indexOf(bDow);
+
+    const title = q ? `“${escapeHtml(q)}”` : (es ? 'Todo' : 'Everything');
+    box.innerHTML = `
+        <div class="ins-chart-card">
+            <div class="ins-chart-head"><span>${es ? 'En el tiempo' : 'Over time'}</span><span class="ins-chart-sub">${title}</span></div>
+            <div class="ins-takeaway">${es ? 'Promedio' : 'Average'} <b>${fmt(avg)}</b> ${per}${trend}${nonZero.length ? '' : ''}</div>
+            ${vBars(timeBuckets, true)}
+        </div>
+        <div class="ins-chart-row">
+            <div class="ins-chart-card">
+                <div class="ins-chart-head"><span>${es ? 'Qué días' : 'Which days'}</span></div>
+                <div class="ins-takeaway">${bDow.v ? (es ? `Más ${dayFull[bDowIdx]}` : `Most on ${dayFull[bDowIdx]}`) : '—'}</div>
+                ${vBars(dow)}
+            </div>
+            <div class="ins-chart-card">
+                <div class="ins-chart-head"><span>${es ? 'A qué hora' : 'What time'}</span></div>
+                <div class="ins-takeaway">${bTod.v ? (es ? `Sobre todo ${bTod.phrase}` : `Mostly ${bTod.phrase}`) : '—'}</div>
+                ${vBars(tod)}
+            </div>
+        </div>
+        ${cats.length > 1 || !q ? `<div class="ins-chart-card">
+            <div class="ins-chart-head"><span>${es ? 'En qué' : 'On what'}</span><span class="ins-chart-sub">${es ? 'toca una barra para ver solo esa' : 'tap a bar to see only that one'}</span></div>
+            <div class="ins-hbars">${cats.slice(0, 8).map(c => `
+                <button type="button" class="ins-hbar-row" onclick="insightsFilterCategory(${escapeHtml(JSON.stringify(c.cat))})">
+                    <span class="ins-hbar-name">${escapeHtml(c.cat)}</span>
+                    <span class="ins-hbar-track"><span class="ins-hbar" style="width:${Math.max(2, Math.round(c.v / cats[0].v * 100))}%; background:${getCategoryColor(c.cat)}"></span></span>
+                    <span class="ins-hbar-val">${fmt(c.v)} <small>${Math.round(c.v / total * 100)}%</small></span>
+                </button>`).join('')}</div>
+        </div>` : ''}
+    `;
+}
+// draw the charts whenever "How often" is redrawn (period / search changes, data changes)
+(function () {
+    const orig = renderActivityInsights;
+    renderActivityInsights = function () { const r = orig.apply(this, arguments); try { renderInsightCharts(); } catch (e) { console.warn('charts', e); } return r; };
+})();

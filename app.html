@@ -20,7 +20,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <!-- fonts load without blocking the first paint -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261211k">
+    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261213a">
     <!-- MP3 encoder for voice notes (smaller files). If it fails to load, voice notes are saved as WAV like before. -->
     <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js" defer></script>
     <!-- Paddle (payments) - loads in the background, never blocks the app -->
@@ -667,7 +667,7 @@
              Counts Completed activities and Notes, not Planned ones. -->
         <details class="details-section" open data-mobile-section="stats" id="insights-section">
             <summary class="details-summary">
-                <span><svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span>How often</span></span>
+                <span><svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M12 20V4M20 20v-7"/></svg><span>Insights</span></span>
             </summary>
             <div class="details-content">
                 <div class="range-bar" style="margin-bottom:12px;">
@@ -676,6 +676,14 @@
                     <button class="range-btn" data-ins-range="all" onclick="setInsightsRange('all')">All time</button>
                 </div>
                 <input type="search" id="insights-search" class="insights-search" placeholder="Search a category or a word (e.g. sick, throat)" oninput="renderActivityInsights()">
+                <!-- #79 Charts: what, when and how much -->
+                <div class="ins-metric-bar">
+                    <span class="ins-metric-label">Show</span>
+                    <button type="button" class="ins-metric-btn active" data-ins-metric="hours" onclick="setInsightsMetric('hours')">Hours</button>
+                    <button type="button" class="ins-metric-btn" data-ins-metric="times" onclick="setInsightsMetric('times')">Times</button>
+                </div>
+                <div id="insights-charts" class="ins-charts"></div>
+                <h4 class="ins-subtitle">How often</h4>
                 <div id="insights-list" class="insights-list"></div>
                 <div class="insights-foot">Counts completed activities and notes (not planned ones). Days in a row count as one time.</div>
             </div>
@@ -869,6 +877,7 @@
                                     <div class="note-actions-menu-panel" id="note-actions-menu-panel">
                                         <button type="button" onclick="exportCurrentNote(); closeNoteActionsMenu();">⬇️ Download</button>
                                         <button type="button" onclick="copyCurrentNoteText();">📋 Copy</button>
+                                        <button type="button" onclick="closeNoteActionsMenu(); shareCurrentNoteVia('whatsapp');">💬 WhatsApp</button>
                                         <button type="button" onclick="duplicateCurrentNote();">📑 Duplicate</button>
                                         <button type="button" onclick="closeNoteActionsMenu(); moveCurrentNoteToNotebook();">📁 Move to notebook</button>
                                         <div class="note-actions-menu-divider"></div>
@@ -1423,6 +1432,6 @@
 
     <!-- account system: loaded here (not in <head>) so the page can paint first -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="index15budgetingappjs.js?v=20261211k"></script>
+    <script src="index15budgetingappjs.js?v=20261213a"></script>
 </body>
 </html>

@@ -6553,8 +6553,9 @@ body.note-block-dragging, body.note-block-dragging * { cursor: grabbing !importa
 }
 
 
-/* --- Notebooks: show the whole list (A-Z), no small scroll box --- */
-.notes-notebooks-list { max-height: none; overflow: visible; }
+/* #78 Notebooks: compact list with its own scroll, so notes show without scrolling the page */
+.notes-notebooks-list { max-height: 190px; overflow-y: auto; overscroll-behavior: contain; }
+.notes-notebooks-list .notes-notebook-row { padding: 4px 8px; font-size: 0.8rem; }
 
 @media (max-width: 768px) {
     /* phone voice notes: name + buttons on top, then the note line, then a
@@ -6985,4 +6986,43 @@ body.calendar-locked #matrix-grid .matrix-day-col * { pointer-events: none !impo
    the drawer takes the calendar's height and scrolls inside itself. */
 @media (min-width: 769px) {
     .backlog-drawer { contain: size; align-self: stretch; }
+}
+
+/* #77 last opened date + hour on each note card */
+.note-list-item-opened-at { font-size: 0.72rem; color: var(--text-muted); margin: 2px 0; }
+
+/* #79 Insights charts */
+.ins-metric-bar { display:flex; align-items:center; gap:6px; margin:10px 0; }
+.ins-metric-label { font-size:0.8rem; color:var(--text-muted); margin-right:4px; }
+.ins-metric-btn { padding:5px 12px; border-radius:999px; border:1px solid var(--border-color); background:var(--input-bg); color:var(--text); font:inherit; font-size:0.8rem; font-weight:600; cursor:pointer; }
+.ins-metric-btn.active { background:var(--accent); border-color:var(--accent); color:#fff; }
+.ins-charts { display:flex; flex-direction:column; gap:12px; margin-bottom:16px; }
+.ins-chart-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+@media (max-width: 768px) { .ins-chart-row { grid-template-columns:1fr; } }
+.ins-chart-card { border:1px solid var(--border-color); border-radius:12px; padding:12px 14px; background:var(--card-bg); min-width:0; }
+.ins-chart-head { display:flex; justify-content:space-between; align-items:baseline; gap:8px; font-weight:700; font-size:0.9rem; color:var(--text); }
+.ins-chart-sub { font-weight:400; font-size:0.75rem; color:var(--text-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ins-takeaway { font-size:0.8rem; color:var(--text-muted); margin:2px 0 10px; }
+.ins-takeaway b { color:var(--text); }
+.ins-vbars { display:flex; align-items:stretch; gap:4px; height:130px; }
+.ins-vbar-col { flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; }
+.ins-vbar-val { font-size:0.62rem; color:var(--text-muted); height:14px; line-height:14px; white-space:nowrap; }
+.ins-vbar-track { flex:1; width:100%; display:flex; align-items:flex-end; justify-content:center; }
+.ins-vbar { width:72%; max-width:34px; min-height:2px; border-radius:5px 5px 2px 2px; background:color-mix(in srgb, var(--accent) 45%, transparent); }
+.ins-vbar.top { background:var(--accent); }
+.ins-vbar.now { outline:2px dashed var(--accent); outline-offset:1px; }
+.ins-vbar-label { font-size:0.62rem; color:var(--text-muted); margin-top:4px; white-space:nowrap; overflow:hidden; text-overflow:clip; max-width:100%; }
+.ins-hbars { display:flex; flex-direction:column; gap:6px; }
+.ins-hbar-row { display:grid; grid-template-columns:minmax(70px, 30%) 1fr auto; align-items:center; gap:8px; background:none; border:none; padding:2px 0; font:inherit; color:var(--text); cursor:pointer; text-align:left; }
+.ins-hbar-row:hover .ins-hbar-name { text-decoration:underline; }
+.ins-hbar-name { font-size:0.8rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ins-hbar-track { height:12px; background:var(--input-bg); border-radius:6px; overflow:hidden; }
+.ins-hbar { display:block; height:100%; border-radius:6px; }
+.ins-hbar-val { font-size:0.75rem; font-weight:600; white-space:nowrap; }
+.ins-hbar-val small { font-weight:400; color:var(--text-muted); }
+.ins-empty { font-size:0.85rem; color:var(--text-muted); padding:12px 0; }
+.ins-subtitle { margin:6px 0 8px; font-size:0.95rem; }
+@media (max-width: 768px) {
+    /* #78 compact notebooks on phone too */
+    #notes-notebooks-list { max-height: 170px !important; overflow-y: auto !important; }
 }
