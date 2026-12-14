@@ -9007,6 +9007,8 @@ function renderNotesList() {
     visibleNotes.forEach(note => {
         const item = document.createElement('div');
         item.className = 'note-list-item';
+        const emptyNote = isNoteEmpty(note); // #108
+        if (emptyNote) item.classList.add('note-is-empty');
         if (note.id === currentNoteId) item.classList.add('active');
         if (note.id === lastOpenedId) item.classList.add('last-opened');
 
@@ -9048,6 +9050,7 @@ function renderNotesList() {
             <div class="note-list-item-title">${formatNoteListTitle(note.title)}</div>
             ${note.id === lastOpenedId ? `<div class="note-list-item-last-opened">${currentLang === 'es' ? 'Última abierta' : 'Last opened'}</div>` : ''}
             ${openedLabel ? `<div class="note-list-item-opened-at">👁 ${currentLang === 'es' ? 'Abierta' : 'Opened'} ${escapeHtml(openedLabel)}</div>` : ''}
+            ${emptyNote ? `<div class="note-empty-row"><span class="note-empty-tag">${currentLang === 'es' ? 'Vacía' : 'Empty'}</span><button type="button" class="note-empty-del" title="${currentLang === 'es' ? 'Mover a la papelera' : 'Move to Trash'}" onclick="event.stopPropagation(); deleteNoteFromGrid('${note.id}')">🗑 ${currentLang === 'es' ? 'Borrar' : 'Delete'}</button></div>` : ''}
             <div class="note-list-item-preview">${escapeHtml(getNotePreviewText(note))}</div>
             ${voiceBadge}
             ${photoBadge}
@@ -13879,11 +13882,12 @@ function renderNotesGrid() {
             }).join('') + `</div>`;
         }
         const text = noteCardText(note);
-        return `<div class="note-card${note.color ? ' painted' : ''}${vOpen ? ' voices-open' : ''}" style="--nc:${col};${paint}" onclick="openNoteFromGrid('${note.id}')">
+        const emptyNote = isNoteEmpty(note); // #108
+        return `<div class="note-card${note.color ? ' painted' : ''}${vOpen ? ' voices-open' : ''}${emptyNote ? ' note-is-empty' : ''}" style="--nc:${col};${paint}" onclick="openNoteFromGrid('${note.id}')">
             <div class="note-card-title">${formatNoteListTitle(note.title)}</div>
             <div class="note-card-meta">${note.notebook ? `<span class="note-card-nb" style="color:${getNoteColor(note.notebook)};border-color:${getNoteColor(note.notebook)}">${escapeHtml(note.notebook)}</span>` : ''}<span>${fmt(note.updatedAt || note.createdAt)}</span></div>
             ${img ? `<div class="note-card-img"><img src="${escapeHtml(img.imageData)}" alt="" loading="lazy"></div>` : ''}
-            <div class="note-card-text${img ? ' short' : ''}">${text ? escapeHtml(text) : `<span class="note-card-blank">${es ? 'Sin texto' : 'No text yet'}</span>`}</div>
+            ${emptyNote ? `<div class="note-card-empty"><span>${es ? 'Nota vacía' : 'Empty note'}</span><button type="button" onclick="event.stopPropagation(); deleteNoteFromGrid('${note.id}')">🗑 ${es ? 'Borrar' : 'Delete'}</button></div>` : `<div class="note-card-text${img ? ' short' : ''}">${text ? escapeHtml(text) : `<span class="note-card-blank">${es ? 'Sin texto' : 'No text yet'}</span>`}</div>`}
             ${badges ? `<div class="note-card-badges">${badges}</div>` : ''}
             ${voicesHtml}
             <button type="button" class="note-card-del" title="${es ? 'Mover a la papelera' : 'Move to Trash'}" onclick="event.stopPropagation(); deleteNoteFromGrid('${note.id}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button>
@@ -14073,3 +14077,9 @@ document.addEventListener('paste', (e) => {
     // the click that ends a drag must not clear what was just selected
     document.addEventListener('click', (e) => { if (suppressClick) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
 })();
+
+// #108 a note with nothing inside (no text, photo or voice note)
+function isNoteEmpty(note) {
+    ensureNoteBlocks(note);
+    return !note.blocks.some(b => b.type === 'image' || b.type === 'audio' || (b.type === 'text' && (b.content || '').trim()));
+}

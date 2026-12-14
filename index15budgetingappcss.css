@@ -7307,3 +7307,13 @@ body.calendar-locked #matrix-grid .matrix-day-col * { pointer-events: none !impo
 
 /* #107 drag-selecting text + photos together */
 body.nb-drag-selecting #notes-editor, body.nb-drag-selecting #notes-editor * { user-select: none !important; -webkit-user-select: none !important; caret-color: transparent; }
+
+/* #108 Empty notes are easy to spot (and delete) from outside */
+.note-card.note-is-empty { border-style: dashed; border-top-style: solid; opacity: .85; }
+.note-card-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--text-muted); font-size: .85rem; font-style: italic; }
+.note-card-empty button, .note-empty-del { border: 1px solid #fca5a5; background: transparent; color: #dc2626; border-radius: 999px; padding: 4px 12px; font: inherit; font-style: normal; font-size: .76rem; font-weight: 600; cursor: pointer; }
+.note-card-empty button:hover, .note-empty-del:hover { background: rgba(220,38,38,.08); }
+.note-card.note-is-empty .note-card-del { display: none; }
+.note-empty-row { display: flex; align-items: center; gap: 8px; margin: 4px 0 2px; }
+.note-empty-tag { font-size: .7rem; font-weight: 700; color: var(--text-muted); border: 1px dashed var(--border-color); border-radius: 999px; padding: 1px 8px; }
+.note-empty-del { padding: 1px 9px; font-size: .7rem; }
