@@ -13595,7 +13595,7 @@ function richJoin(a, b) {
 //          stats in two columns
 //   rail - a side menu on the left, one section at a time, full width
 // =========================================================
-var BETA_OWNER_HASHES = ['d695681889ace673a3bde2e3dca2f9490c9e972e88aebddc3bee4e6977dd58bf'];
+var BETA_OWNER_HASHES = ['d695681889ace673a3bde2e3dca2f9490c9e972e88aebddc3bee4e6977dd58bf', 'a369727eef4af74854a08e2e6793c952e077c4ad338c8bf8cb7a9c0c68fbde30'];
 var BETA_LOOKS = [
     { id: '', name: 'Current look', desc: 'How everyone sees Nabu today.' },
     { id: 'wide', name: 'A · Whole screen', desc: 'Uses the full width of the screen. Chronometer and Today sit side by side, Stats in two columns, bigger Kanban and Notes.' },
@@ -13677,3 +13677,5 @@ function betaRailGo(sec) {
     window.scrollTo(0, 0);
     window.dispatchEvent(new Event('resize'));
 }
+// #90 show the Beta looks button right away, even before logging in
+setTimeout(refreshBetaAccess, 0);
