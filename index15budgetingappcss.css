@@ -7192,36 +7192,3 @@ body.calendar-locked #matrix-grid .matrix-day-col * { pointer-events: none !impo
   html.beta-rail summary [data-i18n="common.clickToExpand"] { display: none; }
   html.beta-rail .header-actions-wrap { box-shadow: 0 12px 40px rgba(0,0,0,.14); border-radius: 12px; }
 }
-
-/* #92 Beta look B: bigger menu text, premium chronometer, Timer page fits one screen */
-@media (min-width: 769px) {
-  html.beta-rail .beta-rail-item { font-size: .98rem; padding: 8px 12px; gap: 11px; }
-  html.beta-rail .beta-rail-ic, html.beta-rail .beta-rail-ic svg { width: 18px; height: 18px; }
-  html.beta-rail .beta-rail-logo { font-size: 1.08rem; }
-  html.beta-rail .beta-rail-logo img { width: 20px; height: 20px; }
-  html.beta-rail .beta-rail-label { font-size: .7rem; }
-
-  /* Timer page: two panels, exactly one screen tall, nothing left empty */
-  html.beta-rail #timer-page-flex-wrap:not(.beta-rail-hidden) { align-items: stretch; height: calc(100vh - 26px); height: calc(100dvh - 26px); grid-template-columns: minmax(380px, 1fr) minmax(0, 1fr); }
-  html.beta-rail #timer-page-top { display: flex; flex-direction: column; min-height: 0; }
-  html.beta-rail #timer-page-bottom { display: flex; flex-direction: column; min-height: 0; gap: 12px; }
-  html.beta-rail #timer-page-bottom #today-strip-section { flex: 1 1 auto; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
-  html.beta-rail #timer-page-bottom #today-strip-section > .details-content { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-
-  /* the chronometer itself */
-  html.beta-rail #timer-page-top .card.stopwatch { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 32px 28px; margin: 0;
-      background: radial-gradient(55% 40% at 50% 50%, color-mix(in srgb, var(--accent) 6%, var(--canvas)) 0%, var(--canvas) 100%); }
-  html.beta-rail #timer-page-top .card.stopwatch h2 { border: none; font-size: .72rem; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-3); margin: 0 0 18px; padding: 0; }
-  html.beta-rail #timer-page-top .stopwatch-link-toggle-row { order: 3; margin: 26px 0 0; font-size: .8rem; color: var(--ink-3); }
-  html.beta-rail #timer-page-top .display { font-family: 'Inter', system-ui, sans-serif !important; font-variant-numeric: tabular-nums; font-weight: 200; font-size: clamp(3.2rem, 5.4vw, 6rem); letter-spacing: -.02em; color: var(--ink); padding: 0; margin: 0 0 30px; line-height: 1; }
-  html.beta-rail #timer-page-top .controls { gap: 10px; }
-  html.beta-rail #timer-page-top .controls button { height: 44px !important; min-width: 104px; padding: 0 22px; border-radius: 999px !important; font-size: .82rem !important; font-weight: 600 !important; letter-spacing: .03em; text-transform: none; transition: background .15s, color .15s, border-color .15s, transform .1s; }
-  html.beta-rail #timer-page-top .controls button:active:not(:disabled) { transform: scale(.97); }
-  html.beta-rail #timer-page-top .btn-start { background: var(--accent) !important; color: #fff !important; box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 30%, transparent) !important; }
-  html.beta-rail #timer-page-top .btn-split, html.beta-rail #timer-page-top .btn-reset { background: transparent !important; color: var(--ink) !important; border: 1px solid var(--hair) !important; }
-  html.beta-rail #timer-page-top .btn-stop { background: transparent !important; color: var(--danger) !important; border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent) !important; }
-  html.beta-rail #timer-page-top .controls button:hover:not(:disabled) { filter: none; }
-  html.beta-rail #timer-page-top .btn-split:hover:not(:disabled), html.beta-rail #timer-page-top .btn-reset:hover:not(:disabled) { background: var(--hover) !important; }
-  html.beta-rail #timer-page-top .controls button:disabled { opacity: .35; box-shadow: none !important; }
-  html.beta-rail #timer-page-top .split-container { width: 100%; max-width: 460px; border-color: var(--hair); margin-top: 22px; }
-}
