@@ -20,7 +20,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <!-- fonts load without blocking the first paint -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261214y">
+    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261214z">
     <!-- MP3 encoder for voice notes (smaller files). If it fails to load, voice notes are saved as WAV like before. -->
     <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js" defer></script>
     <!-- Paddle (payments) - loads in the background, never blocks the app -->
@@ -938,7 +938,7 @@
                                     <button type="button" class="nf-btn" data-fmt="italic" onclick="noteFormat('italic')" title="Italic (Ctrl+I)"><i style="font-family:Georgia,serif;">I</i></button>
                                     <button type="button" class="nf-btn" data-fmt="underline" onclick="noteFormat('underline')" title="Underline (Ctrl+U)"><u>U</u></button>
                                     <button type="button" class="nf-btn" data-fmt="strikeThrough" onclick="noteFormat('strikeThrough')" title="Strikethrough"><s>S</s></button>
-                                    <button type="button" class="nf-btn" data-fmt="hilite" onclick="noteFormat('hiliteColor', 'rgba(250, 204, 21, 0.45)')" title="Highlight"><span class="nf-hl">ab</span></button>
+                                    <span class="nf-tc-wrap nf-hl-wrap" id="note-hl-wrap"><button type="button" class="nf-btn" data-fmt="hilite" onclick="noteFormat('hiliteColor', 'rgba(250, 204, 21, 0.45)')" title="Highlight"><span class="nf-hl">ab</span></button><button type="button" class="nf-btn nf-hl-more" onmousedown="event.preventDefault()" onclick="toggleNoteHiliteColors(event)" title="Highlight colors">▾</button><div class="note-tc-panel" id="note-hl-colors" onmousedown="event.preventDefault()"></div></span>
                                     <span class="nf-tc-wrap" id="note-text-color-wrap"><button type="button" class="nf-btn" onclick="toggleNoteTextColors(event)" title="Text color"><span class="nf-tc-a">A</span></button><div class="note-tc-panel" id="note-text-colors" onmousedown="event.preventDefault()"></div></span>
                                     <span class="nf-sep"></span>
                                     <button type="button" class="nf-btn nf-txt" data-fmt="H1" onclick="noteFormat('heading', 'H1')" title="Big heading">H1</button>
@@ -1468,6 +1468,6 @@
 
     <!-- account system: loaded here (not in <head>) so the page can paint first -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="index15budgetingappjs.js?v=20261214y"></script>
+    <script src="index15budgetingappjs.js?v=20261214z"></script>
 </body>
 </html>

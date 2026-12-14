@@ -13509,7 +13509,7 @@ function noteFormat(cmd, arg) {
     const keepX = window.scrollX, keepY = window.scrollY;
     const scroller = (typeof findScrollParent === 'function') ? findScrollParent(ed) : null;
     const keepInner = scroller ? scroller.scrollTop : 0;
-    document.execCommand('styleWithCSS', false, cmd === 'foreColor' || cmd === 'hiliteColor');
+    document.execCommand('styleWithCSS', false, cmd === 'foreColor' || cmd === 'hiliteColor' || cmd === 'hiliteSet');
     if (cmd === 'heading') {
         const line = richCurrentLine(ed);
         document.execCommand('formatBlock', false, line && line.tagName === arg ? 'DIV' : arg);
@@ -13522,6 +13522,9 @@ function noteFormat(cmd, arg) {
         const cur = document.queryCommandValue('backColor');
         const on = cur && !/rgba\(0, 0, 0, 0\)|transparent/.test(cur) && cur !== 'rgb(255, 255, 255)';
         document.execCommand('hiliteColor', false, on ? 'transparent' : (arg || '#fff3a3'));
+    } else if (cmd === 'hiliteSet') { // #110 a chosen highlight color (or none)
+        document.execCommand('hiliteColor', false, arg || 'transparent');
+        if (arg) { try { localStorage.setItem('nabuHiliteColor', arg); } catch (_) {} updateHiliteButton(); }
     } else if (cmd === 'check') {
         richToggleChecklist(ed);
     } else if (cmd === 'clear') {
@@ -13536,6 +13539,7 @@ function noteFormat(cmd, arg) {
     if (window.scrollX !== keepX || window.scrollY !== keepY) window.scrollTo(keepX, keepY);
     updateRichToolbarState();
     closeNoteTextColors();
+    closeNoteHiliteColors();
 }
 
 // Checklist: puts a tick box at the start of the line (or removes it)
@@ -14127,3 +14131,43 @@ function syncBetaMenuIcons() {
     });
 }
 setTimeout(() => { try { syncBetaMenuIcons(); } catch (_) {} }, 0);
+
+// #110 More highlight colors: the "ab" button uses the last color you
+// picked; the small ▾ next to it opens the full set.
+const NOTE_HILITE_COLORS = [
+    ['rgba(250, 204, 21, 0.45)', 'Yellow'], ['rgba(74, 222, 128, 0.40)', 'Green'], ['rgba(96, 165, 250, 0.40)', 'Blue'],
+    ['rgba(244, 114, 182, 0.40)', 'Pink'], ['rgba(251, 146, 60, 0.42)', 'Orange'], ['rgba(167, 139, 250, 0.42)', 'Purple'],
+    ['rgba(248, 113, 113, 0.42)', 'Red'], ['rgba(45, 212, 191, 0.40)', 'Teal'], ['rgba(156, 163, 175, 0.40)', 'Gray']
+];
+function currentHiliteColor() { try { return localStorage.getItem('nabuHiliteColor') || NOTE_HILITE_COLORS[0][0]; } catch (_) { return NOTE_HILITE_COLORS[0][0]; } }
+function updateHiliteButton() {
+    const btn = document.querySelector('#note-format-bar .nf-btn[data-fmt="hilite"]');
+    if (!btn) return;
+    btn.setAttribute('onclick', `noteFormat('hiliteColor', '${currentHiliteColor()}')`);
+    const sw = btn.querySelector('.nf-hl');
+    if (sw) sw.style.background = currentHiliteColor().replace(/0\.\d+\)$/, '0.6)');
+}
+function toggleNoteHiliteColors(e) {
+    if (e) e.stopPropagation();
+    closeNoteTextColors();
+    const p = document.getElementById('note-hl-colors');
+    if (!p) return;
+    if (!p.dataset.built) {
+        const es = typeof currentLang !== 'undefined' && currentLang === 'es';
+        p.innerHTML = NOTE_HILITE_COLORS.map(([c, n]) => `<button type="button" class="note-tc-swatch note-hl-swatch" style="background:${c.replace(/0\.\d+\)$/, '0.75)')}" title="${n}" onmousedown="event.preventDefault()" onclick="noteFormat('hiliteSet', '${c}')"></button>`).join('')
+            + `<button type="button" class="note-tc-swatch note-hl-none" title="${es ? 'Quitar resaltado' : 'No highlight'}" onmousedown="event.preventDefault()" onclick="noteFormat('hiliteSet', '')">✕</button>`;
+        p.dataset.built = '1';
+    }
+    const open = !p.classList.contains('open');
+    p.classList.toggle('open', open);
+    if (open) {
+        const b = (e && e.currentTarget) || document.querySelector('#note-hl-wrap .nf-hl-more');
+        const r = b.getBoundingClientRect();
+        const w = p.offsetWidth, h = p.offsetHeight;
+        p.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left - 30)) + 'px';
+        p.style.top = (r.bottom + 6 + h < window.innerHeight - 8 ? r.bottom + 6 : r.top - h - 6) + 'px';
+    }
+}
+function closeNoteHiliteColors() { document.getElementById('note-hl-colors')?.classList.remove('open'); }
+document.addEventListener('click', (e) => { if (!e.target.closest('#note-hl-wrap')) closeNoteHiliteColors(); });
+setTimeout(() => { try { updateHiliteButton(); } catch (_) {} }, 0);

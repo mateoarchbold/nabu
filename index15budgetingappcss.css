@@ -7330,3 +7330,9 @@ body.nb-drag-selecting #notes-editor, body.nb-drag-selecting #notes-editor * { u
   html.beta-rail .header-actions .icon-badge svg { width: 16px; height: 16px; }
   html.beta-rail .header-actions-divider { flex-basis: auto; height: 1px; margin: 5px 8px; background: var(--hair); }
 }
+
+/* #110 more highlight colors */
+.nf-hl-wrap { align-items: center; }
+.nf-btn.nf-hl-more { width: 16px; min-width: 16px; padding: 0; margin-left: -4px; font-size: .62rem; color: var(--text-muted); }
+.note-hl-swatch { border-radius: 6px; border-color: transparent; }
+.note-hl-none { border-radius: 6px; font-size: .7rem; color: var(--text-muted); }
