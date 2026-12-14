@@ -154,7 +154,7 @@ const LANG_STRINGS = {
         'notes.newNotebookHint': 'New notebook',
         'notes.sortCustom': 'My order (drag to reorder)',
         'notes.sortAlpha': 'Alphabetical (A–Z)',
-        'notes.untitled': 'Untitled note',
+        'notes.untitled': 'Untitled note', 'notes.viewList': 'List', 'notes.viewCards': 'Cards',
         'notes.notebookPlaceholder': 'Notebook',
         'notes.writeHere': 'Write here...',
         'notes.emptyNoNotes': 'No notes yet. Click "+ New note" to start writing.',
@@ -341,7 +341,7 @@ const LANG_STRINGS = {
         'notes.newNotebookHint': 'Nuevo cuaderno',
         'notes.sortCustom': 'Mi orden (arrastra para reordenar)',
         'notes.sortAlpha': 'Alfabético (A–Z)',
-        'notes.untitled': 'Nota sin título',
+        'notes.untitled': 'Nota sin título', 'notes.viewList': 'Lista', 'notes.viewCards': 'Tarjetas',
         'notes.notebookPlaceholder': 'Cuaderno',
         'notes.writeHere': 'Escribe aquí...',
         'notes.emptyNoNotes': 'Aún no hay notas. Toca "+ Nota nueva" para empezar a escribir.',
@@ -8944,6 +8944,7 @@ function renderNotesList() {
         const used = (n) => Math.max(n.updatedAt || 0, opened[n.id] || 0);
         visibleNotes = [...visibleNotes].sort((a, b) => used(b) - used(a));
     }
+    notesLastVisible = visibleNotes; // #104 the cards view shows these same notes
     const lastOpenedId = (() => { try { return localStorage.getItem('lastOpenedNoteId'); } catch (_) { return null; } })();
     const openedMapForList = getNotesLastOpenedMap(); // #77
 
@@ -13800,3 +13801,76 @@ function updateDayTotalsToggles() {
     const td = document.getElementById('today-sum-toggle');
     if (td) { const on = dayTotalsOn('today'); td.textContent = on ? (es ? 'Ocultar totales' : 'Hide totals') : (es ? 'Mostrar totales del día' : 'Show day totals'); }
 }
+
+// #104 Notes "Cards" view: see many notes at once in the big white area,
+// each as a taller card with more of its text. Click one to open it.
+// Switch between List / Cards in the notes sidebar (computer only).
+var notesLastVisible = [];
+var notesGridOpen = false;
+function getNotesViewMode() { try { return localStorage.getItem('nabuNotesView') === 'cards' ? 'cards' : 'list'; } catch (_) { return 'list'; } }
+function notesCardsActive() { return getNotesViewMode() === 'cards' && !(typeof isMobileNavViewport === 'function' && isMobileNavViewport()); }
+function setNotesViewMode(mode) {
+    try { localStorage.setItem('nabuNotesView', mode); } catch (_) {}
+    notesGridOpen = mode === 'cards';
+    renderNotesGrid();
+}
+function showNotesGrid() { if (!notesCardsActive()) return; flushNoteSave(); notesGridOpen = true; renderNotesGrid(); }
+function openNoteFromGrid(id) { notesGridOpen = false; renderNotesGrid(); selectNote(id); }
+function noteCardText(note) {
+    ensureNoteBlocks(note);
+    return note.blocks.filter(b => b.type === 'text').map(b => (b.content || '').trim()).filter(Boolean).join('\n').slice(0, 900);
+}
+function renderNotesGrid() {
+    const es = typeof currentLang !== 'undefined' && currentLang === 'es';
+    const cards = notesCardsActive();
+    document.querySelectorAll('.notes-view-switch button').forEach(b => b.classList.toggle('on', b.dataset.v === (cards ? 'cards' : 'list')));
+    const allBtn = document.getElementById('notes-show-grid-btn');
+    if (allBtn) allBtn.style.display = cards ? '' : 'none';
+    const pane = document.querySelector('#notes-section .notes-editor-pane');
+    const grid = document.getElementById('notes-grid-view');
+    if (!pane || !grid) return;
+    const open = cards && notesGridOpen;
+    pane.classList.toggle('grid-open', open);
+    if (!open) { grid.innerHTML = ''; return; }
+    // rebuilding must never move the page
+    const keepY = window.scrollY, keepH = grid.offsetHeight;
+    grid.style.minHeight = keepH + 'px';
+    const label = activeNotebookFilter || (es ? 'Todas las notas' : 'All notes');
+    const fmt = ts => ts ? new Date(ts).toLocaleDateString(es ? 'es' : undefined, { month: 'short', day: 'numeric' }) : '';
+    const cardsHtml = notesLastVisible.map(note => {
+        const col = note.color || getNoteColor(note.notebook);
+        const img = (note.blocks || []).find(b => b.type === 'image' && typeof b.imageData === 'string' && /^(data:|https?:|blob:)/.test(b.imageData));
+        const v = getNoteVoiceCount(note), ph = getNoteImageCount(note);
+        const badges = [v ? `🎙️ ${v}` : '', ph ? `📷 ${ph}` : ''].filter(Boolean).join(' · ');
+        const text = noteCardText(note);
+        return `<div class="note-card${note.id === currentNoteId ? ' current' : ''}" style="--nc:${col}" onclick="openNoteFromGrid('${note.id}')">
+            <div class="note-card-title">${formatNoteListTitle(note.title)}</div>
+            <div class="note-card-meta">${note.notebook ? `<span class="note-card-nb" style="color:${getNoteColor(note.notebook)};border-color:${getNoteColor(note.notebook)}">${escapeHtml(note.notebook)}</span>` : ''}<span>${fmt(note.updatedAt || note.createdAt)}</span></div>
+            ${img ? `<div class="note-card-img"><img src="${escapeHtml(img.imageData)}" alt="" loading="lazy"></div>` : ''}
+            <div class="note-card-text${img ? ' short' : ''}">${text ? escapeHtml(text) : `<span class="note-card-blank">${es ? 'Sin texto' : 'No text yet'}</span>`}</div>
+            ${badges ? `<div class="note-card-badges">${badges}</div>` : ''}
+        </div>`;
+    }).join('');
+    grid.innerHTML = `<div class="notes-grid-head"><span>${escapeHtml(label)}</span><span class="notes-grid-count">${notesLastVisible.length}</span></div>`
+        + (notesLastVisible.length ? `<div class="notes-grid">${cardsHtml}</div>` : `<div class="notes-grid-empty">${notesSearchQuery ? (es ? 'Ninguna nota coincide.' : 'No notes match.') : (es ? 'No hay notas aquí.' : 'No notes here yet.')}</div>`);
+    setTimeout(() => { grid.style.minHeight = ''; }, 0);
+    if (window.scrollY !== keepY) window.scrollTo(0, keepY);
+}
+(function () {
+    const origList = renderNotesList;
+    renderNotesList = function () { const r = origList.apply(this, arguments); try { renderNotesGrid(); } catch (_) {} return r; };
+    const origSearch = handleNotesSearch;
+    handleNotesSearch = function () { if (notesCardsActive()) notesGridOpen = true; return origSearch.apply(this, arguments); };
+    const origNb = selectNotebookFilter;
+    selectNotebookFilter = function () { if (notesCardsActive()) notesGridOpen = true; return origNb.apply(this, arguments); };
+    const origCreate = createNote;
+    createNote = function () { notesGridOpen = false; try { renderNotesGrid(); } catch (_) {} return origCreate.apply(this, arguments); };
+    // picking a note in the sidebar list also leaves the cards
+    document.addEventListener('click', (e) => {
+        if (notesGridOpen && e.target.closest && e.target.closest('#notes-list .note-list-item') && !e.target.closest('.note-list-item-category')) {
+            notesGridOpen = false; renderNotesGrid();
+        }
+    }, true);
+    window.addEventListener('resize', () => { try { renderNotesGrid(); } catch (_) {} });
+    notesGridOpen = getNotesViewMode() === 'cards';
+})();
