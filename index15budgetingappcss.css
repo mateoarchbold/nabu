@@ -7197,3 +7197,22 @@ body.calendar-locked #matrix-grid .matrix-day-col * { pointer-events: none !impo
 @media (min-width: 769px) {
   html.beta-rail .card.stopwatch .live-timer-bar.in-chrono { margin: 18px 0 0; }
 }
+
+/* #95 Look B: soft light-blue glow behind the app (very subtle) */
+@media (min-width: 769px) {
+  html.beta-rail:not(.light-theme) body {
+    background:
+      radial-gradient(1200px 700px at 85% -10%, rgba(178, 212, 245, .55), transparent 65%),
+      radial-gradient(900px 600px at 10% 110%, rgba(196, 222, 248, .45), transparent 60%),
+      linear-gradient(180deg, #f5f9fd 0%, #eef4fb 100%);
+    background-attachment: fixed;
+  }
+  html.beta-rail.light-theme body {
+    background:
+      radial-gradient(1200px 700px at 85% -10%, rgba(70, 110, 160, .14), transparent 65%),
+      linear-gradient(180deg, #0f1114 0%, #0d0f12 100%);
+    background-attachment: fixed;
+  }
+  html.beta-rail #beta-rail { background: transparent; }
+  html.beta-rail .container { box-shadow: 0 1px 2px rgba(30, 60, 100, .04), 0 12px 40px rgba(30, 60, 100, .07); border-color: rgba(30, 60, 100, .08); }
+}
