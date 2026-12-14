@@ -7073,10 +7073,13 @@ function purgeExpiredTrash() {
 }
 
 function purgeTrashItemMedia(t) {
+    // #107 a pasted copy can share the same file - only delete it if no note still uses it
+    const inUse = (p) => notesData.some(n => (n.blocks || []).some(b => b.storagePath === p));
+    const del = (p) => { if (p && !inUse(p)) deleteNoteMediaPath(p); };
     if (t.type === 'note' && t.data.blocks) {
-        t.data.blocks.forEach(b => { if (b.storagePath) deleteNoteMediaPath(b.storagePath); });
+        t.data.blocks.forEach(b => del(b.storagePath));
     } else if (t.type === 'block' && t.data.storagePath) {
-        deleteNoteMediaPath(t.data.storagePath);
+        del(t.data.storagePath);
     }
 }
 
@@ -7252,9 +7255,22 @@ document.addEventListener('keydown', (e) => {
         deleteSelectedBlocks();
     } else if (e.key === 'Escape') {
         clearBlockSelection();
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'x') {
+        e.preventDefault();
+        copySelectedNoteBlocks(true); // #107
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v' && noteBlocksClipboard) {
+        e.preventDefault();
+        noteBlocksPasteHandled = true; setTimeout(() => { noteBlocksPasteHandled = false; }, 300);
+        pasteNoteBlocks(); // #107
     } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
         const note = notesData.find(n => n.id === currentNoteId);
         if (!note) return;
+        if (selectedBlockIds.length > 1 || note.blocks.some(b => selectedBlockIds.includes(b.id) && b.type !== 'text' && b.type !== 'image')) {
+            e.preventDefault();
+            copySelectedNoteBlocks(false); // #107 text + photos + voice notes together
+            return;
+        }
+        rememberNoteBlocks(note, false);
         if (selectedBlockIds.length === 1) {
             const soleBlock = note.blocks.find(b => b.id === selectedBlockIds[0]);
             if (soleBlock && soleBlock.type === 'image') {
@@ -13929,3 +13945,131 @@ async function deleteNoteFromGrid(id) {
     notesGridForce = true;
     renderNotesList();
 }
+
+// #107 Select text AND photos (and voice notes) together, then copy, cut
+// or paste them as one piece:
+//  - drag with the mouse from one block into another (like Word) to
+//    select every block in between, or Shift+click the ⋮⋮ grips;
+//  - Ctrl+C copies, Ctrl+X cuts (it goes to Trash too, so nothing is
+//    lost), Ctrl+V pastes them at the cursor - in this note or another.
+var noteBlocksClipboard = null;
+var noteBlocksPasteHandled = false;
+function noteBlocksPlainText(blocks) {
+    return blocks.map(b => b.type === 'text' ? (b.content || '') : b.type === 'image' ? '[photo]' : b.type === 'audio' ? '[voice note]' : b.type === 'divider' ? '----------' : '').join('\n\n');
+}
+function rememberNoteBlocks(note, cut) {
+    const blocks = note.blocks.filter(b => selectedBlockIds.includes(b.id));
+    if (!blocks.length) return null;
+    noteBlocksClipboard = { blocks: JSON.parse(JSON.stringify(blocks)), text: noteBlocksPlainText(blocks) };
+    return blocks;
+}
+function noteClipStatus(msg) { setVoiceStatus(msg); setTimeout(() => setVoiceStatus(''), 2200); }
+function copySelectedNoteBlocks(cut) {
+    const note = notesData.find(n => n.id === currentNoteId);
+    if (!note) return;
+    const blocks = rememberNoteBlocks(note, cut);
+    if (!blocks) return;
+    const es = typeof currentLang !== 'undefined' && currentLang === 'es';
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(noteBlocksClipboard.text).catch(() => {});
+    const n = blocks.length;
+    if (cut) {
+        pushNotesUndoSnapshot();
+        blocks.forEach(block => {
+            if (block.type === 'audio') releaseAudioObjectUrl(block.id);
+            pushToTrash({ type: 'block', data: JSON.parse(JSON.stringify(block)), noteId: note.id, noteTitle: note.title || 'Untitled note' });
+        });
+        note.blocks = note.blocks.filter(b => !selectedBlockIds.includes(b.id));
+        if (note.blocks.length === 0) note.blocks.push({ id: genBlockId(), type: 'text', content: '' });
+        selectedBlockIds = [];
+        renderNoteBlocks(note);
+        scheduleNoteSave(note);
+        renderNotesList();
+        noteClipStatus(es ? `Cortado (${n}) – pégalo con Ctrl+V` : `Cut ${n} item${n > 1 ? 's' : ''} – paste with Ctrl+V`);
+    } else {
+        noteClipStatus(es ? `Copiado (${n})` : `Copied ${n} item${n > 1 ? 's' : ''}`);
+    }
+}
+function pasteNoteBlocks() {
+    const note = notesData.find(n => n.id === currentNoteId);
+    if (!note || !noteBlocksClipboard) return;
+    ensureNoteBlocks(note);
+    pushNotesUndoSnapshot();
+    const copies = noteBlocksClipboard.blocks.map(b => {
+        const c = JSON.parse(JSON.stringify(b));
+        c.id = genBlockId();
+        if (c.type === 'audio') delete c.voiceNo; // gets its own number in this note
+        return c;
+    });
+    let insertAt;
+    const selIdx = note.blocks.map((b, i) => selectedBlockIds.includes(b.id) ? i : -1).filter(i => i >= 0);
+    if (selIdx.length) insertAt = Math.max(...selIdx) + 1;
+    else insertAt = splitFocusedTextBlockForInsert(note).insertAt;
+    note.blocks.splice(insertAt, 0, ...copies);
+    assignVoiceNumbers(note);
+    selectedBlockIds = copies.map(c => c.id);
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    renderNoteBlocks(note);
+    scheduleNoteSave(note);
+    renderNotesList();
+}
+// Ctrl+V while typing in a note: if the clipboard still holds what we
+// copied from the blocks, paste the real blocks (photos included)
+document.addEventListener('paste', (e) => {
+    if (!noteBlocksClipboard || !currentNoteId) return;
+    if (noteBlocksPasteHandled) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+    const editor = document.getElementById('notes-editor');
+    if (!editor || editor.style.display === 'none' || !editor.contains(e.target)) return;
+    const cd = e.clipboardData || window.clipboardData;
+    const txt = cd ? cd.getData('text/plain') : '';
+    const norm = v => String(v || '').replace(/\r/g, '').trim();
+    if (!txt || norm(txt) !== norm(noteBlocksClipboard.text)) return; // something else was copied since
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    pasteNoteBlocks();
+}, true);
+
+// Drag-select across blocks
+(function () {
+    let startId = null, dragging = false, suppressClick = false;
+    const blockIdAt = (el) => { const w = el && el.closest && el.closest('#notes-editor [data-block-id]'); return w ? w.dataset.blockId : null; };
+    document.addEventListener('mousedown', (e) => {
+        startId = null; dragging = false;
+        if (e.button !== 0 || e.shiftKey) return;
+        const ed = document.getElementById('notes-editor');
+        if (!ed || !ed.contains(e.target)) return;
+        if (e.target.closest('.block-select-handle, button, audio, input, textarea, select, .note-block-actions, [class*="resize"]')) return;
+        startId = blockIdAt(e.target);
+    });
+    document.addEventListener('mousemove', (e) => {
+        if (!startId || !(e.buttons & 1)) return;
+        const curId = blockIdAt(document.elementFromPoint(e.clientX, e.clientY));
+        if (!curId || (curId === startId && !dragging)) return;
+        const note = notesData.find(n => n.id === currentNoteId);
+        if (!note) return;
+        const a = note.blocks.findIndex(b => b.id === startId), b2 = note.blocks.findIndex(b => b.id === curId);
+        if (a < 0 || b2 < 0) return;
+        if (!dragging) {
+            dragging = true;
+            document.body.classList.add('nb-drag-selecting');
+            if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+        }
+        const ids = note.blocks.slice(Math.min(a, b2), Math.max(a, b2) + 1).map(b => b.id);
+        selectedBlockIds = ids;
+        try { window.getSelection().removeAllRanges(); } catch (_) {}
+        document.querySelectorAll('#notes-editor .block-selected').forEach(el => el.classList.remove('block-selected'));
+        ids.forEach(id => document.querySelectorAll(`#notes-editor [data-block-id="${id}"]`).forEach(el => {
+            if (!el.parentElement || !el.parentElement.closest(`[data-block-id="${id}"]`)) el.classList.add('block-selected');
+        }));
+        e.preventDefault();
+    });
+    document.addEventListener('mouseup', () => {
+        if (dragging) {
+            suppressClick = true; setTimeout(() => { suppressClick = false; }, 0);
+            document.body.classList.remove('nb-drag-selecting');
+            try { window.getSelection().removeAllRanges(); } catch (_) {}
+        }
+        startId = null; dragging = false;
+    });
+    // the click that ends a drag must not clear what was just selected
+    document.addEventListener('click', (e) => { if (suppressClick) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+})();

@@ -7304,3 +7304,6 @@ body.calendar-locked #matrix-grid .matrix-day-col * { pointer-events: none !impo
 .note-card:hover .note-card-del, .note-card-del:focus-visible { opacity: 1; }
 .note-card-del:hover { color: #dc2626; border-color: #fca5a5; }
 .note-card-title { padding-right: 30px; }
+
+/* #107 drag-selecting text + photos together */
+body.nb-drag-selecting #notes-editor, body.nb-drag-selecting #notes-editor * { user-select: none !important; -webkit-user-select: none !important; caret-color: transparent; }
