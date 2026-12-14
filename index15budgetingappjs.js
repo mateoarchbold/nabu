@@ -13748,3 +13748,19 @@ function syncBetaTimerBar() {
     else if (!wantInCard && bar.parentElement !== bottom) { bottom.insertBefore(bar, next && next.parentElement === bottom ? next : bottom.firstChild); bar.classList.remove('in-chrono'); }
 }
 window.addEventListener('resize', () => { if (betaTimerBarHome) syncBetaTimerBar(); });
+
+// #100 Big calendar keys (computer): ← / → = previous / next week,
+// Ctrl + ← / → (Cmd on Mac) = previous / next month.
+document.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    if (e.altKey || e.shiftKey || e.defaultPrevented) return;
+    if (typeof isMobileNavViewport === 'function' && isMobileNavViewport()) return;
+    const a = document.activeElement;
+    if (a && (['INPUT', 'TEXTAREA', 'SELECT'].includes(a.tagName) || a.isContentEditable)) return;
+    const planner = document.getElementById('planner-section');
+    if (!planner || !planner.open || !planner.getClientRects().length) return;
+    if ([...document.querySelectorAll('.modal-overlay')].some(m => getComputedStyle(m).display !== 'none' && m.getClientRects().length)) return;
+    const dir = e.key === 'ArrowLeft' ? -1 : 1;
+    e.preventDefault();
+    if (e.ctrlKey || e.metaKey) shiftPlannerMonth(dir); else shiftPlannerWeek(dir);
+});
