@@ -13716,6 +13716,7 @@ function applyBetaLook(id) {
     if (id === 'rail') { buildBetaRail(); betaRailGo(betaRailSection || (function(){ try { return localStorage.getItem('nabuBetaRailSection'); } catch (e) { return null; } })() || 'plan'); }
     else document.querySelectorAll('.beta-rail-hidden').forEach(el => el.classList.remove('beta-rail-hidden'));
     syncBetaTimerBar();
+    syncBetaMenuIcons();
     try { if (typeof refreshApp === 'function' && document.getElementById('matrix-grid')) refreshApp(); } catch (e) {}
     window.dispatchEvent(new Event('resize')); // let the calendar and charts re-measure
 }
@@ -14083,3 +14084,46 @@ function isNoteEmpty(note) {
     ensureNoteBlocks(note);
     return !note.blocks.some(b => b.type === 'image' || b.type === 'audio' || (b.type === 'text' && (b.content || '').trim()));
 }
+
+// #109 Look B: the Settings & more menu as a clean list with simple line
+// icons (no emoji tiles). Original icons come back when leaving look B.
+var BETA_MENU_SVG = {
+    star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+    bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+    keyboard: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
+    refresh: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
+    flask: '<path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3"/><path d="M7 15h10"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+    link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    download: '<path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/>',
+    upload: '<path d="M12 21V9M7 14l5-5 5 5"/><path d="M5 3h14"/>',
+    trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
+    copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+    folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>',
+    note: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
+    dot: '<circle cx="12" cy="12" r="3"/>'
+};
+function betaMenuIconFor(btn) {
+    const t = ((btn.id || '') + ' ' + (btn.getAttribute('onclick') || '') + ' ' + (btn.title || '') + ' ' + btn.textContent).toLowerCase();
+    const rules = [['unlink', 'link'], ['upgrade|pro|plan|pric', 'star'], ['remind', 'bell'], ['shortcut', 'keyboard'], ['update|actualiz', 'refresh'], ['beta', 'flask'],
+        ['lang|idioma', 'globe'], ['duplicate|duplicar', 'copy'], ['copy|copiar', 'copy'], ['move the open note to another|notebook', 'folder'], ['trash|papelera|delete|borrar', 'trash'],
+        ['share|compart|whatsapp', 'share'], ['import', 'upload'], ['export|download|descarg', 'download'], ['note|nota', 'note']];
+    for (const [re, ic] of rules) if (new RegExp(re).test(t)) return ic;
+    return 'dot';
+}
+function syncBetaMenuIcons() {
+    const on = document.documentElement.classList.contains('beta-rail');
+    document.querySelectorAll('#header-actions .icon-badge').forEach(badge => {
+        if (on) {
+            if (badge.querySelector('svg') && !badge.dataset.betaOrig) return; // already a line icon
+            if (!badge.dataset.betaOrig) badge.dataset.betaOrig = badge.innerHTML;
+            const btn = badge.closest('.theme-toggle-btn') || badge.parentElement;
+            badge.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${BETA_MENU_SVG[betaMenuIconFor(btn)]}</svg>`;
+        } else if (badge.dataset.betaOrig) {
+            badge.innerHTML = badge.dataset.betaOrig;
+            delete badge.dataset.betaOrig;
+        }
+    });
+}
+setTimeout(() => { try { syncBetaMenuIcons(); } catch (_) {} }, 0);

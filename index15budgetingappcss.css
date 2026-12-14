@@ -7317,3 +7317,16 @@ body.nb-drag-selecting #notes-editor, body.nb-drag-selecting #notes-editor * { u
 .note-empty-row { display: flex; align-items: center; gap: 8px; margin: 4px 0 2px; }
 .note-empty-tag { font-size: .7rem; font-weight: 700; color: var(--text-muted); border: 1px dashed var(--border-color); border-radius: 999px; padding: 1px 8px; }
 .note-empty-del { padding: 1px 9px; font-size: .7rem; }
+
+/* #109 Look B: Settings & more as a clean list menu */
+@media (min-width: 769px) {
+  html.beta-rail .header-actions-wrap { width: 248px; padding: 6px; border-radius: 12px; border: 1px solid var(--hair); background: var(--canvas); box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 16px 40px rgba(0,0,0,.12); }
+  html.beta-rail .header-actions { display: flex; flex-direction: column; flex-wrap: nowrap; gap: 1px; width: auto; padding: 0; }
+  html.beta-rail .header-actions .theme-toggle-btn { width: 100%; height: auto; min-height: 32px; display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; padding: 6px 10px; border: none; border-radius: 7px; background: transparent; box-shadow: none; color: var(--ink-2); text-align: left; transform: none; }
+  html.beta-rail .header-actions .theme-toggle-btn:hover { background: var(--hover); color: var(--ink); }
+  html.beta-rail .header-actions .theme-toggle-btn span:last-child { font-size: .84rem; font-weight: 450; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html.beta-rail .header-actions .icon-badge { width: 16px; height: 16px; background: none !important; box-shadow: none; border-radius: 0; color: var(--ink-3); font-size: .9rem; }
+  html.beta-rail .header-actions .theme-toggle-btn:hover .icon-badge { color: var(--ink); }
+  html.beta-rail .header-actions .icon-badge svg { width: 16px; height: 16px; }
+  html.beta-rail .header-actions-divider { flex-basis: auto; height: 1px; margin: 5px 8px; background: var(--hair); }
+}
