@@ -3638,12 +3638,16 @@ function buildDaySummaryEl(dateKey) {
         (totals[k] = totals[k] || { c, h: 0 }).h += h;
     });
     const rows = Object.values(totals).sort((a, b) => b.h - a.h);
-    const total = rows.reduce((s, r) => s + r.h, 0), max = rows.length ? rows[0].h : 1;
+    const total = rows.reduce((s, r) => s + r.h, 0);
     const esc = v => String(v).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
-    el.innerHTML = `<div class="mx-sum-total">${rows.length ? fmtSumHours(total) : '–'}</div>` + rows.map(r => {
-        const col = getCategoryColor(r.c);
-        return `<div class="mx-sum-row" title="${esc(r.c)} · ${fmtSumHours(r.h)}"><div class="mx-sum-line"><span class="mx-sum-dot" style="background:${col}"></span><span class="mx-sum-name">${esc(r.c)}</span><span class="mx-sum-time">${fmtSumHours(r.h)}</span></div><div class="mx-sum-bar"><i style="width:${Math.max(4, r.h / max * 100)}%;background:${col}"></i></div></div>`;
-    }).join('');
+    if (!rows.length) { el.innerHTML = '<div class="mx-sum-total mx-sum-none">–</div>'; return el; }
+    // one soft stacked block (each category's share of the day), a short
+    // list (top 3, the rest folded into "+N more") and the total at the bottom
+    const bar = `<div class="mx-sum-stack">${rows.map(r => `<i style="flex:${r.h};background:${getCategoryColor(r.c)}" title="${esc(r.c)} · ${fmtSumHours(r.h)}"></i>`).join('')}</div>`;
+    const top = rows.slice(0, 3), rest = rows.slice(3);
+    const list = top.map(r => `<div class="mx-sum-line" title="${esc(r.c)} · ${fmtSumHours(r.h)}"><span class="mx-sum-dot" style="background:${getCategoryColor(r.c)}"></span><span class="mx-sum-name">${esc(r.c)}</span><span class="mx-sum-time">${fmtSumHours(r.h)}</span></div>`).join('')
+        + (rest.length ? `<div class="mx-sum-more" title="${esc(rest.map(r => r.c + ' · ' + fmtSumHours(r.h)).join('\n'))}">+${rest.length} more · ${fmtSumHours(rest.reduce((t, r) => t + r.h, 0))}</div>` : '');
+    el.innerHTML = bar + `<div class="mx-sum-list">${list}</div><div class="mx-sum-total">${fmtSumHours(total)}</div>`;
     return el;
 }
 

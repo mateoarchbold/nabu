@@ -7198,14 +7198,16 @@ body.calendar-locked #matrix-grid .matrix-day-col * { pointer-events: none !impo
   html.beta-rail .card.stopwatch .live-timer-bar.in-chrono { margin: 18px 0 0; }
 }
 
-/* #99 Daily totals under each day of the big calendar */
+/* #99/#101 Daily totals under each day of the big calendar (simple) */
 .mx-sum-edge { border-top: 1px solid var(--hair, var(--border-color)); }
-.mx-sum { border-top: 1px solid var(--hair, var(--border-color)); border-right: 1px solid var(--hair-soft, var(--border-color)); padding: 10px 8px 12px; min-width: 0; font-size: .74rem; color: var(--ink, var(--text)); }
-.mx-sum-total { font-weight: 650; font-size: .86rem; margin-bottom: 6px; font-variant-numeric: tabular-nums; }
-.mx-sum-row { margin-bottom: 6px; }
-.mx-sum-line { display: flex; align-items: center; gap: 5px; min-width: 0; }
-.mx-sum-dot { width: 6px; height: 6px; border-radius: 50%; flex: none; }
-.mx-sum-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mx-sum { display: flex; flex-direction: column; border-top: 1px solid var(--hair, var(--border-color)); border-right: 1px solid var(--hair-soft, var(--border-color)); padding: 12px 10px; min-width: 0; font-size: .72rem; color: var(--ink-2, var(--text)); }
+.mx-sum-stack { display: flex; gap: 2px; height: 8px; border-radius: 4px; overflow: hidden; margin-bottom: 10px; }
+.mx-sum-stack i { display: block; min-width: 3px; opacity: .75; }
+.mx-sum-list { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.mx-sum-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.mx-sum-dot { width: 6px; height: 6px; border-radius: 50%; flex: none; opacity: .85; }
+.mx-sum-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: capitalize; }
 .mx-sum-time { color: var(--ink-3, var(--text-muted)); font-variant-numeric: tabular-nums; flex: none; }
-.mx-sum-bar { height: 3px; border-radius: 2px; background: var(--hair-soft, rgba(127,127,127,.15)); margin-top: 3px; overflow: hidden; }
-.mx-sum-bar i { display: block; height: 100%; border-radius: 2px; opacity: .85; }
+.mx-sum-more { color: var(--ink-3, var(--text-muted)); padding-left: 12px; }
+.mx-sum-total { margin-top: 10px; text-align: right; font-weight: 650; font-size: .9rem; color: var(--ink, var(--text)); font-variant-numeric: tabular-nums; }
+.mx-sum-none { margin-top: 0; text-align: center; font-weight: 400; color: var(--ink-3, var(--text-muted)); opacity: .5; }
