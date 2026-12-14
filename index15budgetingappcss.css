@@ -7282,3 +7282,25 @@ body.calendar-locked #matrix-grid .matrix-day-col * { pointer-events: none !impo
 .note-card.painted .note-card-title, .note-card.painted .note-card-text { color: var(--nct, var(--text)); }
 .note-card.painted .note-card-meta, .note-card.painted .note-card-badges { color: var(--nct, var(--text-muted)); opacity: .8; }
 .note-card.painted .note-card-nb { background: var(--card-bg, #fff); }
+
+/* #106 Cards: voice notes dropdown + delete button */
+.note-card { position: relative; }
+.note-card.voices-open { height: auto; min-height: 290px; }
+.note-card.voices-open .note-card-text { max-height: 150px; }
+.note-card-badges { display: flex; align-items: center; gap: 6px; }
+.nc-sep { opacity: .6; }
+.note-card-voice-btn { border: 1px solid rgba(127,127,127,.3); background: rgba(127,127,127,.08); color: inherit; font: inherit; font-size: .74rem; border-radius: 999px; padding: 2px 9px; cursor: pointer; }
+.note-card-voice-btn:hover, .note-card-voice-btn.on { background: rgba(127,127,127,.18); }
+.note-card-voice-btn .nc-caret { display: inline-block; transition: transform .15s; }
+.note-card-voice-btn.on .nc-caret { transform: rotate(180deg); }
+.note-card-voices { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px solid rgba(127,127,127,.2); cursor: default; }
+.ncv-name { display: flex; justify-content: space-between; gap: 8px; font-size: .74rem; font-weight: 600; color: var(--nct, var(--text)); margin-bottom: 3px; }
+.ncv-name span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ncv-dur { font-weight: 400; opacity: .7; flex: none; }
+.note-card-voices audio { width: 100%; height: 32px; display: block; }
+.ncv-missing { font-size: .72rem; opacity: .6; }
+.note-card-del { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border-color); border-radius: 8px; background: var(--card-bg, #fff); color: var(--text-muted); cursor: pointer; opacity: 0; transition: opacity .15s; }
+.note-card-del svg { width: 14px; height: 14px; }
+.note-card:hover .note-card-del, .note-card-del:focus-visible { opacity: 1; }
+.note-card-del:hover { color: #dc2626; border-color: #fca5a5; }
+.note-card-title { padding-right: 30px; }

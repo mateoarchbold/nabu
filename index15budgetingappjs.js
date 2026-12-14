@@ -13831,7 +13831,9 @@ function renderNotesGrid() {
     if (!pane || !grid) return;
     const open = cards && notesGridOpen;
     pane.classList.toggle('grid-open', open);
-    if (!open) { grid.innerHTML = ''; return; }
+    if (!open) { grid.querySelectorAll('audio').forEach(a => a.pause()); grid.innerHTML = ''; return; }
+    if (!notesGridForce && [...grid.querySelectorAll('audio')].some(a => !a.paused)) return; // never cut a voice note that's playing
+    notesGridForce = false;
     // rebuilding must never move the page
     const keepY = window.scrollY, keepH = grid.offsetHeight;
     grid.style.minHeight = keepH + 'px';
@@ -13848,14 +13850,27 @@ function renderNotesGrid() {
         }
         const img = (note.blocks || []).find(b => b.type === 'image' && typeof b.imageData === 'string' && /^(data:|https?:|blob:)/.test(b.imageData));
         const v = getNoteVoiceCount(note), ph = getNoteImageCount(note);
-        const badges = [v ? `🎙️ ${v}` : '', ph ? `📷 ${ph}` : ''].filter(Boolean).join(' · ');
+        const vOpen = v && notesGridVoicesOpen.has(note.id);
+        const voiceBtn = v ? `<button type="button" class="note-card-voice-btn${vOpen ? ' on' : ''}" onclick="event.stopPropagation(); toggleCardVoices('${note.id}')">🎙️ ${v} <span class="nc-caret">▾</span></button>` : '';
+        const badges = [voiceBtn, ph ? `<span>📷 ${ph}</span>` : ''].filter(Boolean).join('<span class="nc-sep">·</span>');
+        let voicesHtml = '';
+        if (vOpen) {
+            assignVoiceNumbers(note);
+            voicesHtml = `<div class="note-card-voices" onclick="event.stopPropagation()">` + note.blocks.filter(b => b.type === 'audio').map((b, i) => {
+                const name = (b.memo || '').trim() || (b.label && b.label !== 'Voice note' ? b.label : `${es ? 'Nota de voz' : 'Voice note'} ${b.voiceNo || i + 1}`);
+                const src = b.audioData ? getAudioPlaybackUrl(b) : '';
+                return `<div class="ncv-row"><div class="ncv-name"><span>${escapeHtml(name)}</span>${b.duration ? `<span class="ncv-dur">${formatAudioDuration(b.duration)}</span>` : ''}</div>${src ? `<audio controls preload="none" src="${escapeHtml(src)}"></audio>` : `<div class="ncv-missing">${es ? 'Audio no disponible' : 'Audio not available'}</div>`}</div>`;
+            }).join('') + `</div>`;
+        }
         const text = noteCardText(note);
-        return `<div class="note-card${note.color ? ' painted' : ''}" style="--nc:${col};${paint}" onclick="openNoteFromGrid('${note.id}')">
+        return `<div class="note-card${note.color ? ' painted' : ''}${vOpen ? ' voices-open' : ''}" style="--nc:${col};${paint}" onclick="openNoteFromGrid('${note.id}')">
             <div class="note-card-title">${formatNoteListTitle(note.title)}</div>
             <div class="note-card-meta">${note.notebook ? `<span class="note-card-nb" style="color:${getNoteColor(note.notebook)};border-color:${getNoteColor(note.notebook)}">${escapeHtml(note.notebook)}</span>` : ''}<span>${fmt(note.updatedAt || note.createdAt)}</span></div>
             ${img ? `<div class="note-card-img"><img src="${escapeHtml(img.imageData)}" alt="" loading="lazy"></div>` : ''}
             <div class="note-card-text${img ? ' short' : ''}">${text ? escapeHtml(text) : `<span class="note-card-blank">${es ? 'Sin texto' : 'No text yet'}</span>`}</div>
             ${badges ? `<div class="note-card-badges">${badges}</div>` : ''}
+            ${voicesHtml}
+            <button type="button" class="note-card-del" title="${es ? 'Mover a la papelera' : 'Move to Trash'}" onclick="event.stopPropagation(); deleteNoteFromGrid('${note.id}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button>
         </div>`;
     }).join('');
     grid.innerHTML = `<div class="notes-grid-head"><span>${escapeHtml(label)}</span><span class="notes-grid-count">${notesLastVisible.length}</span></div>`
@@ -13881,3 +13896,36 @@ function renderNotesGrid() {
     window.addEventListener('resize', () => { try { renderNotesGrid(); } catch (_) {} });
     notesGridOpen = getNotesViewMode() === 'cards';
 })();
+
+// #106 cards: voice notes dropdown + delete
+var notesGridVoicesOpen = new Set();
+var notesGridForce = false;
+function toggleCardVoices(id) {
+    if (notesGridVoicesOpen.has(id)) notesGridVoicesOpen.delete(id); else notesGridVoicesOpen.add(id);
+    notesGridForce = true;
+    renderNotesGrid();
+}
+async function deleteNoteFromGrid(id) {
+    const note = notesData.find(n => n.id === id);
+    if (!note) return;
+    const es = typeof currentLang !== 'undefined' && currentLang === 'es';
+    const ok = await showConfirmDialog(es ? `¿Mover "${note.title || 'Nota sin título'}" a la papelera? Puedes recuperarla durante 30 días.` : `Move "${note.title || 'Untitled note'}" to Trash? You can restore it for 30 days.`);
+    if (!ok) return;
+    if (id === currentNoteId) stopNoteRecordingIfActive();
+    pushNotesUndoSnapshot();
+    if (note.blocks) note.blocks.forEach(b => { if (b.type === 'audio') releaseAudioObjectUrl(b.id); });
+    pushToTrash({ type: 'note', data: JSON.parse(JSON.stringify(note)), noteTitle: note.title || 'Untitled note' });
+    notesData = notesData.filter(n => n.id !== id);
+    notesGridVoicesOpen.delete(id);
+    saveNotesData();
+    if (id === currentNoteId) {
+        currentNoteId = null;
+        const editor = document.getElementById('notes-editor');
+        const emptyState = document.getElementById('notes-empty-state');
+        if (editor) editor.style.display = 'none';
+        if (emptyState) emptyState.style.display = 'flex';
+        applyNotePageColor(null);
+    }
+    notesGridForce = true;
+    renderNotesList();
+}
