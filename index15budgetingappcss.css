@@ -7197,3 +7197,15 @@ body.calendar-locked #matrix-grid .matrix-day-col * { pointer-events: none !impo
 @media (min-width: 769px) {
   html.beta-rail .card.stopwatch .live-timer-bar.in-chrono { margin: 18px 0 0; }
 }
+
+/* #99 Daily totals under each day of the big calendar */
+.mx-sum-edge { border-top: 1px solid var(--hair, var(--border-color)); }
+.mx-sum { border-top: 1px solid var(--hair, var(--border-color)); border-right: 1px solid var(--hair-soft, var(--border-color)); padding: 10px 8px 12px; min-width: 0; font-size: .74rem; color: var(--ink, var(--text)); }
+.mx-sum-total { font-weight: 650; font-size: .86rem; margin-bottom: 6px; font-variant-numeric: tabular-nums; }
+.mx-sum-row { margin-bottom: 6px; }
+.mx-sum-line { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.mx-sum-dot { width: 6px; height: 6px; border-radius: 50%; flex: none; }
+.mx-sum-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mx-sum-time { color: var(--ink-3, var(--text-muted)); font-variant-numeric: tabular-nums; flex: none; }
+.mx-sum-bar { height: 3px; border-radius: 2px; background: var(--hair-soft, rgba(127,127,127,.15)); margin-top: 3px; overflow: hidden; }
+.mx-sum-bar i { display: block; height: 100%; border-radius: 2px; opacity: .85; }

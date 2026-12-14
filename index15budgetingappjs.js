@@ -3608,6 +3608,43 @@ function renderVisualMatrix() {
         timeColRight.appendChild(slot);
     }
     matrixGrid.appendChild(timeColRight);
+
+    // #99 Daily totals row under each day (sum per category + day total)
+    matrixGrid.appendChild(Object.assign(document.createElement('div'), { className: 'mx-sum-edge' }));
+    for (let i = 0; i < 7; i++) {
+        const d = new Date(sunday);
+        d.setDate(sunday.getDate() + i);
+        matrixGrid.appendChild(buildDaySummaryEl(formatDateKey(d)));
+    }
+    matrixGrid.appendChild(Object.assign(document.createElement('div'), { className: 'mx-sum-edge' }));
+}
+
+function daySumHours(b) {
+    if (b.liveTimer && !b.liveTimer.finished) {
+        return ((b.liveTimer.accumulatedMs || 0) + (b.liveTimer.runningSince ? Date.now() - b.liveTimer.runningSince : 0)) / 3600000;
+    }
+    return countedHours(b);
+}
+function fmtSumHours(h) { const m = Math.round(h * 60); const hh = Math.floor(m / 60), mm = m % 60; return hh ? (mm ? `${hh}h ${mm}m` : `${hh}h`) : `${mm}m`; }
+function buildDaySummaryEl(dateKey) {
+    const el = document.createElement('div');
+    el.className = 'mx-sum';
+    const totals = {};
+    (timeData[dateKey] || []).forEach(b => {
+        if ((b.type || 'actual') !== 'actual') return;
+        const h = daySumHours(b);
+        if (h < 1 / 60) return;
+        const c = b.category || 'General', k = c.toLowerCase();
+        (totals[k] = totals[k] || { c, h: 0 }).h += h;
+    });
+    const rows = Object.values(totals).sort((a, b) => b.h - a.h);
+    const total = rows.reduce((s, r) => s + r.h, 0), max = rows.length ? rows[0].h : 1;
+    const esc = v => String(v).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+    el.innerHTML = `<div class="mx-sum-total">${rows.length ? fmtSumHours(total) : '–'}</div>` + rows.map(r => {
+        const col = getCategoryColor(r.c);
+        return `<div class="mx-sum-row" title="${esc(r.c)} · ${fmtSumHours(r.h)}"><div class="mx-sum-line"><span class="mx-sum-dot" style="background:${col}"></span><span class="mx-sum-name">${esc(r.c)}</span><span class="mx-sum-time">${fmtSumHours(r.h)}</span></div><div class="mx-sum-bar"><i style="width:${Math.max(4, r.h / max * 100)}%;background:${col}"></i></div></div>`;
+    }).join('');
+    return el;
 }
 
 // --- KEYBOARD LISTENER FOR DELETE / SUPR KEY / COPY / PASTE ---
