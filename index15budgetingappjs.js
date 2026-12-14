@@ -3627,6 +3627,15 @@ function renderVisualMatrix() {
         matrixGrid.appendChild(buildDaySummaryEl(formatDateKey(d)));
     }
     matrixGrid.appendChild(Object.assign(document.createElement('div'), { className: 'mx-sum-edge' }));
+
+    // #103 Week totals: one extra row under the days, everything added up
+    const weekKeys = [];
+    for (let i = 0; i < 7; i++) { const d = new Date(sunday); d.setDate(sunday.getDate() + i); weekKeys.push(formatDateKey(d)); }
+    const weekEl = buildDaySummaryEl(weekKeys);
+    weekEl.classList.add('mx-sum-week');
+    const es = typeof currentLang !== 'undefined' && currentLang === 'es';
+    weekEl.insertAdjacentHTML('afterbegin', `<div class="mx-sum-week-label">${es ? 'Total de la semana' : 'Week total'}</div>`);
+    matrixGrid.appendChild(weekEl);
 }
 
 function daySumHours(b) {
@@ -3640,7 +3649,7 @@ function buildDaySummaryEl(dateKey) {
     const el = document.createElement('div');
     el.className = 'mx-sum';
     const totals = {};
-    (timeData[dateKey] || []).forEach(b => {
+    (Array.isArray(dateKey) ? dateKey : [dateKey]).flatMap(k => timeData[k] || []).forEach(b => {
         if ((b.type || 'actual') !== 'actual') return;
         const h = daySumHours(b);
         if (h < 1 / 60) return;
@@ -3654,7 +3663,7 @@ function buildDaySummaryEl(dateKey) {
     // #103 just the category pills (same style as the day's activity list) + total
     const pills = rows.map(r => {
         const col = getCategoryColor(r.c);
-        return `<div class="category-day-total-pill mx-sum-pill" style="border-color:${col};" title="${esc(r.c)} · ${fmtSumHours(r.h)}"><span class="mx-sum-pill-name" style="color:${col};">${esc(r.c)}</span><span class="mx-sum-pill-h">&nbsp;· ${fmtSumHours(r.h)}</span></div>`;
+        return `<div class="category-day-total-pill mx-sum-pill" style="border-color:${col};" title="${esc(r.c)} · ${fmtSumHours(r.h)}"><span class="mx-sum-pill-name" style="color:${col};">${esc(r.c)}</span><span class="mx-sum-pill-sep">&nbsp;·&nbsp;</span><span class="mx-sum-pill-h">${fmtSumHours(r.h)}</span></div>`;
     }).join('');
     el.innerHTML = `<div class="mx-sum-pills">${pills}</div><div class="mx-sum-total">${fmtSumHours(total)}</div>`;
     return el;

@@ -20,7 +20,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <!-- fonts load without blocking the first paint -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261214p">
+    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261214s">
     <!-- MP3 encoder for voice notes (smaller files). If it fails to load, voice notes are saved as WAV like before. -->
     <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js" defer></script>
     <!-- Paddle (payments) - loads in the background, never blocks the app -->
@@ -381,12 +381,12 @@
                         <button type="button" class="week-nav-btn" onclick="shiftPlannerWeek(-1)" title="Previous week">◀ Week</button>
                         <span class="week-nav-label" id="week-nav-label"></span>
                         <button type="button" class="week-nav-btn" onclick="shiftPlannerWeek(1)" title="Next week">Week ▶</button>
-                        <button type="button" class="week-nav-btn day-sum-toggle-big" id="big-sum-toggle" onclick="toggleDayTotals('big')"></button>
                     </div>
                     <div class="week-nav-group">
                         <button type="button" class="week-nav-btn" onclick="shiftPlannerMonth(-1)" title="Previous month">◀ Month</button>
                         <button type="button" class="week-nav-btn week-nav-today-btn" onclick="jumpPlannerToToday()" title="Jump to today">Today</button>
                         <button type="button" class="week-nav-btn" onclick="shiftPlannerMonth(1)" title="Next month">Month ▶</button>
+                        <button type="button" class="week-nav-btn day-sum-toggle-big" id="big-sum-toggle" onclick="toggleDayTotals('big')"></button>
                     </div>
                 </div>
 
@@ -1462,6 +1462,6 @@
 
     <!-- account system: loaded here (not in <head>) so the page can paint first -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="index15budgetingappjs.js?v=20261214p"></script>
+    <script src="index15budgetingappjs.js?v=20261214s"></script>
 </body>
 </html>

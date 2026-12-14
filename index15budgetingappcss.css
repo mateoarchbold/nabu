@@ -7228,3 +7228,22 @@ body.calendar-locked #matrix-grid .matrix-day-col * { pointer-events: none !impo
 .mx-sum-pill-h { flex: none; }
 .mx-sum.mx-sum-today .mx-sum-pill { font-size: .78rem; padding: 4px 11px; }
 .mx-sum.mx-sum-today .mx-sum-pills { justify-content: flex-start; }
+
+/* #103 Week total row under the daily totals */
+.mx-sum.mx-sum-week { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 14px; padding: 12px 70px 12px 70px; border-right: none; background: rgba(127,127,127,.035); }
+.mx-sum-week-label { font-size: .72rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3, var(--text-muted)); flex: none; }
+.mx-sum.mx-sum-week .mx-sum-pills { align-items: center; }
+.mx-sum.mx-sum-week .mx-sum-pill { font-size: .76rem; padding: 4px 11px; }
+.mx-sum.mx-sum-week .mx-sum-total { margin-top: 0; font-size: 1.05rem; flex: none; }
+.mx-sum.mx-sum-week .mx-sum-none { display: none; }
+.mx-sum-pill-sep { flex: none; }
+@media (max-width: 768px) {
+  .mx-sum.mx-sum-week { flex-wrap: wrap; padding: 12px 14px; gap: 8px 12px; }
+  .mx-sum.mx-sum-week .mx-sum-pills { flex: 1 1 100%; order: 2; }
+  .mx-sum.mx-sum-week .mx-sum-total { margin-left: auto; }
+  /* narrow days: name on top, time below, so the name stays readable */
+  .mx-sum:not(.mx-sum-week):not(.mx-sum-today) .mx-sum-pill { flex-direction: column; align-items: flex-start; border-radius: 10px; width: 100%; padding: 4px 7px; line-height: 1.25; }
+  .mx-sum:not(.mx-sum-week):not(.mx-sum-today) .mx-sum-pill-name { max-width: 100%; }
+  .mx-sum:not(.mx-sum-week):not(.mx-sum-today) .mx-sum-pill-sep { display: none; }
+  .mx-sum:not(.mx-sum-week):not(.mx-sum-today) .mx-sum-total { white-space: nowrap; font-size: .8rem; }
+}
