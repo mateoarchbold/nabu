@@ -3481,6 +3481,14 @@ function renderTodayStrip() {
     // child of dayWrap) so the line visually sits on top of the column.
     dayWrap.insertBefore(dayColEl, nowLine);
 
+    // #102 the same daily totals under Today's calendar
+    const sumBox = document.getElementById('today-strip-sum');
+    if (sumBox) {
+        sumBox.innerHTML = '';
+        if (dayTotalsOn('today')) { const el = buildDaySummaryEl(todayKey); el.classList.add('mx-sum-today'); sumBox.appendChild(el); }
+    }
+    updateDayTotalsToggles();
+
     updateTodayNowLine();
 }
 
@@ -3610,6 +3618,8 @@ function renderVisualMatrix() {
     matrixGrid.appendChild(timeColRight);
 
     // #99 Daily totals row under each day (sum per category + day total)
+    updateDayTotalsToggles();
+    if (!dayTotalsOn('big')) return;
     matrixGrid.appendChild(Object.assign(document.createElement('div'), { className: 'mx-sum-edge' }));
     for (let i = 0; i < 7; i++) {
         const d = new Date(sunday);
@@ -3641,13 +3651,12 @@ function buildDaySummaryEl(dateKey) {
     const total = rows.reduce((s, r) => s + r.h, 0);
     const esc = v => String(v).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
     if (!rows.length) { el.innerHTML = '<div class="mx-sum-total mx-sum-none">–</div>'; return el; }
-    // one soft stacked block (each category's share of the day), a short
-    // list (top 3, the rest folded into "+N more") and the total at the bottom
-    const bar = `<div class="mx-sum-stack">${rows.map(r => `<i style="flex:${r.h};background:${getCategoryColor(r.c)}" title="${esc(r.c)} · ${fmtSumHours(r.h)}"></i>`).join('')}</div>`;
-    const top = rows.slice(0, 3), rest = rows.slice(3);
-    const list = top.map(r => `<div class="mx-sum-line" title="${esc(r.c)} · ${fmtSumHours(r.h)}"><span class="mx-sum-dot" style="background:${getCategoryColor(r.c)}"></span><span class="mx-sum-name">${esc(r.c)}</span><span class="mx-sum-time">${fmtSumHours(r.h)}</span></div>`).join('')
-        + (rest.length ? `<div class="mx-sum-more" title="${esc(rest.map(r => r.c + ' · ' + fmtSumHours(r.h)).join('\n'))}">+${rest.length} more · ${fmtSumHours(rest.reduce((t, r) => t + r.h, 0))}</div>` : '');
-    el.innerHTML = bar + `<div class="mx-sum-list">${list}</div><div class="mx-sum-total">${fmtSumHours(total)}</div>`;
+    // #103 just the category pills (same style as the day's activity list) + total
+    const pills = rows.map(r => {
+        const col = getCategoryColor(r.c);
+        return `<div class="category-day-total-pill mx-sum-pill" style="border-color:${col};" title="${esc(r.c)} · ${fmtSumHours(r.h)}"><span class="mx-sum-pill-name" style="color:${col};">${esc(r.c)}</span><span class="mx-sum-pill-h">&nbsp;· ${fmtSumHours(r.h)}</span></div>`;
+    }).join('');
+    el.innerHTML = `<div class="mx-sum-pills">${pills}</div><div class="mx-sum-total">${fmtSumHours(total)}</div>`;
     return el;
 }
 
@@ -13768,3 +13777,17 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     if (e.ctrlKey || e.metaKey) shiftPlannerMonth(dir); else shiftPlannerWeek(dir);
 });
+
+// #102 Show / hide the daily totals (big calendar and Today, separately)
+function dayTotalsOn(which) { try { return localStorage.getItem('nabuDayTotals_' + which) !== 'off'; } catch (_) { return true; } }
+function toggleDayTotals(which) {
+    try { localStorage.setItem('nabuDayTotals_' + which, dayTotalsOn(which) ? 'off' : 'on'); } catch (_) {}
+    if (which === 'big') renderVisualMatrix(); else renderTodayStrip();
+}
+function updateDayTotalsToggles() {
+    const es = typeof currentLang !== 'undefined' && currentLang === 'es';
+    const big = document.getElementById('big-sum-toggle');
+    if (big) { const on = dayTotalsOn('big'); big.textContent = on ? (es ? 'Ocultar totales' : 'Hide totals') : (es ? 'Mostrar totales' : 'Show totals'); big.classList.toggle('on', on); }
+    const td = document.getElementById('today-sum-toggle');
+    if (td) { const on = dayTotalsOn('today'); td.textContent = on ? (es ? 'Ocultar totales' : 'Hide totals') : (es ? 'Mostrar totales del día' : 'Show day totals'); }
+}

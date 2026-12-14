@@ -7211,3 +7211,20 @@ body.calendar-locked #matrix-grid .matrix-day-col * { pointer-events: none !impo
 .mx-sum-more { color: var(--ink-3, var(--text-muted)); padding-left: 12px; }
 .mx-sum-total { margin-top: 10px; text-align: right; font-weight: 650; font-size: .9rem; color: var(--ink, var(--text)); font-variant-numeric: tabular-nums; }
 .mx-sum-none { margin-top: 0; text-align: center; font-weight: 400; color: var(--ink-3, var(--text-muted)); opacity: .5; }
+
+/* #102 Totals under Today's calendar + show/hide buttons */
+#today-strip-sum { max-width: 420px; margin: 0 auto; }
+.mx-sum.mx-sum-today { border: none; padding: 14px 4px 4px; font-size: .78rem; }
+.mx-sum.mx-sum-today .mx-sum-total { font-size: .95rem; }
+.mx-sum.mx-sum-today.mx-sum-total-only, .mx-sum.mx-sum-today .mx-sum-none { display: none; }
+.day-sum-toggle { display: block; margin: 6px auto 0; background: none; border: none; color: var(--ink-3, var(--text-muted)); font-size: .72rem; cursor: pointer; font-family: inherit; padding: 4px 8px; border-radius: 6px; }
+.day-sum-toggle:hover { color: var(--ink, var(--text)); background: rgba(127,127,127,.08); }
+.week-nav-btn.day-sum-toggle-big { font-weight: 500; color: var(--ink-3, var(--text-muted)); }
+
+/* #103 Daily totals: only category pills + total (no color bar) */
+.mx-sum-pills { display: flex; flex-wrap: wrap; gap: 5px; flex: 1; align-content: flex-start; }
+.mx-sum .mx-sum-pill { display: inline-flex; max-width: 100%; min-width: 0; padding: 3px 9px; font-size: .7rem; border-width: 1.5px; }
+.mx-sum-pill-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mx-sum-pill-h { flex: none; }
+.mx-sum.mx-sum-today .mx-sum-pill { font-size: .78rem; padding: 4px 11px; }
+.mx-sum.mx-sum-today .mx-sum-pills { justify-content: flex-start; }
