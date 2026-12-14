@@ -7197,25 +7197,3 @@ body.calendar-locked #matrix-grid .matrix-day-col * { pointer-events: none !impo
 @media (min-width: 769px) {
   html.beta-rail .card.stopwatch .live-timer-bar.in-chrono { margin: 18px 0 0; }
 }
-
-/* #97 Look B: Today + Up next cards under the Chronometer */
-#beta-timer-extras { display: none; }
-@media (min-width: 769px) {
-  html.beta-rail #beta-timer-extras { display: flex; flex-direction: column; gap: 0; border-top: 1px solid var(--hair); }
-  html.beta-rail .bx-card { padding: 16px 20px 14px; border-bottom: 1px solid var(--hair); }
-  html.beta-rail .bx-card header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; font-size: .72rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
-  html.beta-rail .bx-card header b { font-size: .95rem; letter-spacing: 0; text-transform: none; color: var(--ink); font-variant-numeric: tabular-nums; }
-  html.beta-rail .bx-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: .86rem; color: var(--ink); }
-  html.beta-rail .bx-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
-  html.beta-rail .bx-name { flex: 0 1 38%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: capitalize; }
-  html.beta-rail .bx-next .bx-name { flex: 1; }
-  html.beta-rail .bx-name em { font-style: normal; color: var(--ink-3); text-transform: none; margin-left: 4px; }
-  html.beta-rail .bx-bar { flex: 1; height: 4px; border-radius: 2px; background: var(--hair-soft); overflow: hidden; }
-  html.beta-rail .bx-bar i { display: block; height: 100%; border-radius: 2px; opacity: .8; }
-  html.beta-rail .bx-time { width: 58px; text-align: right; color: var(--ink-2); font-variant-numeric: tabular-nums; }
-  html.beta-rail .bx-when { width: 42px; color: var(--ink-3); font-variant-numeric: tabular-nums; font-size: .8rem; }
-  html.beta-rail .bx-play { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--hair); background: var(--canvas); color: var(--ink-2); cursor: pointer; font-size: .65rem; display: inline-flex; align-items: center; justify-content: center; }
-  html.beta-rail .bx-play:hover { background: var(--hover); color: var(--ink); }
-  html.beta-rail .bx-empty { font-size: .84rem; color: var(--ink-3); padding: 4px 0; }
-  html.beta-rail .bx-empty a { color: var(--ink-2); }
-}
