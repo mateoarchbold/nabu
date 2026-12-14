@@ -7192,3 +7192,8 @@ body.calendar-locked #matrix-grid .matrix-day-col * { pointer-events: none !impo
   html.beta-rail summary [data-i18n="common.clickToExpand"] { display: none; }
   html.beta-rail .header-actions-wrap { box-shadow: 0 12px 40px rgba(0,0,0,.14); border-radius: 12px; }
 }
+
+/* #94 Look B: timer bar at the bottom of the Chronometer */
+@media (min-width: 769px) {
+  html.beta-rail .card.stopwatch .live-timer-bar.in-chrono { margin: 18px 0 0; }
+}

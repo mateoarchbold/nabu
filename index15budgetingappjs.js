@@ -13636,6 +13636,7 @@ function applyBetaLook(id) {
     BETA_LOOKS.forEach(l => { if (l.id) root.classList.toggle('beta-' + l.id, l.id === id); });
     if (id === 'rail') { buildBetaRail(); betaRailGo(betaRailSection || (function(){ try { return localStorage.getItem('nabuBetaRailSection'); } catch (e) { return null; } })() || 'plan'); }
     else document.querySelectorAll('.beta-rail-hidden').forEach(el => el.classList.remove('beta-rail-hidden'));
+    syncBetaTimerBar();
     try { if (typeof refreshApp === 'function' && document.getElementById('matrix-grid')) refreshApp(); } catch (e) {}
     window.dispatchEvent(new Event('resize')); // let the calendar and charts re-measure
 }
@@ -13690,3 +13691,23 @@ function betaRailGo(sec) {
 }
 // #90 show the Beta looks button right away, even before logging in
 setTimeout(refreshBetaAccess, 0);
+
+// #94 Look B: the "Category / Description / Start" bar sits at the bottom
+// of the Chronometer (computer only). Moved back to its usual place for
+// every other look and on the phone.
+var betaTimerBarHome = null;
+function syncBetaTimerBar() {
+    const bottom = document.getElementById('timer-page-bottom');
+    const card = document.querySelector('#timer-page-top .card.stopwatch');
+    if (!bottom || !card) return;
+    if (!betaTimerBarHome) {
+        const bar = bottom.querySelector(':scope > .live-timer-bar');
+        if (!bar) return;
+        betaTimerBarHome = { bar, next: bar.nextElementSibling };
+    }
+    const { bar, next } = betaTimerBarHome;
+    const wantInCard = document.documentElement.classList.contains('beta-rail') && !isMobileNavViewport();
+    if (wantInCard && bar.parentElement !== card) { card.appendChild(bar); bar.classList.add('in-chrono'); }
+    else if (!wantInCard && bar.parentElement !== bottom) { bottom.insertBefore(bar, next && next.parentElement === bottom ? next : bottom.firstChild); bar.classList.remove('in-chrono'); }
+}
+window.addEventListener('resize', () => { if (betaTimerBarHome) syncBetaTimerBar(); });
