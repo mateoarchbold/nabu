@@ -7118,3 +7118,77 @@ body.calendar-locked #matrix-grid .matrix-day-col * { pointer-events: none !impo
   html.beta-rail #timer-page-flex-wrap > * { min-width: 0; margin: 0; }
   html.beta-rail #notes-section .notes-sidebar { height: calc(100dvh - 60px); }
 }
+
+
+/* =========================================================
+   #91 Beta look B - polished, calm, "pro tool" style
+   ========================================================= */
+@media (min-width: 769px) {
+  html.beta-rail {
+    --rail-bg: #f6f6f4; --canvas: #ffffff; --hair: #ececea; --hair-soft: #f2f2f0;
+    --ink: #1f1f1d; --ink-2: #5f5f5b; --ink-3: #9a9a95; --hover: rgba(0,0,0,.045); --sel: rgba(0,0,0,.06);
+  }
+  html.beta-rail.light-theme {
+    --rail-bg: #0f0f0f; --canvas: #161616; --hair: #262626; --hair-soft: #1e1e1e;
+    --ink: #ededea; --ink-2: #a8a8a2; --ink-3: #6f6f6a; --hover: rgba(255,255,255,.05); --sel: rgba(255,255,255,.07);
+  }
+  html.beta-rail body { background: var(--rail-bg); color: var(--ink); font-size: 14px; padding: 12px 12px 12px 232px; -webkit-font-smoothing: antialiased; }
+
+  /* side menu */
+  html.beta-rail #beta-rail { width: 220px; background: var(--rail-bg); border-right: none; padding: 16px 10px; gap: 1px; }
+  html.beta-rail .beta-rail-logo { display: flex; align-items: center; gap: 8px; font-size: .95rem; font-weight: 650; letter-spacing: 0; color: var(--ink); padding: 4px 10px 22px; }
+  html.beta-rail .beta-rail-logo img { width: 18px; height: 18px; }
+  html.beta-rail .beta-rail-label { font-size: .66rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); padding: 0 10px 6px; }
+  html.beta-rail .beta-rail-item { gap: 9px; padding: 6px 10px; border-radius: 6px; font-size: .86rem; font-weight: 450; color: var(--ink-2); }
+  html.beta-rail .beta-rail-item:hover { background: var(--hover); color: var(--ink); }
+  html.beta-rail .beta-rail-item.on { background: var(--sel); color: var(--ink); font-weight: 550; }
+  html.beta-rail .beta-rail-ic { width: 16px; height: 16px; display: inline-flex; }
+  html.beta-rail .beta-rail-ic svg { width: 16px; height: 16px; }
+  html.beta-rail .header-menu-btn { display: none !important; }
+  html.beta-rail .header-actions-wrap { top: auto !important; bottom: 56px !important; left: 12px !important; right: auto !important; }
+
+  /* the white working canvas */
+  html.beta-rail .container { background: var(--canvas); border: 1px solid var(--hair); border-radius: 10px; min-height: calc(100vh - 24px); min-height: calc(100dvh - 24px); padding: 0; gap: 0; align-content: start; overflow: hidden; }
+  html.beta-rail .card, html.beta-rail details.details-section { background: transparent; border: none !important; border-radius: 0; box-shadow: none !important; margin: 0; }
+  html.beta-rail summary.details-summary { background: transparent; padding: 12px 18px; font-size: .92rem; font-weight: 600; color: var(--ink); border-bottom: 1px solid var(--hair); }
+  html.beta-rail summary.details-summary:hover { background: transparent; }
+  html.beta-rail summary.details-summary > span[style], html.beta-rail summary.details-summary span[id$="-label"] { font-size: .76rem !important; color: var(--ink-3) !important; }
+  html.beta-rail .section-icon { color: var(--ink-2); width: 15px; height: 15px; }
+  html.beta-rail .details-content { padding: 14px 18px; }
+  html.beta-rail details.details-section + details.details-section { border-top: 1px solid var(--hair) !important; }
+
+  /* buttons and inputs: quieter */
+  html.beta-rail button, html.beta-rail input, html.beta-rail select, html.beta-rail textarea { font-family: inherit; }
+  html.beta-rail .details-content button:not(.visual-block):not(.nf-btn):not(.prio-pick) { border-radius: 6px; }
+
+  /* weekly planner */
+  html.beta-rail .matrix-header { background: var(--canvas); color: var(--ink-3); font-weight: 500; font-size: .72rem; border-right: none; border-bottom: 1px solid var(--hair); padding: 8px 4px; }
+  html.beta-rail .matrix-header.mh-split { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px 10px; color: var(--ink-3) !important; font-weight: 500 !important; }
+  html.beta-rail .mh-dow { font-size: .64rem; letter-spacing: .07em; text-transform: uppercase; font-weight: 600; }
+  html.beta-rail .mh-num { font-size: 1.2rem; font-weight: 400; color: var(--ink-2); line-height: 1.1; }
+  html.beta-rail .mh-today .mh-dow { color: var(--accent); }
+  html.beta-rail .mh-today .mh-num { background: var(--accent); color: #fff; border-radius: 999px; min-width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; font-weight: 600; font-size: 1rem; margin-left: -4px; }
+  html.beta-rail .time-slot-label { font-family: inherit; font-size: .66rem; color: var(--ink-3); border-right: none; border-bottom: none; align-items: flex-start; justify-content: flex-end; padding: 0 8px 0 0; transform: translateY(-6px); }
+  html.beta-rail .matrix-day-col { border-right: 1px solid var(--hair-soft); }
+  html.beta-rail .matrix-slot { border-bottom: 1px solid var(--hair-soft); }
+  html.beta-rail .visual-block { border-radius: 5px; box-shadow: none; border: none; font-weight: 600; font-size: .72rem; padding: 5px 7px; left: 3px; right: 3px; }
+  html.beta-rail .visual-block * { font-family: inherit !important; }
+
+  /* chronometer: refined */
+  html.beta-rail #timer-page-top .display, html.beta-rail .display { border: none; background: transparent; font-weight: 300; letter-spacing: .02em; }
+  html.beta-rail #timer-page-top .controls button { width: auto !important; height: 36px !important; min-width: 84px; border-radius: 8px !important; font-size: .78rem !important; letter-spacing: .04em; box-shadow: none !important; }
+  html.beta-rail #timer-page-flex-wrap:not(.beta-rail-hidden) { padding: 18px; gap: 18px; }
+  html.beta-rail #timer-page-flex-wrap .card, html.beta-rail #timer-page-flex-wrap details.details-section { border: 1px solid var(--hair) !important; border-radius: 10px; }
+
+  /* small floating actions: one quiet pill */
+  html.beta-rail .mobile-global-undo { gap: 0 !important; background: var(--canvas); border: 1px solid var(--hair); border-radius: 10px; padding: 3px; box-shadow: 0 4px 16px rgba(0,0,0,.06); }
+  html.beta-rail .mobile-global-undo-btn { width: 32px !important; height: 32px !important; border: none !important; box-shadow: none !important; background: transparent !important; font-size: .95rem !important; border-radius: 7px !important; }
+  html.beta-rail .mobile-global-undo-btn:hover { background: var(--hover) !important; }
+
+  /* notes and kanban: flush inside the canvas */
+  html.beta-rail .notes-sidebar, html.beta-rail .notes-editor-pane { border-color: var(--hair); border-radius: 8px; }
+}
+@media (min-width: 769px) {
+  html.beta-rail summary [data-i18n="common.clickToExpand"] { display: none; }
+  html.beta-rail .header-actions-wrap { box-shadow: 0 12px 40px rgba(0,0,0,.14); border-radius: 12px; }
+}

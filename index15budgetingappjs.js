@@ -3559,7 +3559,11 @@ function renderVisualMatrix() {
             header.style.color = 'var(--accent)';
             header.style.fontWeight = 'bold';
         }
-        header.innerText = `${days[i]} ${d.getDate()}`;
+        if (document.documentElement.classList.contains('beta-rail')) { // #91 polished day header (Beta look B)
+            header.classList.add('mh-split');
+            if (formatDateKey(d) === formatDateKey(new Date())) header.classList.add('mh-today');
+            header.innerHTML = `<span class="mh-dow">${days[i]}</span><span class="mh-num">${d.getDate()}</span>`;
+        } else header.innerText = `${days[i]} ${d.getDate()}`;
         matrixGrid.appendChild(header);
     }
 
@@ -13630,8 +13634,9 @@ function setBetaLook(id) {
 function applyBetaLook(id) {
     const root = document.documentElement;
     BETA_LOOKS.forEach(l => { if (l.id) root.classList.toggle('beta-' + l.id, l.id === id); });
-    if (id === 'rail') { buildBetaRail(); betaRailGo(betaRailSection || 'timer'); }
+    if (id === 'rail') { buildBetaRail(); betaRailGo(betaRailSection || (function(){ try { return localStorage.getItem('nabuBetaRailSection'); } catch (e) { return null; } })() || 'plan'); }
     else document.querySelectorAll('.beta-rail-hidden').forEach(el => el.classList.remove('beta-rail-hidden'));
+    try { if (typeof refreshApp === 'function' && document.getElementById('matrix-grid')) refreshApp(); } catch (e) {}
     window.dispatchEvent(new Event('resize')); // let the calendar and charts re-measure
 }
 function openBetaLooks() {
@@ -13654,20 +13659,26 @@ function openBetaLooks() {
 // --- Look B: side menu ---
 var betaRailSection = null;
 var BETA_RAIL_ITEMS = [
-    ['timer', '⏱', 'Timer'], ['plan', '📅', 'Plan'], ['log', '📝', 'Log'],
-    ['stats', '📊', 'Stats'], ['board', '🗂', 'Kanban'], ['notes', '📄', 'Notes']
+    ['timer', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>', 'Timer'],
+    ['plan', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>', 'Plan'],
+    ['log', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>', 'Log'],
+    ['stats', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>', 'Stats'],
+    ['board', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/></svg>', 'Kanban'],
+    ['notes', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg>', 'Notes']
 ];
+var BETA_RAIL_MENU_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
 function buildBetaRail() {
     if (document.getElementById('beta-rail')) return;
     const rail = document.createElement('nav');
     rail.id = 'beta-rail';
-    rail.innerHTML = `<div class="beta-rail-logo"><img src="nabu-favicon.svg" alt="" style="width:20px;height:20px;vertical-align:-3px;margin-right:6px;">NABU</div>` +
+    rail.innerHTML = `<div class="beta-rail-logo"><img src="nabu-favicon.svg" alt="">Nabu</div><div class="beta-rail-label">Workspace</div>` +
         BETA_RAIL_ITEMS.map(([id, ic, label]) => `<button type="button" class="beta-rail-item" data-sec="${id}" onclick="betaRailGo('${id}')"><span class="beta-rail-ic">${ic}</span><span>${label}</span></button>`).join('') +
-        `<div class="beta-rail-spacer"></div><button type="button" class="beta-rail-item" onclick="toggleHeaderMenu()"><span class="beta-rail-ic">☰</span><span>Menu</span></button>`;
+        `<div class="beta-rail-spacer"></div><button type="button" class="beta-rail-item" onclick="toggleHeaderMenu()"><span class="beta-rail-ic">${BETA_RAIL_MENU_ICON}</span><span>Settings & more</span></button>`;
     document.body.appendChild(rail);
 }
 function betaRailGo(sec) {
     betaRailSection = sec;
+    try { localStorage.setItem('nabuBetaRailSection', sec); } catch (e) {}
     if (!document.documentElement.classList.contains('beta-rail')) return;
     document.querySelectorAll('[data-mobile-section]').forEach(el => {
         if (el.closest('#beta-rail')) return;
