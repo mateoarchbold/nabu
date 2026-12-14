@@ -13838,12 +13838,19 @@ function renderNotesGrid() {
     const label = activeNotebookFilter || (es ? 'Todas las notas' : 'All notes');
     const fmt = ts => ts ? new Date(ts).toLocaleDateString(es ? 'es' : undefined, { month: 'short', day: 'numeric' }) : '';
     const cardsHtml = notesLastVisible.map(note => {
-        const col = note.color || getNoteColor(note.notebook);
+        const col = getNoteColor(note.notebook);
+        // #105 the card is painted with the page color chosen for the note
+        let paint = '';
+        if (note.color) {
+            paint = note.colorStrength === 'full'
+                ? `--ncbg:${note.color};--nct:${getReadableTextColor(note.color)};`
+                : `--ncbg:color-mix(in srgb, ${note.color} 22%, var(--card-bg));`;
+        }
         const img = (note.blocks || []).find(b => b.type === 'image' && typeof b.imageData === 'string' && /^(data:|https?:|blob:)/.test(b.imageData));
         const v = getNoteVoiceCount(note), ph = getNoteImageCount(note);
         const badges = [v ? `🎙️ ${v}` : '', ph ? `📷 ${ph}` : ''].filter(Boolean).join(' · ');
         const text = noteCardText(note);
-        return `<div class="note-card${note.id === currentNoteId ? ' current' : ''}" style="--nc:${col}" onclick="openNoteFromGrid('${note.id}')">
+        return `<div class="note-card${note.color ? ' painted' : ''}" style="--nc:${col};${paint}" onclick="openNoteFromGrid('${note.id}')">
             <div class="note-card-title">${formatNoteListTitle(note.title)}</div>
             <div class="note-card-meta">${note.notebook ? `<span class="note-card-nb" style="color:${getNoteColor(note.notebook)};border-color:${getNoteColor(note.notebook)}">${escapeHtml(note.notebook)}</span>` : ''}<span>${fmt(note.updatedAt || note.createdAt)}</span></div>
             ${img ? `<div class="note-card-img"><img src="${escapeHtml(img.imageData)}" alt="" loading="lazy"></div>` : ''}

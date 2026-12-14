@@ -7275,3 +7275,10 @@ body.calendar-locked #matrix-grid .matrix-day-col * { pointer-events: none !impo
 .note-card-badges { flex: none; font-size: .72rem; color: var(--text-muted); }
 .notes-grid-empty { padding: 40px 8px; text-align: center; color: var(--text-muted); }
 @media (max-width: 768px) { .notes-view-switch, .notes-show-grid-btn { display: none !important; } }
+
+/* #105 Cards take each note's own page color; the grid itself stays neutral */
+.notes-editor-pane.grid-open { background: var(--card-bg) !important; }
+.note-card { background: var(--ncbg, var(--card-bg, #fff)); }
+.note-card.painted .note-card-title, .note-card.painted .note-card-text { color: var(--nct, var(--text)); }
+.note-card.painted .note-card-meta, .note-card.painted .note-card-badges { color: var(--nct, var(--text-muted)); opacity: .8; }
+.note-card.painted .note-card-nb { background: var(--card-bg, #fff); }
