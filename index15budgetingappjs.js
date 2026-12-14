@@ -13610,8 +13610,11 @@ async function refreshBetaAccess() {
     if (!BETA_LOOKS || !BETA_OWNER_HASHES || !BETA_RAIL_ITEMS) { setTimeout(refreshBetaAccess, 0); return; } // app still loading
     let ok = false;
     try {
-        const email = currentUser && currentUser.email ? currentUser.email.trim().toLowerCase() : '';
-        if (email && window.crypto && crypto.subtle) ok = BETA_OWNER_HASHES.includes(await sha256Hex(email));
+        // every email the account is known by (login email, Google/Apple sign-in, profile)
+        const u = currentUser || {};
+        const emails = new Set([u.email, u.user_metadata && u.user_metadata.email, ...((u.identities || []).map(i => i && i.identity_data && i.identity_data.email))]
+            .filter(Boolean).map(e => String(e).trim().toLowerCase()));
+        if (window.crypto && crypto.subtle) for (const em of emails) { if (BETA_OWNER_HASHES.includes(await sha256Hex(em))) { ok = true; break; } }
     } catch (e) {}
     betaIsOwner = ok;
     const btn = document.getElementById('beta-looks-btn');
