@@ -7336,3 +7336,6 @@ body.nb-drag-selecting #notes-editor, body.nb-drag-selecting #notes-editor * { u
 .nf-btn.nf-hl-more { width: 16px; min-width: 16px; padding: 0; margin-left: -4px; font-size: .62rem; color: var(--text-muted); }
 .note-hl-swatch { border-radius: 6px; border-color: transparent; }
 .note-hl-none { border-radius: 6px; font-size: .7rem; color: var(--text-muted); }
+
+/* #111 "No notebook" row */
+.notes-notebook-dot.notes-notebook-dot-none { background: transparent; border: 1.5px dashed var(--text-muted); box-sizing: border-box; }

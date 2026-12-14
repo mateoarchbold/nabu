@@ -5684,6 +5684,7 @@ let notesNotebooks = [];
 let boardProjects = [];
 let activeBoardProject = localStorage.getItem('activeBoardProject') || '';
 let activeNotebookFilter = '';
+const NO_NOTEBOOK = '__none__'; // #111 the "No notebook" row: notes that aren't in any notebook
 let notesSearchQuery = '';
 // 'custom' keeps whatever order notes sit in notesData (drag to
 // reorder them there); 'alpha' sorts the visible list by title without
@@ -8618,7 +8619,7 @@ window.addEventListener('beforeunload', () => {
 // it, and focuses the title field - no category prompt, no confirm step.
 // You just start typing and it's saved a moment later.
 function createNote() {
-    const notebook = activeNotebookFilter || '';
+    const notebook = (activeNotebookFilter && activeNotebookFilter !== NO_NOTEBOOK) ? activeNotebookFilter : '';
     // Auto-title new notes inside a notebook as "Notebook N" (Coding 1,
     // Coding 2, ...) so notes in a group are pre-organized without typing
     // - still just a starting title, fully editable like any other.
@@ -8671,7 +8672,7 @@ function renderNotebookSelector() {
     }
 
     const delBtn = document.getElementById('notebook-del-menu-item');
-    if (delBtn) delBtn.style.display = activeNotebookFilter ? 'flex' : 'none';
+    if (delBtn) delBtn.style.display = (activeNotebookFilter && activeNotebookFilter !== NO_NOTEBOOK) ? 'flex' : 'none';
 }
 
 // The "Notebooks" trigger button + the panel it opens - a plain click
@@ -8742,7 +8743,7 @@ function submitNewNotebook() {
 // Deletes a notebook grouping itself (not the notes in it - they just lose
 // their notebook tag and fall back into "All Notes").
 async function deleteCurrentNotebook() {
-    if (!activeNotebookFilter) return;
+    if (!activeNotebookFilter || activeNotebookFilter === NO_NOTEBOOK) return;
     const ok = await showConfirmDialog(`Delete the notebook "${activeNotebookFilter}"? Notes inside it will stay, just ungrouped.`);
     if (!ok) return;
 
@@ -8785,7 +8786,7 @@ function renderNotesListLabel(count) {
     const listLabel = document.getElementById('notes-list-label');
     if (!listLabel) return;
     if (typeof count === 'number') listLabel.dataset.count = count;
-    const name = activeNotebookFilter ? t('notes.notesInLabel', { name: activeNotebookFilter }) : t('notes.allNotesOption');
+    const name = activeNotebookFilter === NO_NOTEBOOK ? noNotebookLabel() : activeNotebookFilter ? t('notes.notesInLabel', { name: activeNotebookFilter }) : t('notes.allNotesOption');
     const n = listLabel.dataset.count;
     listLabel.innerHTML = `<span class="notes-list-chevron">${notesListVisible ? '▾' : '▸'}</span> ${escapeHtml(name)}${n !== undefined ? ` <span class="notes-list-count">(${n})</span>` : ''}`;
     listLabel.classList.add('notes-list-label-toggle');
@@ -8857,11 +8858,12 @@ function renderNotebooksSidebar() {
     if (!wrap) return;
     // If the remembered notebook was deleted (or came from another
     // device), fall back to "All notes" instead of an empty list.
-    if (activeNotebookFilter && !notesNotebooks.includes(activeNotebookFilter)) {
+    if (activeNotebookFilter && activeNotebookFilter !== NO_NOTEBOOK && !notesNotebooks.includes(activeNotebookFilter)) {
         activeNotebookFilter = '';
         localStorage.setItem('activeNotebookFilter', '');
     }
-    const rows = [{ value: '', label: t('notes.allNotesOption'), count: notesData.length, color: null }]
+    const rows = [{ value: '', label: t('notes.allNotesOption'), count: notesData.length, color: null },
+                  { value: NO_NOTEBOOK, label: noNotebookLabel(), count: notesData.filter(n => !n.notebook).length, color: null }]
         .concat([...notesNotebooks].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true })).map((nb, i) => ({ // A-Z, numbered
             value: nb,
             label: `${i + 1}. ${nb}`,
@@ -8873,7 +8875,9 @@ function renderNotebooksSidebar() {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'notes-notebook-row' + (row.value === activeNotebookFilter ? ' active' : '');
-        const icon = row.value
+        const icon = row.value === NO_NOTEBOOK
+            ? `<span class="notes-notebook-dot notes-notebook-dot-none"></span>`
+            : row.value
             ? `<span class="notes-notebook-dot" style="background:${row.color};"></span>`
             : `<svg class="notes-notebook-all-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>`;
         btn.innerHTML = `${icon}<span class="notes-notebook-name">${escapeHtml(row.label)}</span><span class="notes-notebook-count">${row.count}</span>`;
@@ -8890,13 +8894,14 @@ function renderNotebooksSidebar() {
             btn.classList.remove('note-drop-target');
             const note = notesData.find(n => n.id === draggedNoteId);
             draggedNoteId = null;
-            if (!note || note.notebook === row.value) return;
-            note.notebook = row.value;
+            const target = row.value === NO_NOTEBOOK ? '' : row.value;
+            if (!note || (note.notebook || '') === target) return;
+            note.notebook = target;
             note.updatedAt = Date.now();
             saveNotesData();
             if (note.id === currentNoteId) {
                 const nbInput = document.getElementById('note-category-input');
-                if (nbInput) nbInput.value = row.value;
+                if (nbInput) nbInput.value = target;
             }
             renderNotesList();
         });
@@ -8934,7 +8939,9 @@ function renderNotesList() {
     document.getElementById('notes-sort-btn')?.classList.toggle('sorted-alpha', notesSortMode === 'alpha');
 
     let visibleNotes = notesData;
-    if (activeNotebookFilter) {
+    if (activeNotebookFilter === NO_NOTEBOOK) {
+        visibleNotes = visibleNotes.filter(n => !n.notebook);
+    } else if (activeNotebookFilter) {
         visibleNotes = visibleNotes.filter(n => n.notebook === activeNotebookFilter);
     }
     if (notesSearchQuery) {
@@ -8949,7 +8956,7 @@ function renderNotesList() {
     // Automatic order:
     //  - inside a notebook: by number/title (1, 2, 3 ... 10 - real number order)
     //  - All notes: most recently used first (opened or edited)
-    if (activeNotebookFilter) {
+    if (activeNotebookFilter && activeNotebookFilter !== NO_NOTEBOOK) {
         // #76 newest first: highest number at the top, the first one at the bottom
         visibleNotes = [...visibleNotes].sort((a, b) =>
             (b.title || 'Untitled note').localeCompare(a.title || 'Untitled note', undefined, { sensitivity: 'base', numeric: true })
@@ -13861,7 +13868,7 @@ function renderNotesGrid() {
     // rebuilding must never move the page
     const keepY = window.scrollY, keepH = grid.offsetHeight;
     grid.style.minHeight = keepH + 'px';
-    const label = activeNotebookFilter || (es ? 'Todas las notas' : 'All notes');
+    const label = activeNotebookFilter === NO_NOTEBOOK ? noNotebookLabel() : (activeNotebookFilter || (es ? 'Todas las notas' : 'All notes'));
     const fmt = ts => ts ? new Date(ts).toLocaleDateString(es ? 'es' : undefined, { month: 'short', day: 'numeric' }) : '';
     const cardsHtml = notesLastVisible.map(note => {
         const col = getNoteColor(note.notebook);
@@ -14171,3 +14178,5 @@ function toggleNoteHiliteColors(e) {
 function closeNoteHiliteColors() { document.getElementById('note-hl-colors')?.classList.remove('open'); }
 document.addEventListener('click', (e) => { if (!e.target.closest('#note-hl-wrap')) closeNoteHiliteColors(); });
 setTimeout(() => { try { updateHiliteButton(); } catch (_) {} }, 0);
+
+function noNotebookLabel() { return (typeof currentLang !== 'undefined' && currentLang === 'es') ? 'Sin cuaderno' : 'No notebook'; }
