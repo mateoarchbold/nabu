@@ -7071,3 +7071,50 @@ body.calendar-locked #matrix-grid .matrix-day-col * { pointer-events: none !impo
     .note-blocks-container, .notes-editor-pane, #notes-editor { cursor: text; }
     .notes-editor-topbar, .notes-toolbar { cursor: default; }
 }
+
+
+/* =========================================================
+   #88 BETA LOOKS (only visible to the owner)
+   ========================================================= */
+.beta-looks-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 6000; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.beta-looks-card { background: var(--card-bg, #fff); color: var(--text); border-radius: 14px; width: 100%; max-width: 440px; padding: 18px; box-shadow: 0 20px 50px rgba(0,0,0,.25); display: flex; flex-direction: column; gap: 10px; }
+.beta-looks-head { display: flex; justify-content: space-between; align-items: center; font-size: 1.05rem; }
+.beta-looks-close { border: none; background: transparent; font-size: 1.1rem; cursor: pointer; color: var(--text-muted); }
+.beta-looks-sub, .beta-looks-foot { font-size: .82rem; color: var(--text-muted); }
+.beta-look-option { text-align: left; border: 1.5px solid var(--border-color); background: transparent; color: var(--text); border-radius: 10px; padding: 10px 12px; cursor: pointer; display: flex; flex-direction: column; gap: 3px; font-family: inherit; }
+.beta-look-option.on { border-color: var(--accent, #2f5d50); background: color-mix(in srgb, var(--accent, #2f5d50) 10%, transparent); }
+.beta-look-name { font-weight: 700; font-size: .92rem; }
+.beta-look-desc { font-size: .8rem; color: var(--text-muted); line-height: 1.35; }
+#beta-rail { display: none; }
+
+@media (min-width: 769px) {
+  /* ---------- A · Whole screen ---------- */
+  html.beta-wide .header-container,
+  html.beta-wide .container { max-width: none; width: 100%; }
+  html.beta-wide body { padding-left: 28px; padding-right: 28px; }
+  html.beta-wide .container { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+  html.beta-wide .container > * { grid-column: 1 / -1; min-width: 0; }
+  html.beta-wide .container > #analytics-details-section { grid-column: 1 / 2; }
+  html.beta-wide .container > #insights-section { grid-column: 2 / 3; }
+  html.beta-wide #timer-page-flex-wrap { display: grid !important; grid-template-columns: minmax(340px, 0.8fr) minmax(0, 1.2fr); gap: 20px; align-items: start; }
+  html.beta-wide #timer-page-flex-wrap > * { min-width: 0; margin: 0; }
+  html.beta-wide #timer-page-top { position: sticky; top: 16px; }
+  html.beta-wide #today-strip-section .details-content { max-height: 70vh; overflow-y: auto; }
+
+  /* ---------- B · Side menu ---------- */
+  html.beta-rail #beta-rail { display: flex; flex-direction: column; gap: 4px; position: fixed; left: 0; top: 0; bottom: 0; width: 196px; padding: 18px 12px; background: var(--card-bg, #fff); border-right: 1px solid var(--border-color); z-index: 900; }
+  html.beta-rail .beta-rail-logo { font-weight: 800; letter-spacing: .12em; font-size: 1.15rem; color: var(--accent, #2f5d50); padding: 4px 10px 18px; }
+  html.beta-rail .beta-rail-item { display: flex; align-items: center; gap: 10px; border: none; background: transparent; color: var(--text); padding: 10px 12px; border-radius: 9px; cursor: pointer; font-size: .93rem; font-family: inherit; text-align: left; }
+  html.beta-rail .beta-rail-item:hover { background: color-mix(in srgb, currentColor 7%, transparent); }
+  html.beta-rail .beta-rail-item.on { background: color-mix(in srgb, var(--accent, #2f5d50) 14%, transparent); color: var(--accent, #2f5d50); font-weight: 700; }
+  html.beta-rail .beta-rail-ic { width: 22px; text-align: center; }
+  html.beta-rail .beta-rail-spacer { flex: 1; }
+  html.beta-rail body { padding-left: 224px; padding-right: 28px; }
+  html.beta-rail .header-container { display: none; }
+  html.beta-rail .container { max-width: none; width: 100%; padding-top: 20px; }
+  html.beta-rail .beta-rail-hidden, html.beta-rail #timer-page-flex-wrap.beta-rail-hidden { display: none !important; }
+  html.beta-rail .card, html.beta-rail .details-section { box-shadow: none; border: 1px solid var(--border-color); border-radius: 12px; }
+  html.beta-rail #timer-page-flex-wrap:not(.beta-rail-hidden) { display: grid !important; grid-template-columns: minmax(340px, 0.8fr) minmax(0, 1.2fr); gap: 20px; align-items: start; }
+  html.beta-rail #timer-page-flex-wrap > * { min-width: 0; margin: 0; }
+  html.beta-rail #notes-section .notes-sidebar { height: calc(100dvh - 60px); }
+}

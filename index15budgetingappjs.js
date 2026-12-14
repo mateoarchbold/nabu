@@ -9518,6 +9518,7 @@ async function handleAuthSession(session) {
     currentUser = session ? session.user : null;
     currentAccessToken = session ? session.access_token : null;
     updateAuthUI(currentUser);
+    refreshBetaAccess(); // #88
     if (!currentUser) {
         unsubscribeFromRealtimeSync();
         setProStatus(null);
@@ -13583,4 +13584,93 @@ function richJoin(a, b) {
     }
     while (other.firstChild) root.appendChild(other.firstChild);
     return { html: root.innerHTML, text: richTextOf(root) };
+}
+
+
+// =========================================================
+// #88 BETA LOOKS - only the owner's account sees this. Lets the owner
+// try different ways the whole app could look on a computer before
+// anything changes for everyone. The choice is saved on this device.
+//   wide - uses the whole screen: chronometer and today side by side,
+//          stats in two columns
+//   rail - a side menu on the left, one section at a time, full width
+// =========================================================
+var BETA_OWNER_HASHES = ['d695681889ace673a3bde2e3dca2f9490c9e972e88aebddc3bee4e6977dd58bf'];
+var BETA_LOOKS = [
+    { id: '', name: 'Current look', desc: 'How everyone sees Nabu today.' },
+    { id: 'wide', name: 'A · Whole screen', desc: 'Uses the full width of the screen. Chronometer and Today sit side by side, Stats in two columns, bigger Kanban and Notes.' },
+    { id: 'rail', name: 'B · Side menu', desc: 'A menu on the left like a desktop app. You see one section at a time, using the whole screen, with a calmer, flatter style.' }
+];
+var betaIsOwner = false;
+async function sha256Hex(text) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function refreshBetaAccess() {
+    if (!BETA_LOOKS || !BETA_OWNER_HASHES || !BETA_RAIL_ITEMS) { setTimeout(refreshBetaAccess, 0); return; } // app still loading
+    let ok = false;
+    try {
+        const email = currentUser && currentUser.email ? currentUser.email.trim().toLowerCase() : '';
+        if (email && window.crypto && crypto.subtle) ok = BETA_OWNER_HASHES.includes(await sha256Hex(email));
+    } catch (e) {}
+    betaIsOwner = ok;
+    const btn = document.getElementById('beta-looks-btn');
+    if (btn) btn.style.display = ok ? '' : 'none';
+    applyBetaLook(ok ? getBetaLook() : '');
+}
+function getBetaLook() { try { return localStorage.getItem('nabuBetaLook') || ''; } catch (e) { return ''; } }
+function setBetaLook(id) {
+    try { if (id) localStorage.setItem('nabuBetaLook', id); else localStorage.removeItem('nabuBetaLook'); } catch (e) {}
+    applyBetaLook(id);
+    document.querySelectorAll('.beta-look-option').forEach(o => o.classList.toggle('on', o.dataset.look === id));
+}
+function applyBetaLook(id) {
+    const root = document.documentElement;
+    BETA_LOOKS.forEach(l => { if (l.id) root.classList.toggle('beta-' + l.id, l.id === id); });
+    if (id === 'rail') { buildBetaRail(); betaRailGo(betaRailSection || 'timer'); }
+    else document.querySelectorAll('.beta-rail-hidden').forEach(el => el.classList.remove('beta-rail-hidden'));
+    window.dispatchEvent(new Event('resize')); // let the calendar and charts re-measure
+}
+function openBetaLooks() {
+    if (typeof closeHeaderMenu === 'function') closeHeaderMenu();
+    document.getElementById('beta-looks-modal')?.remove();
+    const cur = getBetaLook();
+    const m = document.createElement('div');
+    m.id = 'beta-looks-modal';
+    m.className = 'beta-looks-overlay';
+    m.innerHTML = `<div class="beta-looks-card">
+        <div class="beta-looks-head"><strong>🧪 Beta looks</strong><button type="button" class="beta-looks-close" onclick="document.getElementById('beta-looks-modal').remove()">✕</button></div>
+        <div class="beta-looks-sub">Only you can see this. Try a look on your computer; nothing changes for anyone else. Pick “Current look” to go back.</div>
+        ${BETA_LOOKS.map(l => `<button type="button" class="beta-look-option ${l.id === cur ? 'on' : ''}" data-look="${l.id}" onclick="setBetaLook('${l.id}')"><span class="beta-look-name">${l.name}</span><span class="beta-look-desc">${l.desc}</span></button>`).join('')}
+        <div class="beta-looks-foot">${isMobileNavViewport() ? 'These looks are for the computer; on the phone the app stays the same.' : 'Your choice is remembered on this computer.'}</div>
+    </div>`;
+    m.addEventListener('click', (e) => { if (e.target === m) m.remove(); });
+    document.body.appendChild(m);
+}
+
+// --- Look B: side menu ---
+var betaRailSection = null;
+var BETA_RAIL_ITEMS = [
+    ['timer', '⏱', 'Timer'], ['plan', '📅', 'Plan'], ['log', '📝', 'Log'],
+    ['stats', '📊', 'Stats'], ['board', '🗂', 'Kanban'], ['notes', '📄', 'Notes']
+];
+function buildBetaRail() {
+    if (document.getElementById('beta-rail')) return;
+    const rail = document.createElement('nav');
+    rail.id = 'beta-rail';
+    rail.innerHTML = `<div class="beta-rail-logo"><img src="nabu-favicon.svg" alt="" style="width:20px;height:20px;vertical-align:-3px;margin-right:6px;">NABU</div>` +
+        BETA_RAIL_ITEMS.map(([id, ic, label]) => `<button type="button" class="beta-rail-item" data-sec="${id}" onclick="betaRailGo('${id}')"><span class="beta-rail-ic">${ic}</span><span>${label}</span></button>`).join('') +
+        `<div class="beta-rail-spacer"></div><button type="button" class="beta-rail-item" onclick="toggleHeaderMenu()"><span class="beta-rail-ic">☰</span><span>Menu</span></button>`;
+    document.body.appendChild(rail);
+}
+function betaRailGo(sec) {
+    betaRailSection = sec;
+    if (!document.documentElement.classList.contains('beta-rail')) return;
+    document.querySelectorAll('[data-mobile-section]').forEach(el => {
+        if (el.closest('#beta-rail')) return;
+        el.classList.toggle('beta-rail-hidden', el.dataset.mobileSection !== sec);
+    });
+    document.querySelectorAll('#beta-rail .beta-rail-item[data-sec]').forEach(b => b.classList.toggle('on', b.dataset.sec === sec));
+    window.scrollTo(0, 0);
+    window.dispatchEvent(new Event('resize'));
 }
