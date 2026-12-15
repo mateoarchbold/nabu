@@ -2062,6 +2062,65 @@ function buildExampleActivityCard() {
 }
 
 // --- DAY SCHEDULE STACK ---
+// #120 Log page = summary of what you did inside each activity (look B).
+// One row per activity of the selected day, with a box to write what you
+// actually did (saved into the activity's description when you leave it).
+function renderDayJournal() {
+    const box = document.getElementById('day-journal');
+    if (!box) return;
+    if (!document.documentElement.classList.contains('beta-rail')) { box.innerHTML = ''; const hh = document.getElementById('day-journal-head'); if (hh) hh.innerHTML = ''; return; }
+    if (box.contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA') return; // never redraw while you type
+    const es = typeof currentLang !== 'undefined' && currentLang === 'es';
+    const key = selectedDateStr;
+    const p = key.split('-'); const d = new Date(p[0], p[1] - 1, p[2]);
+    const dayName = d.toLocaleDateString(es ? 'es-ES' : 'en-US', { weekday: 'long', day: 'numeric', month: 'long' });
+    const esc = v => String(v == null ? '' : v).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+    const blocks = timeData[key] || [];
+    const startOf = b => { const t = blockMinutes(b); return t ? t[0] : 9999; };
+    const items = blocks.map((b, i) => ({ b, i })).sort((a, b) => startOf(a.b) - startOf(b.b));
+    const done = items.filter(x => (x.b.type || 'actual') === 'actual' && !isUntimed(x.b));
+    const planned = items.filter(x => x.b.type === 'projected' && !isUntimed(x.b));
+    const other = items.filter(x => isUntimed(x.b));
+    const total = done.reduce((s, x) => s + daySumHours(x.b), 0);
+    const links = planLinksForDay(key);
+    const hm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(Math.round(m % 60)).padStart(2, '0')}`;
+    const row = ({ b, i }, kind) => {
+        const t = blockMinutes(b);
+        const live = b.liveTimer && !b.liveTimer.finished;
+        const time = t ? `${hm(t[0])}–${live ? (es ? 'ahora' : 'now') : hm(t[1])}` : '';
+        const h = kind === 'other' ? '' : fmtSumHours(daySumHours(b));
+        let extra = '';
+        if (kind === 'plan') { const a = links.plans.get(i); const r = a && a.length ? planReport(b, a) : null; extra = r ? `<span class="dj-pct">${r.pct}% ${es ? 'hecho' : 'done'}</span>` : `<span class="dj-pct dj-pct-none">${es ? 'sin empezar' : 'not started'}</span>`; }
+        const ph = kind === 'plan' ? (es ? '¿Qué planeas hacer?' : 'What do you plan to do?') : (es ? '¿Qué hiciste? (ej. integrales, capítulo 4)' : 'What did you do? (e.g. integrals, chapter 4)');
+        return `<div class="dj-item dj-${kind}" data-i="${i}">
+            <div class="dj-top"><span class="dj-cat"><span class="pm-sq" style="--pc:${getCategoryColor(b.category)}"></span>${esc(b.category || 'General')}</span>
+            <span class="dj-meta">${time}${h ? ` · <b>${h}</b>` : ''}${live ? ` <span class="dj-live">${es ? 'en curso' : 'running'}</span>` : ''}${extra}</span>
+            <button type="button" class="dj-edit" title="${es ? 'Editar o eliminar' : 'Edit or delete'}" data-edit="${i}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></div>
+            <textarea class="dj-text" rows="1" data-i="${i}" placeholder="${ph}">${esc(b.name || '')}</textarea></div>`;
+    };
+    const group = (label, arr, kind) => arr.length ? `<div class="dj-group"><div class="dj-group-h">${label}<span>${arr.length}</span></div>${arr.map(x => row(x, kind)).join('')}</div>` : '';
+    let head = document.getElementById('day-journal-head');
+    if (!head) { head = document.createElement('div'); head.id = 'day-journal-head'; head.className = 'day-journal dj-head'; const card = document.getElementById('day-schedule-card'); card && card.insertBefore(head, card.firstChild); }
+    head.innerHTML = `<div class="dj-day">${esc(dayName.charAt(0).toUpperCase() + dayName.slice(1))}</div><div class="dj-total">${total ? fmtSumHours(total) : '0h'} <span>${es ? 'registradas' : 'logged'}</span></div>`;
+    box.innerHTML = (items.length ? group(es ? 'Hecho' : 'Done', done, 'done') + group(es ? 'Planeado' : 'Planned', planned, 'plan') + group(es ? 'Sin horas' : 'No time', other, 'other')
+            : `<div class="dj-empty">${es ? 'Nada registrado este día.' : 'Nothing logged this day.'}</div>`);
+    const grow = ta => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; };
+    box.querySelectorAll('.dj-text').forEach(ta => {
+        grow(ta);
+        ta.addEventListener('input', () => grow(ta));
+        ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ta.blur(); } });
+        ta.addEventListener('change', () => {
+            const b = (timeData[key] || [])[+ta.dataset.i];
+            if (!b) return;
+            b.name = ta.value.trim();
+            saveData();
+            if (typeof renderVisualMatrix === 'function') renderVisualMatrix();
+            if (typeof renderAnalytics === 'function') renderAnalytics();
+        });
+    });
+    box.querySelectorAll('.dj-edit').forEach(btn => btn.addEventListener('click', e => { e.stopPropagation(); openEditModal(key, +btn.dataset.edit, e); }));
+}
+
 function renderDayScheduleStack() {
     const desktopContainer = document.getElementById('timeline-container');
     const desktopSummary = document.getElementById('hours-summary');
@@ -2209,6 +2268,7 @@ function renderDayScheduleStack() {
         const fullDayTotal = blocks.reduce((s, b) => s + countedHours(b), 0);
         sheetSub.innerText = `${fullDayTotal.toFixed(2)} / 24 Hours`;
     }
+    renderDayJournal(); // #120
 }
 
 // --- MOBILE DAILY MODAL CONTROLS ---

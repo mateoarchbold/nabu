@@ -7540,3 +7540,34 @@ html.beta-rail #quick-add-modal-content .activity-submit-row { border-top: 1px s
 html.beta-rail #quick-add-modal-content .activity-chrono-btn, html.beta-rail #quick-add-modal-content .activity-delete-fab { width: 36px; height: 36px; border-radius: 6px !important; }
 html.beta-rail #modal-submit-btn { width: auto !important; min-width: 96px; height: 36px !important; border-radius: 6px !important; padding: 0 18px; font-size: 0 !important; box-shadow: none; margin-left: auto; }
 html.beta-rail #modal-submit-btn::after { content: attr(data-label); font-size: .86rem; font-weight: 600; }
+
+/* #120 Log page in look B: no "Add activity" form, day summary of what you did */
+.day-journal { display: none; }
+@media (min-width: 769px) {
+    html.beta-rail #log-time-card { display: none !important; }
+    html.beta-rail #summary-section .grid-3col { grid-template-columns: 300px minmax(0, 1fr) !important; }
+    html.beta-rail #day-schedule-card > h2, html.beta-rail #day-schedule-card #hours-summary, html.beta-rail #day-schedule-card #timeline-container { display: none !important; }
+    html.beta-rail .day-journal { display: block; }
+    html.beta-rail .day-journal.dj-head { display: flex; margin-bottom: 14px; }
+}
+.dj-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 2px 0 12px; border-bottom: 1px solid var(--hair, var(--border-color)); margin-bottom: 10px; }
+.dj-day { font-size: 1.15rem; font-weight: 650; color: var(--ink, var(--text)); }
+.dj-total { font-size: 1.05rem; font-weight: 650; color: var(--ink, var(--text)); font-variant-numeric: tabular-nums; }
+.dj-total span { font-size: .75rem; font-weight: 400; color: var(--ink-3, var(--text-muted)); }
+.dj-group { margin-top: 14px; }
+.dj-group-h { display: flex; gap: 8px; align-items: center; font-size: .68rem; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-3, var(--text-muted)); margin-bottom: 6px; }
+.dj-group-h span { font-weight: 500; }
+.dj-item { padding: 10px 12px; border: 1px solid var(--hair, var(--border-color)); border-radius: 6px; margin-bottom: 8px; background: var(--card-bg); }
+.dj-item:focus-within { border-color: var(--ink-3, #999); }
+.dj-top { display: flex; align-items: center; gap: 12px; }
+.dj-cat { display: flex; align-items: center; gap: 8px; font-size: .88rem; font-weight: 600; color: var(--ink, var(--text)); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dj-meta { margin-left: auto; font-size: .76rem; color: var(--ink-3, var(--text-muted)); font-variant-numeric: tabular-nums; white-space: nowrap; display: flex; gap: 6px; align-items: center; }
+.dj-meta b { color: var(--ink, var(--text)); font-weight: 600; }
+.dj-live { color: #dc2626; font-weight: 600; }
+.dj-pct { font-weight: 600; color: var(--ink-2, var(--text)); padding-left: 4px; } .dj-pct-none { font-weight: 400; color: var(--ink-3, var(--text-muted)); }
+.dj-edit { background: none; border: none; padding: 3px 4px; border-radius: 4px; color: var(--ink-3, var(--text-muted)); cursor: pointer; display: flex; }
+.dj-edit:hover { background: var(--hover, rgba(127,127,127,.08)); color: var(--ink, var(--text)); }
+.dj-text { display: block; width: 100%; margin-top: 6px; border: none; background: none; resize: none; font: inherit; font-size: .86rem; line-height: 1.5; color: var(--ink, var(--text)); padding: 0 0 0 16px; outline: none; overflow: hidden; min-height: 21px; }
+.dj-text::placeholder { color: var(--ink-3, var(--text-muted)); opacity: .7; }
+.dj-plan .pm-sq { background: none; }
+.dj-empty { padding: 24px 4px; color: var(--ink-3, var(--text-muted)); font-size: .88rem; }
