@@ -1824,7 +1824,13 @@ if (resetBtn) {
         // the activity for real, same as pressing Finish on the Live
         // Timer bar would.
         if (stopwatchLinkedToToday && activeLiveTimerRef) {
-            finishLiveTimer();
+            // #127 Reset on a session started from a planned block (or one
+            // that ran under a minute) cancels it: nothing is logged and the
+            // plan goes back to 0%.
+            const lb = timeData[activeLiveTimerRef.dateKey] && timeData[activeLiveTimerRef.dateKey][activeLiveTimerRef.index];
+            const ms = lb && lb.liveTimer ? (lb.liveTimer.accumulatedMs || 0) + (lb.liveTimer.runningSince ? Date.now() - lb.liveTimer.runningSince : 0) : 0;
+            if (lb && (lb.planId || ms < 60000)) cancelLiveTimer();
+            else finishLiveTimer();
         }
     });
 }
@@ -2567,6 +2573,25 @@ function pauseResumeLiveTimer() {
     refreshApp();
     renderLiveTimerWidget();
     syncStopwatchWithLiveTimer();
+}
+
+// #127 Throw away the running session without logging anything
+function cancelLiveTimer() {
+    if (!activeLiveTimerRef) return;
+    const { dateKey, index } = activeLiveTimerRef;
+    const block = timeData[dateKey] && timeData[dateKey][index];
+    if (block && block.liveTimer) {
+        const sid = block.liveTimer.sid;
+        Object.keys(timeData).forEach(d => {
+            timeData[d] = (timeData[d] || []).filter(b => !(b && b.liveTimer && !b.liveTimer.finished && (b === block || (sid && b.liveTimer.sid === sid))));
+            if (!timeData[d].length) delete timeData[d];
+        });
+    }
+    activeLiveTimerRef = null;
+    saveData();
+    refreshApp();
+    renderLiveTimerWidget();
+    if (typeof syncStopwatchWithLiveTimer === 'function') syncStopwatchWithLiveTimer();
 }
 
 function finishLiveTimer() {
