@@ -3533,6 +3533,7 @@ function updateTodayNowLine() {
 function renderVisualMatrix() {
     const matrixGrid = document.getElementById('matrix-grid');
     if (!matrixGrid) return;
+    applyPlannerWidth(); // #115
     if (renderPlannerAltView()) return; // #113 Month / Year view
 
     matrixGrid.innerHTML = '';
@@ -3687,6 +3688,26 @@ function plannerViewMode() {
 function setPlannerView(v) {
     try { localStorage.setItem('nabuPlannerView', v); } catch (_) {}
     renderVisualMatrix();
+}
+// #115 Compact / Wide big calendar (look B). Compact = the old, narrower
+// size: the whole week sits together like a planner page.
+function plannerWidthMode() { try { return localStorage.getItem('nabuPlannerWidth') === 'compact' ? 'compact' : 'wide'; } catch (_) { return 'wide'; } }
+function applyPlannerWidth() {
+    const compact = plannerWidthMode() === 'compact';
+    document.documentElement.classList.toggle('planner-compact', compact);
+    const b = document.getElementById('planner-width-btn');
+    if (!b) return;
+    const es = typeof currentLang !== 'undefined' && currentLang === 'es';
+    const ic = compact
+        ? '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h6M6 9l3 3-3 3M21 12h-6M18 9l-3 3 3 3"/></svg>'
+        : '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg>';
+    b.innerHTML = ic + `<span>${compact ? (es ? 'Compacto' : 'Compact') : (es ? 'Ancho' : 'Wide')}</span>`;
+    b.title = compact ? (es ? 'Calendario compacto · clic para ancho' : 'Compact calendar · click for wide') : (es ? 'Calendario ancho · clic para compacto' : 'Wide calendar · click for compact');
+}
+function togglePlannerWidth() {
+    try { localStorage.setItem('nabuPlannerWidth', plannerWidthMode() === 'compact' ? 'wide' : 'compact'); } catch (_) {}
+    applyPlannerWidth();
+    window.dispatchEvent(new Event('resize'));
 }
 function openPlannerWeekOf(dateKey) {
     selectedDateStr = dateKey;

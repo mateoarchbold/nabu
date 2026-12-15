@@ -20,7 +20,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <!-- fonts load without blocking the first paint -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261215e">
+    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261215f">
     <!-- MP3 encoder for voice notes (smaller files). If it fails to load, voice notes are saved as WAV like before. -->
     <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js" defer></script>
     <!-- Paddle (payments) - loads in the background, never blocks the app -->
@@ -337,6 +337,8 @@
                 <button type="button" data-v="month" onclick="setPlannerView('month')">Month</button>
                 <button type="button" data-v="year" onclick="setPlannerView('year')">Year</button>
             </div>
+            <!-- #115 Compact / Wide calendar width (look B, computer) -->
+            <button type="button" class="planner-width-btn" id="planner-width-btn" onclick="event.preventDefault(); event.stopPropagation(); togglePlannerWidth();"></button>
             <button type="button" class="backlog-toggle-btn" onclick="toggleBacklogDrawer(event)">
                 <svg class="section-icon" style="margin-right:5px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/></svg><span data-i18n="section.backlog">Backlog</span> <span id="backlog-badge-count" class="backlog-count-badge">0</span>
             </button>
@@ -1476,6 +1478,6 @@
 
     <!-- account system: loaded here (not in <head>) so the page can paint first -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="index15budgetingappjs.js?v=20261215e"></script>
+    <script src="index15budgetingappjs.js?v=20261215f"></script>
 </body>
 </html>

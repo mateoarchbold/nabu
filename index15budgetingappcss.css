@@ -7450,3 +7450,12 @@ html.beta-rail .planner-view-switch { display: inline-flex; flex: none; border: 
     html.beta-rail #planner-section > summary > div:has(.planner-view-switch) { flex-wrap: wrap; row-gap: 8px; }
     html.beta-rail #planner-section > summary .planner-view-switch { order: 2; }
 }
+
+/* #115 Compact / Wide big calendar (look B, computer only) */
+.planner-width-btn { display: none; }
+html.beta-rail .planner-width-btn { display: inline-flex; align-items: center; gap: 6px; flex: none; background: var(--card-bg); border: 1px solid var(--hair, var(--border-color)); border-radius: 6px; padding: 5px 10px; font: inherit; font-size: .78rem; font-weight: 500; color: var(--ink-2, var(--text-muted)); cursor: pointer; }
+html.beta-rail .planner-width-btn:hover { background: var(--hover, rgba(127,127,127,.08)); color: var(--ink, var(--text)); }
+@media (min-width: 769px) {
+    html.beta-rail.planner-compact #planner-section .planner-body-row { max-width: 1120px; margin-left: auto; margin-right: auto; }
+}
+@media (max-width: 768px) { html.beta-rail .planner-width-btn { display: none; } }
