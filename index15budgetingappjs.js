@@ -3583,6 +3583,7 @@ function renderVisualMatrix() {
             ? `${saturday.getDate()}`
             : `${monthNamesShort[saturday.getMonth()]} ${saturday.getDate()}`;
         weekNavLabel.innerText = `${startLabel} – ${endLabel}, ${saturday.getFullYear()}`;
+        weekNavLabel.insertAdjacentHTML('beforeend', `<span class="wk-of">${weekOfMonthLabel(selDate)}</span>`); // #118
     }
 
     // Corner Header
@@ -3707,6 +3708,16 @@ function buildDaySummaryEl(dateKey) {
 // Same calendar, three zoom levels. Month: every day with its total and
 // its top categories. Year: 12 small months, each day shaded by hours.
 // Click a day to open its week. Remembered in localStorage.
+// #118 "3rd week of December" / "3ª semana de diciembre"
+function weekOfMonthLabel(d, short) {
+    const es = typeof currentLang !== 'undefined' && currentLang === 'es';
+    const n = Math.ceil((d.getDate() + new Date(d.getFullYear(), d.getMonth(), 1).getDay()) / 7);
+    const MN = es ? ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre']
+                  : ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    const ord = es ? `${n}ª` : n + (['th','st','nd','rd'][n] || 'th');
+    if (short) return es ? `${ord} semana` : `${ord} week`;
+    return es ? `${ord} semana de ${MN[d.getMonth()]}` : `${ord} week of ${MN[d.getMonth()]}`;
+}
 function plannerViewMode() {
     if (!document.documentElement.classList.contains('beta-rail')) return 'week';
     try { const v = localStorage.getItem('nabuPlannerView'); return v === 'month' || v === 'year' ? v : 'week'; } catch (_) { return 'week'; }
@@ -3831,7 +3842,8 @@ function renderPlannerAltView() {
             }
             const wk = document.createElement('div');
             wk.className = 'pm-week-total';
-            wk.innerHTML = weekSum ? fmtSumHours(weekSum) : '–';
+            const ref = new Date(start); ref.setDate(start.getDate() + w * 7); if (ref.getMonth() !== month) ref.setTime(new Date(year, month, 1).getTime());
+            wk.innerHTML = `<span class="pm-wk-label">${weekOfMonthLabel(ref, true)}</span><span class="pm-wk-sum">${weekSum ? fmtSumHours(weekSum) : '–'}</span>`;
             grid.appendChild(wk);
         }
         alt.appendChild(grid);
@@ -4067,7 +4079,9 @@ function openBlockContextMenu(e, dateKey, index, category, currentType) {
     if (remText) {
         const blk = timeData[dateKey] && timeData[dateKey][index];
         const r = blk && blk.remind;
-        remText.innerText = (r === undefined || r === null) ? 'Add reminder' : `Reminder: ${r ? r + ' min before' : 'at start'}`;
+        remText.innerText = currentLang === 'es'
+            ? ((r === undefined || r === null) ? 'Agregar recordatorio' : `Recordatorio: ${r ? r + ' min antes' : 'al empezar'}`)
+            : ((r === undefined || r === null) ? 'Add reminder' : `Reminder: ${r ? r + ' min before' : 'at start'}`);
     }
 
     // #62 Offer the two types this activity isn't already
@@ -4104,6 +4118,10 @@ function openBlockContextMenu(e, dateKey, index, category, currentType) {
         ctxInfo.textContent = txt;
         ctxInfo.style.display = txt ? '' : 'none';
     }
+
+    if (btnA) btnA.dataset.ico = cur === 'projected' ? 'done' : 'plan';
+    if (btnB) btnB.dataset.ico = 'clock';
+    decorateBlockContextMenu(); // #118
 
     menu.style.display = 'block';
 
@@ -4256,6 +4274,54 @@ function renderPlanVsDone() {
         <div class="pvd-foot">${L.sub}</div>`;
 }
 
+// #118 Cleaner right-click menu: line icons, shortcuts on the right, Spanish
+const CTX_ICONS = {
+    start: '<path d="M7 5l12 7-12 7z"/>',
+    move: '<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>',
+    copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+    cut: '<circle cx="6" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M8.6 7.6L20 18M8.6 16.4L20 6"/>',
+    bell: '<path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',
+    resize: '<path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/>',
+    trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+    done: '<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',
+    plan: '<circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/>',
+    clock: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/>',
+    edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>',
+    palette: '<path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.7 1.5-1.5S13 18 13 17a2 2 0 0 1 2-2h2a4 4 0 0 0 4-4c0-4.4-4-8-9-8z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7" r="1"/>'
+};
+function decorateBlockContextMenu() {
+    const menu = document.getElementById('block-context-menu'); if (!menu) return;
+    const es = typeof currentLang !== 'undefined' && currentLang === 'es';
+    const mac = /Mac|iPhone|iPad/.test(navigator.platform || '');
+    const K = mac ? '⌘' : 'Ctrl+';
+    const map = [
+        ['startContextPlan', 'start', null, null],
+        ['moveContextBlock', 'move', es ? 'Mover' : 'Move', null],
+        ['copyContextBlock', 'copy', es ? 'Copiar' : 'Copy', K + 'C'],
+        ['cutContextBlock', 'cut', es ? 'Cortar' : 'Cut', K + 'X'],
+        ['openBlockReminderPicker', 'bell', null, null],
+        ['resizeContextBlock', 'resize', es ? 'Cambiar duración' : 'Resize', null],
+        ['deleteContextBlock', 'trash', es ? 'Eliminar' : 'Delete', es ? 'Supr' : 'Del'],
+        ['editContextBlock', 'edit', es ? 'Editar detalles' : 'Edit details', null]
+    ];
+    menu.querySelectorAll('.context-menu-item').forEach(btn => {
+        const oc = btn.getAttribute('onclick') || '';
+        const m = map.find(x => oc.startsWith(x[0]));
+        const ico = btn.dataset.ico || (m && m[1]);
+        if (!ico) return;
+        let sv = btn.querySelector('svg.ctx-svg');
+        if (!sv) { sv = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); sv.setAttribute('class', 'ctx-svg'); sv.setAttribute('viewBox', '0 0 24 24'); btn.insertBefore(sv, btn.firstChild); }
+        sv.innerHTML = CTX_ICONS[ico] || '';
+        if (m && m[2]) { const spans = [...btn.querySelectorAll(':scope > span')]; const txt = spans[1]; if (txt) txt.textContent = m[2]; }
+        let kb = btn.querySelector('.ctx-kbd');
+        if (m && m[3]) { if (!kb) { kb = document.createElement('span'); kb.className = 'ctx-kbd'; btn.appendChild(kb); } kb.textContent = m[3]; }
+        else if (kb) kb.remove();
+    });
+    const ph = menu.querySelector('.context-palette-header');
+    if (ph) { const sp = ph.querySelectorAll('span'); if (sp[1]) sp[1].textContent = es ? 'Color de la categoría' : 'Category color'; }
+    const def = menu.querySelector('.context-default-btn span:last-child');
+    if (def) def.textContent = es ? 'Color predeterminado' : 'Default color';
+}
 function setContextBlockType(type) {
     if (!contextBlockInfo || !type) return;
     const { dateKey, index } = contextBlockInfo;
@@ -4463,7 +4529,7 @@ function openQuickAddModal(dateKey, hour, clickEvent) {
     const deleteBtn = document.getElementById('modal-delete-btn');
     const chronoBtn = document.getElementById('modal-start-chronometer-btn');
     if (label) label.innerText = t('activity.addTitle');
-    if (submitBtn) { submitBtn.innerText = '+'; submitBtn.title = 'Add Time Block'; }
+    if (submitBtn) { submitBtn.innerText = '+'; submitBtn.title = 'Add Time Block'; submitBtn.dataset.label = currentLang === 'es' ? 'Agregar' : 'Add'; }
     if (deleteBtn) deleteBtn.style.display = 'none';
     if (chronoBtn) chronoBtn.style.display = activeLiveTimerRef ? 'none' : 'flex';
 
@@ -4512,7 +4578,7 @@ function openEditModal(dateKey, index, clickEvent) {
     const deleteBtn = document.getElementById('modal-delete-btn');
     const chronoBtn = document.getElementById('modal-start-chronometer-btn');
     if (label) label.innerText = t('activity.editTitle');
-    if (submitBtn) { submitBtn.innerText = '✓'; submitBtn.title = 'Save changes'; }
+    if (submitBtn) { submitBtn.innerText = '✓'; submitBtn.title = 'Save changes'; submitBtn.dataset.label = currentLang === 'es' ? 'Guardar' : 'Save'; }
     if (deleteBtn) deleteBtn.style.display = 'flex';
     if (chronoBtn) chronoBtn.style.display = 'none';
 
@@ -4575,7 +4641,7 @@ function openBacklogEditModal(backlogId, clickEvent) {
     const deleteBtn = document.getElementById('modal-delete-btn');
     const chronoBtn = document.getElementById('modal-start-chronometer-btn');
     if (label) label.innerText = t('activity.editBacklogTitle');
-    if (submitBtn) { submitBtn.innerText = '✓'; submitBtn.title = 'Save changes'; }
+    if (submitBtn) { submitBtn.innerText = '✓'; submitBtn.title = 'Save changes'; submitBtn.dataset.label = currentLang === 'es' ? 'Guardar' : 'Save'; }
     if (deleteBtn) deleteBtn.style.display = 'flex';
     if (chronoBtn) chronoBtn.style.display = 'none';
 
