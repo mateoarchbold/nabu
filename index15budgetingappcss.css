@@ -7339,3 +7339,40 @@ body.nb-drag-selecting #notes-editor, body.nb-drag-selecting #notes-editor * { u
 
 /* #111 "No notebook" row */
 .notes-notebook-dot.notes-notebook-dot-none { background: transparent; border: 1.5px dashed var(--text-muted); box-sizing: border-box; }
+
+/* #112 Look B: straighter, more serious corners (computer) + compact Add activity */
+@media (min-width: 769px) {
+  html.beta-rail :is(.card, .modal-content, input, select, textarea, .note-card, .note-list-item, .notes-editor-pane, .notes-sidebar,
+    .board-column, .board-column-list > *, .category-combo-wrap, .activity-combo-box, .toggle-container, .toggle-btn, .count-hours-btn,
+    .activity-time-field input, .live-timer-bar, .notes-notebook-row, .notes-view-switch, .notes-view-switch button, .notes-search-field,
+    .notes-new-note-btn, .btn-add, .btn-primary, .week-nav-btn, .range-btn, .stats-period-picker, .context-menu, .header-actions-wrap,
+    .hours-summary, .day-category-filter-input, .activity-chrono-btn, .activity-fab-btn, .notes-toolbar, .note-text-block-wrap, .nf-btn,
+    .note-tc-panel, .notes-color-trigger, .prio-sort-btn, .prio-select, .board-count, .stopwatch button, .live-timer-bar button, .live-timer-bar input,
+    .note-image-thumb-wrap, .note-audio-block, .mobile-global-undo, .note-empty-tag, .note-card-voice-btn, .note-card-del, .notes-show-grid-btn,
+    .calendar-grid > *, #calendar-card button, .category-manage-btn, .notes-sort-icon-btn, .note-card-img, .ncv-row audio) {
+    border-radius: 6px !important;
+  }
+  /* tags / pills: small and square-ish instead of fully round */
+  html.beta-rail :is(.category-day-total-pill, .mx-sum-pill, .note-card-nb, .note-list-item-category, .note-list-item-last-opened, .note-empty-del, .note-card-empty button, .board-count) {
+    border-radius: 4px !important;
+  }
+  /* things that must stay round */
+  html.beta-rail :is(.notes-voice-record-btn, .mobile-global-undo-btn, .note-tc-swatch, .color-swatch, .nchk, .live-timer-pulse-dot, .notes-notebook-dot, .mx-sum-dot, .notes-color-trigger-dot) { border-radius: 50% !important; }
+  html.beta-rail .note-tc-swatch.note-hl-swatch, html.beta-rail .note-tc-swatch.note-hl-none { border-radius: 4px !important; }
+
+  /* Add activity: tighter, shorter form */
+  html.beta-rail #log-time-card { padding-top: 4px; }
+  html.beta-rail #log-time-card :is(.toggle-container, .count-hours-btn, .activity-combo-box, .activity-time-row) { margin-bottom: 8px !important; }
+  html.beta-rail #log-time-card .toggle-container { padding: 2px; }
+  html.beta-rail #log-time-card .toggle-btn { padding: 6px 10px; font-size: .84rem; }
+  html.beta-rail #log-time-card .count-hours-btn { padding: 7px 10px; font-size: .84rem; }
+  html.beta-rail #log-time-card .category-combo-input, html.beta-rail #log-time-card #activity-name { padding-top: 8px; padding-bottom: 8px; font-size: .92rem; }
+  html.beta-rail #log-time-card .activity-time-field input { padding-top: 7px; padding-bottom: 7px; height: auto; font-size: .92rem; }
+  html.beta-rail #log-time-card .activity-time-field label { margin-bottom: 3px; font-size: .74rem; }
+  html.beta-rail #log-time-card .activity-fab-btn { width: 40px; height: 40px; }
+  html.beta-rail #log-time-card .activity-chrono-btn { width: 36px; height: 36px; }
+}
+@media (min-width: 769px) {
+  html.beta-rail #log-time-card :is(#start-time, #end-time, #duration-hours) { height: 38px !important; min-height: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; }
+  html.beta-rail :is(.hours-summary, .day-activity-item, #day-schedule-card .card, .schedule-item) { border-radius: 6px !important; }
+}
