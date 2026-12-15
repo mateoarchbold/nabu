@@ -2629,6 +2629,7 @@ function finishLiveTimer() {
     syncStopwatchWithLiveTimer();
     showSaveToast(`Logged ${timeToString(totalMs).slice(0, 8)} to ${block.category} ✓`, false);
     setTimeout(() => showSaveToast('', false), 2500);
+    if (block.planId) celebrateIfPlanKept(block.planId); // #128
 }
 
 // Single shared interval driving both the widget's live elapsed-time
@@ -3227,6 +3228,21 @@ function buildDayColumnEl(dateKey) {
         let autoHourOffset = 9;
         const planLinks = planLinksForDay(dateKey); // #117
         const isTodayCol = dateKey === formatDateKey(new Date());
+        // #128 A plan and what you did become ONE block: kept plans (90%+) turn
+        // solid with a gold border and a check; partly kept plans fill up
+        // like a progress bar. Finished activities inside a plan are drawn
+        // as that fill instead of as separate blocks.
+        const planState = new Map(), absorbed = new Set();
+        planLinks.plans.forEach((acts, pIdx) => {
+            const plan = blocks[pIdx];
+            if (!plan || acts.some(a => a.liveTimer && !a.liveTimer.finished)) return;
+            const pt = blockMinutes(plan); if (!pt) return;
+            const ts = acts.map(blockMinutes);
+            if (ts.some(t => !t || t[0] < pt[0] - 10 || t[1] > pt[1] + 10)) return; // sticks out of the plan: keep it separate
+            const rep = planReport(plan, acts); if (!rep) return;
+            planState.set(pIdx, { rep, kept: rep.pct >= 90, segs: ts.map(t => [Math.max(t[0], pt[0]), Math.min(t[1], pt[1])]), pt });
+            acts.forEach(a => { const i = blocks.indexOf(a); if (i >= 0) absorbed.add(i); });
+        });
 
         blocks.forEach((block, index) => {
             const blockType = block.type || 'actual';
@@ -3243,6 +3259,7 @@ function buildDayColumnEl(dateKey) {
             // timer computes its own position/height from the timer's
             // fields directly, instead of a fixed timeRange - see
             // startLiveTimerActivity()/tickLiveTimers() further down.
+            if (absorbed.has(index)) return; // #128 drawn inside its plan
             const isLiveTimer = !!(block.liveTimer && !block.liveTimer.finished);
             let topPx, heightPx;
             // Declared here (not nested inside the else branch below) on
@@ -3505,7 +3522,20 @@ function buildDayColumnEl(dateKey) {
             if (blockType === 'actual' && planLinks.linked.has(index)) vBlock.classList.add('in-plan');
             if (blockType === 'projected') {
                 const acts = planLinks.plans.get(index);
-                if (acts && acts.length) {
+                const pst = planState.get(index);
+                if (block.id) vBlock.dataset.planId = block.id;
+                if (pst) {
+                    vBlock.title = planReportText(pst.rep);
+                    if (pst.kept) {
+                        vBlock.classList.add('plan-kept');
+                        planBadge = ` <span class="plan-seal" title="${currentLang === 'es' ? 'Plan cumplido' : 'Plan kept'}">✓</span>`;
+                    } else {
+                        vBlock.classList.add('plan-filling');
+                        const dur = pst.pt[1] - pst.pt[0];
+                        planStartBtn = pst.segs.map(sg => `<div class="plan-fill" style="top:${((sg[0] - pst.pt[0]) / dur * 100).toFixed(2)}%;height:${((sg[1] - sg[0]) / dur * 100).toFixed(2)}%"></div>`).join('');
+                        planBadge = ` <span class="plan-pct ${pst.rep.pct >= 50 ? 'pct-mid' : 'pct-low'}">${pst.rep.pct}%</span>`;
+                    }
+                } else if (acts && acts.length) {
                     const rep = planReport(block, acts);
                     if (rep) {
                         vBlock.classList.add('plan-has-done');
@@ -4437,6 +4467,40 @@ function planReportText(r) {
     if (!r.running && Math.abs(r.endDiff) > 5) parts.push(r.endDiff < 0 ? (es ? `terminaste ${dur(r.endDiff)} antes` : `ended ${dur(r.endDiff)} early`) : (es ? `terminaste ${dur(r.endDiff)} después` : `ended ${dur(r.endDiff)} late`));
     if (r.pct > 100) parts.push(es ? 'hiciste más de lo planeado' : 'did more than planned');
     return parts.join(' · ');
+}
+// #128 Short reward when you finish a plan you kept: the block glows and a
+// few sparks fly out (about 1 second, once - nothing moves the page).
+function celebrateIfPlanKept(planId) {
+    let found = null;
+    Object.keys(timeData).some(k => (timeData[k] || []).some((b, i) => { if (b && b.id === planId && b.type === 'projected') { found = { k, b }; return true; } return false; }));
+    if (!found) return;
+    const acts = planLinksForDay(found.k).plans.get(timeData[found.k].indexOf(found.b)) || [];
+    const r = acts.length ? planReport(found.b, acts) : null;
+    if (!r || r.pct < 90) return;
+    const es = typeof currentLang !== 'undefined' && currentLang === 'es';
+    setTimeout(() => {
+        showSaveToast(es ? '✓ ¡Plan cumplido!' : '✓ Plan kept!', false);
+        setTimeout(() => showSaveToast('', false), 2500);
+        document.querySelectorAll(`.visual-block[data-plan-id="${CSS.escape(planId)}"]`).forEach(el => {
+            const rc = el.getBoundingClientRect();
+            if (!rc.width || rc.bottom < 0 || rc.top > window.innerHeight) return;
+            el.classList.add('plan-celebrate');
+            setTimeout(() => el.classList.remove('plan-celebrate'), 1400);
+            const cx = rc.left + rc.width / 2, cy = rc.top + Math.min(rc.height / 2, 60);
+            const cols = ['#E3B341', '#F5D27A', '#ffffff', '#C9962B'];
+            for (let n = 0; n < 14; n++) {
+                const sp = document.createElement('span');
+                sp.className = 'plan-spark';
+                const ang = (n / 14) * Math.PI * 2, dist = 40 + Math.random() * 40;
+                sp.style.left = cx + 'px'; sp.style.top = cy + 'px';
+                sp.style.background = cols[n % cols.length];
+                sp.style.setProperty('--dx', Math.cos(ang) * dist + 'px');
+                sp.style.setProperty('--dy', Math.sin(ang) * dist + 'px');
+                document.body.appendChild(sp);
+                setTimeout(() => sp.remove(), 950);
+            }
+        });
+    }, 120);
 }
 function startPlannedBlock(dateKey, index) {
     const plan = timeData[dateKey] && timeData[dateKey][index];

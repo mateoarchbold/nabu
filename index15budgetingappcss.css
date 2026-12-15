@@ -7657,3 +7657,16 @@ html.beta-rail .planner-chrono-wrap { display: inline-flex; position: relative; 
 .pcp-start { background: var(--accent); color: #fff; border: none; }
 .pcp-sec { background: none; border: 1px solid var(--hair, var(--border-color)); color: var(--ink, var(--text)); }
 @media (max-width: 768px) { .pcb-cat { max-width: 70px; } .planner-chrono-pop { right: auto; left: 0; } }
+
+/* #128 Plan + what you did = one block */
+.visual-block.projected.plan-filling { opacity: 1 !important; overflow: hidden; background-color: color-mix(in srgb, var(--block-color) 38%, transparent) !important; background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--block-color) 22%, transparent) 0 6px, transparent 6px 12px); text-shadow: 0 1px 2px rgba(0,0,0,.4); border-color: var(--block-color) !important; }
+.visual-block.projected.plan-filling > :not(.plan-fill):not(.resize-handle) { position: relative; z-index: 1; }
+.visual-block.projected.plan-filling > .resize-handle { z-index: 2; }
+.plan-fill { position: absolute; left: 0; right: 0; background: var(--block-color); box-shadow: 0 0 0 100vmax rgba(0,0,0,0) inset; z-index: 0; pointer-events: none; }
+.visual-block.projected.plan-kept { opacity: 1 !important; border: 2px solid #E3B341 !important; box-shadow: 0 0 0 1px rgba(227,179,65,.35), 0 3px 10px rgba(227,179,65,.25) !important; }
+.plan-seal { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; margin-left: 4px; border-radius: 50%; background: #E3B341; color: #fff; font-size: .62rem; font-weight: 800; vertical-align: 1px; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+.visual-block.plan-celebrate { animation: planGlow 1.3s ease-out; z-index: 30 !important; }
+@keyframes planGlow { 0% { box-shadow: 0 0 0 0 rgba(227,179,65,.9); } 40% { box-shadow: 0 0 0 8px rgba(227,179,65,.35), 0 0 24px 6px rgba(227,179,65,.45); } 100% { box-shadow: 0 0 0 1px rgba(227,179,65,.35); } }
+.plan-spark { position: fixed; width: 6px; height: 6px; border-radius: 2px; pointer-events: none; z-index: 99999; transform: translate(-50%, -50%); animation: planSpark .9s cubic-bezier(.2,.7,.3,1) forwards; }
+@keyframes planSpark { to { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(160deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .plan-spark { display: none; } .visual-block.plan-celebrate { animation: none; } }
