@@ -7379,7 +7379,7 @@ body.nb-drag-selecting #notes-editor, body.nb-drag-selecting #notes-editor * { u
 
 /* #113 Big calendar Week / Month / Year switch + views (look B) */
 .planner-view-switch { display: none; }
-html.beta-rail .planner-view-switch { display: inline-flex; border: 1px solid var(--hair, var(--border-color)); border-radius: 6px; overflow: hidden; background: var(--card-bg); }
+html.beta-rail .planner-view-switch { display: inline-flex; flex: none; border: 1px solid var(--hair, var(--border-color)); border-radius: 6px; overflow: hidden; background: var(--card-bg); }
 .planner-view-switch button { background: none; border: none; border-right: 1px solid var(--hair, var(--border-color)); padding: 6px 14px; font: inherit; font-size: .78rem; font-weight: 500; color: var(--ink-2, var(--text-muted)); cursor: pointer; }
 .planner-view-switch button:last-child { border-right: none; }
 .planner-view-switch button:hover { background: var(--hover, rgba(127,127,127,.08)); color: var(--ink, var(--text)); }
@@ -7400,8 +7400,14 @@ html.beta-rail .planner-view-switch { display: inline-flex; border: 1px solid va
 .pm-sel { box-shadow: inset 0 0 0 1.5px var(--accent); }
 .pm-total { font-size: .8rem; font-weight: 650; color: var(--ink, var(--text)); font-variant-numeric: tabular-nums; }
 .pm-cats { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.pm-cat { display: flex; align-items: center; gap: 5px; font-size: .7rem; color: var(--ink-2, var(--text)); min-width: 0; }
-.pm-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+/* #114 filled rectangles = done, dashed outline = planned */
+.pm-cat { display: flex; align-items: center; gap: 5px; font-size: .7rem; font-weight: 600; min-width: 0; padding: 2px 6px; border-radius: 3px; background: color-mix(in srgb, var(--pc) 16%, transparent); color: color-mix(in srgb, var(--pc) 80%, var(--ink, #111)); border: 1px solid transparent; }
+.pm-cat .pm-cat-h { color: inherit; opacity: .8; font-weight: 500; }
+.pm-cat.pm-plan { background: none; border: 1px dashed color-mix(in srgb, var(--pc) 70%, transparent); font-weight: 500; }
+.pm-total-plan { color: var(--ink-3, var(--text-muted)); font-weight: 500; font-style: italic; }
+.pm-legend { justify-content: flex-start; padding: 10px 14px 8px; gap: 8px; }
+.pm-legend .pm-key { display: inline-flex; padding: 1px 8px; }
+.py-day.py-plan { box-shadow: inset 0 0 0 1px var(--accent); background-image: repeating-linear-gradient(45deg, transparent 0 3px, color-mix(in srgb, var(--accent) 14%, transparent) 3px 5px); }
 .pm-cat-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pm-cat-h { flex: none; color: var(--ink-3, var(--text-muted)); font-variant-numeric: tabular-nums; }
 .pm-more { font-size: .66rem; color: var(--ink-3, var(--text-muted)); padding-left: 12px; }
@@ -7437,5 +7443,10 @@ html.beta-rail .planner-view-switch { display: inline-flex; border: 1px solid va
     .pm-total { font-size: .62rem; }
     .pm-head { padding: 6px 2px; text-align: center; font-size: .6rem; letter-spacing: 0; }
     .pm-week-total { font-size: .64rem; padding: 0 4px; white-space: normal; text-align: right; }
-    html.beta-rail .planner-view-switch { flex: 1 1 100%; justify-content: center; }
+    .planner-view-switch button { padding: 5px 9px; font-size: .72rem; }
+}
+@media (max-width: 768px) { /* #114 phone: switch on its own line under the title */
+    html.beta-rail #planner-section > summary { flex-wrap: wrap; row-gap: 8px; }
+    html.beta-rail #planner-section > summary > div:has(.planner-view-switch) { flex-wrap: wrap; row-gap: 8px; }
+    html.beta-rail #planner-section > summary .planner-view-switch { order: 2; }
 }
