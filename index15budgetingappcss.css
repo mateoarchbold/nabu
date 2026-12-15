@@ -7616,3 +7616,20 @@ html.beta-rail #modal-submit-btn::after { content: attr(data-label); font-size: 
 .dj-carry { margin-left: 8px; font-size: .68rem; font-weight: 500; color: var(--ink-3, var(--text-muted)); font-style: normal; }
 .dj-topic-meta { font-size: .76rem; color: var(--ink-3, var(--text-muted)); margin-top: 3px; } .dj-topic-meta b { color: var(--ink, var(--text)); }
 .dj-topic-bar { height: 4px; background: rgba(127,127,127,.12); border-radius: 2px; margin-top: 7px; max-width: 360px; overflow: hidden; } .dj-topic-bar span { display: block; height: 100%; border-radius: 2px; }
+
+/* #123 Right-click menu: back to the dark menu with emojis (look B), just cleaner */
+html.beta-rail .context-menu-content { background: #1c1c1e; color: #f2f2f2; border: 1px solid #2e2e30; border-radius: 10px !important; padding: 6px; width: 232px; box-shadow: 0 14px 36px rgba(0,0,0,.35); }
+html.beta-rail .context-menu-item { color: #f2f2f2; font-size: .84rem; font-weight: 500; padding: 7px 10px; gap: 11px; border-radius: 6px !important; }
+html.beta-rail .context-menu-item > .ctx-svg { display: none !important; }
+html.beta-rail .context-menu-item > span:first-of-type { display: inline-flex !important; width: 18px; justify-content: center; font-size: .92rem !important; }
+html.beta-rail .context-menu-item:hover { background: #2c2c2e; }
+html.beta-rail .context-menu-item .ctx-kbd { color: #8e8e93; font-size: .7rem; }
+html.beta-rail .context-menu-item.delete-item { color: #ff6b6b; }
+html.beta-rail .context-menu-item.delete-item:hover { background: rgba(255,107,107,.12); color: #ff6b6b; }
+html.beta-rail .context-divider { border-top: 1px solid #2e2e30; margin: 5px 6px; }
+html.beta-rail .context-palette-header span:last-child { color: #8e8e93 !important; }
+html.beta-rail .color-swatch:hover { box-shadow: 0 0 0 2px #1c1c1e, 0 0 0 3.5px #f2f2f2; }
+html.beta-rail .context-default-btn { color: #d1d1d6; }
+html.beta-rail .context-default-btn:hover { background: #2c2c2e; }
+html.beta-rail .context-default-btn .default-circle { border-color: #10b981; }
+html.beta-rail .context-plan-info { color: #d1d1d6; border-bottom-color: #2e2e30; }
