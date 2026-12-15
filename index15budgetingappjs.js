@@ -1067,6 +1067,9 @@ function refreshApp() {
 // jumps. Keeps currentDate (the small calendar's month) in sync too, so
 // both calendars always agree on where you're looking.
 function shiftPlannerWeek(direction) {
+    const pv = plannerViewMode(); // #113 in Month / Year view the arrows move by month / year
+    if (pv === 'month') return shiftPlannerMonth(direction);
+    if (pv === 'year') return shiftPlannerMonth(direction * 12);
     const parts = selectedDateStr.split('-');
     const d = new Date(parts[0], parts[1] - 1, parts[2]);
     d.setDate(d.getDate() + (direction * 7));
@@ -1078,7 +1081,10 @@ function shiftPlannerWeek(direction) {
 function shiftPlannerMonth(direction) {
     const parts = selectedDateStr.split('-');
     const d = new Date(parts[0], parts[1] - 1, parts[2]);
-    d.setMonth(d.getMonth() + direction);
+    if (plannerViewMode() === 'year' && Math.abs(direction) < 12) direction *= 12; // #113 Ctrl+arrow in Year view = year
+    const want = d.getMonth() + direction;
+    d.setDate(1); d.setMonth(want);
+    d.setDate(Math.min(Number(parts[2]), new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); // #113 no skipping months on the 31st
     selectedDateStr = formatDateKey(d);
     currentDate = new Date(d);
     refreshApp();
@@ -3527,6 +3533,7 @@ function updateTodayNowLine() {
 function renderVisualMatrix() {
     const matrixGrid = document.getElementById('matrix-grid');
     if (!matrixGrid) return;
+    if (renderPlannerAltView()) return; // #113 Month / Year view
 
     matrixGrid.innerHTML = '';
 
@@ -3667,6 +3674,163 @@ function buildDaySummaryEl(dateKey) {
     }).join('');
     el.innerHTML = `<div class="mx-sum-pills">${pills}</div><div class="mx-sum-total">${fmtSumHours(total)}</div>`;
     return el;
+}
+
+// #113 Big calendar Week / Month / Year views (Beta look B).
+// Same calendar, three zoom levels. Month: every day with its total and
+// its top categories. Year: 12 small months, each day shaded by hours.
+// Click a day to open its week. Remembered in localStorage.
+function plannerViewMode() {
+    if (!document.documentElement.classList.contains('beta-rail')) return 'week';
+    try { const v = localStorage.getItem('nabuPlannerView'); return v === 'month' || v === 'year' ? v : 'week'; } catch (_) { return 'week'; }
+}
+function setPlannerView(v) {
+    try { localStorage.setItem('nabuPlannerView', v); } catch (_) {}
+    renderVisualMatrix();
+}
+function openPlannerWeekOf(dateKey) {
+    selectedDateStr = dateKey;
+    const p = dateKey.split('-');
+    currentDate = new Date(p[0], p[1] - 1, p[2]);
+    try { localStorage.setItem('nabuPlannerView', 'week'); } catch (_) {}
+    refreshApp();
+}
+function openPlannerMonthOf(dateKey) {
+    selectedDateStr = dateKey;
+    const p = dateKey.split('-');
+    currentDate = new Date(p[0], p[1] - 1, p[2]);
+    try { localStorage.setItem('nabuPlannerView', 'month'); } catch (_) {}
+    refreshApp();
+}
+function plannerDayHours(key) {
+    return (timeData[key] || []).reduce((s, b) => (b.type || 'actual') === 'actual' ? s + daySumHours(b) : s, 0);
+}
+function renderPlannerAltView() {
+    const mode = plannerViewMode();
+    const es = typeof currentLang !== 'undefined' && currentLang === 'es';
+    const alt = document.getElementById('planner-alt-view');
+    const cont = document.querySelector('.visual-matrix-container');
+    const bar = document.querySelector('.calendar-week-nav-bar');
+    const sw = document.getElementById('planner-view-switch');
+    if (sw) {
+        const L = es ? { week: 'Semana', month: 'Mes', year: 'Año' } : { week: 'Week', month: 'Month', year: 'Year' };
+        sw.querySelectorAll('button').forEach(b => { b.textContent = L[b.dataset.v]; b.classList.toggle('active', b.dataset.v === mode); });
+    }
+    if (bar) { bar.classList.toggle('pv-alt', mode !== 'week'); }
+    const prev = document.getElementById('planner-prev-btn'), next = document.getElementById('planner-next-btn');
+    const unit = mode === 'month' ? (es ? 'Mes' : 'Month') : mode === 'year' ? (es ? 'Año' : 'Year') : (es ? 'Semana' : 'Week');
+    if (prev) { prev.textContent = '◀ ' + unit; prev.title = (es ? 'Anterior' : 'Previous') + ' (←)'; }
+    if (next) { next.textContent = unit + ' ▶'; next.title = (es ? 'Siguiente' : 'Next') + ' (→)'; }
+    if (mode === 'week') {
+        if (alt) { alt.style.display = 'none'; alt.innerHTML = ''; }
+        if (cont) cont.style.display = '';
+        return false;
+    }
+    if (!alt) return false;
+    if (cont) cont.style.display = 'none';
+    alt.style.display = '';
+    const p = selectedDateStr.split('-');
+    const year = Number(p[0]), month = Number(p[1]) - 1;
+    const todayKey = formatDateKey(new Date());
+    const MN = es ? ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']
+                  : ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    const DN = es ? ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'] : ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    const esc = v => String(v).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+    const label = document.getElementById('week-nav-label');
+    alt.innerHTML = '';
+    alt.className = 'planner-alt-view pv-' + mode;
+
+    if (mode === 'month') {
+        if (label) label.innerText = `${MN[month]} ${year}`;
+        const first = new Date(year, month, 1);
+        const dim = new Date(year, month + 1, 0).getDate();
+        const weeks = Math.ceil((first.getDay() + dim) / 7);
+        const start = new Date(year, month, 1 - first.getDay());
+        const grid = document.createElement('div');
+        grid.className = 'pm-grid';
+        grid.innerHTML = DN.map(d => `<div class="pm-head">${d}</div>`).join('') + `<div class="pm-head pm-head-week">${es ? 'Semana' : 'Week'}</div>`;
+        const monthKeys = [];
+        for (let w = 0; w < weeks; w++) {
+            let weekSum = 0;
+            for (let i = 0; i < 7; i++) {
+                const d = new Date(start); d.setDate(start.getDate() + w * 7 + i);
+                const key = formatDateKey(d);
+                const inMonth = d.getMonth() === month;
+                if (inMonth) monthKeys.push(key);
+                const totals = {};
+                (timeData[key] || []).forEach(b => {
+                    if ((b.type || 'actual') !== 'actual') return;
+                    const h = daySumHours(b); if (h < 1 / 60) return;
+                    const c = b.category || 'General', k = c.toLowerCase();
+                    (totals[k] = totals[k] || { c, h: 0 }).h += h;
+                });
+                const rows = Object.values(totals).sort((a, b) => b.h - a.h);
+                const total = rows.reduce((s, r) => s + r.h, 0);
+                weekSum += total;
+                const show = rows.slice(0, 3);
+                const cell = document.createElement('div');
+                cell.className = 'pm-cell' + (inMonth ? '' : ' pm-out') + (key === todayKey ? ' pm-today' : '') + (key === selectedDateStr ? ' pm-sel' : '');
+                cell.dataset.key = key;
+                cell.title = es ? 'Abrir esta semana' : 'Open this week';
+                cell.innerHTML = `<div class="pm-top"><span class="pm-num">${d.getDate()}</span>${total ? `<span class="pm-total">${fmtSumHours(total)}</span>` : ''}</div>`
+                    + `<div class="pm-cats">${show.map(r => { const col = getCategoryColor(r.c); return `<div class="pm-cat" title="${esc(r.c)} · ${fmtSumHours(r.h)}"><span class="pm-dot" style="background:${col}"></span><span class="pm-cat-name">${esc(r.c)}</span><span class="pm-cat-h">${fmtSumHours(r.h)}</span></div>`; }).join('')}${rows.length > 3 ? `<div class="pm-more">+${rows.length - 3} ${es ? 'más' : 'more'}</div>` : ''}</div>`;
+                cell.addEventListener('click', () => openPlannerWeekOf(key));
+                grid.appendChild(cell);
+            }
+            const wk = document.createElement('div');
+            wk.className = 'pm-week-total';
+            wk.innerHTML = weekSum ? fmtSumHours(weekSum) : '–';
+            grid.appendChild(wk);
+        }
+        alt.appendChild(grid);
+        const sum = buildDaySummaryEl(monthKeys);
+        sum.classList.add('mx-sum-week', 'pv-sum');
+        sum.insertAdjacentHTML('afterbegin', `<div class="mx-sum-week-label">${es ? 'Total del mes' : 'Month total'}</div>`);
+        alt.appendChild(sum);
+        return true;
+    }
+
+    // Year view
+    if (label) label.innerText = String(year);
+    const yearKeys = [], hoursByKey = {};
+    let maxH = 0;
+    for (let d = new Date(year, 0, 1); d.getFullYear() === year; d.setDate(d.getDate() + 1)) {
+        const k = formatDateKey(d); yearKeys.push(k);
+        const h = plannerDayHours(k); hoursByKey[k] = h; if (h > maxH) maxH = h;
+    }
+    const level = h => h < 1 / 60 ? 0 : maxH <= 0 ? 0 : Math.min(4, Math.max(1, Math.ceil((h / maxH) * 4)));
+    const ini = es ? ['D','L','M','X','J','V','S'] : ['S','M','T','W','T','F','S'];
+    const wrap = document.createElement('div');
+    wrap.className = 'py-grid';
+    for (let m = 0; m < 12; m++) {
+        const first = new Date(year, m, 1), dim = new Date(year, m + 1, 0).getDate();
+        let mSum = 0;
+        let cells = '';
+        for (let i = 0; i < first.getDay(); i++) cells += '<span class="py-day py-blank"></span>';
+        for (let dd = 1; dd <= dim; dd++) {
+            const k = formatDateKey(new Date(year, m, dd));
+            const h = hoursByKey[k] || 0; mSum += h;
+            cells += `<span class="py-day py-l${level(h)}${k === todayKey ? ' py-today' : ''}" data-key="${k}" title="${MN[m].slice(0, 3)} ${dd} · ${h >= 1 / 60 ? fmtSumHours(h) : (es ? 'sin horas' : 'no time')}">${dd}</span>`;
+        }
+        const box = document.createElement('div');
+        box.className = 'py-month' + (m === month ? ' py-cur' : '');
+        box.innerHTML = `<div class="py-mhead"><button type="button" class="py-mname" data-m="${m}" title="${es ? 'Abrir mes' : 'Open month'}">${MN[m]}</button><span class="py-msum">${mSum >= 1 / 60 ? fmtSumHours(mSum) : ''}</span></div>`
+            + `<div class="py-days">${ini.map(x => `<span class="py-dow">${x}</span>`).join('')}${cells}</div>`;
+        wrap.appendChild(box);
+    }
+    wrap.addEventListener('click', e => {
+        const day = e.target.closest('.py-day[data-key]');
+        if (day) return openPlannerWeekOf(day.dataset.key);
+        const mn = e.target.closest('.py-mname');
+        if (mn) openPlannerMonthOf(formatDateKey(new Date(year, Number(mn.dataset.m), 1)));
+    });
+    alt.appendChild(wrap);
+    alt.insertAdjacentHTML('beforeend', `<div class="py-legend"><span>${es ? 'Menos' : 'Less'}</span>${[0,1,2,3,4].map(l => `<span class="py-day py-l${l}"></span>`).join('')}<span>${es ? 'Más' : 'More'}</span></div>`);
+    const sum = buildDaySummaryEl(yearKeys);
+    sum.classList.add('mx-sum-week', 'pv-sum');
+    sum.insertAdjacentHTML('afterbegin', `<div class="mx-sum-week-label">${es ? 'Total del año' : 'Year total'}</div>`);
+    alt.appendChild(sum);
+    return true;
 }
 
 // --- KEYBOARD LISTENER FOR DELETE / SUPR KEY / COPY / PASTE ---
