@@ -4325,8 +4325,8 @@ function openBlockContextMenu(e, dateKey, index, category, currentType) {
             const rep = acts && acts.length ? planReport(blkNow, acts) : null;
             if (rep) txt = planReportText(rep);
         }
-        ctxInfo.textContent = txt;
-        ctxInfo.style.display = txt ? '' : 'none';
+        ctxInfo.textContent = '';
+        ctxInfo.style.display = 'none'; // #126 no plan text in the menu (keeps it short)
     }
 
     if (btnA) btnA.dataset.ico = cur === 'projected' ? 'done' : 'plan';
