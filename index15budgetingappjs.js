@@ -2079,6 +2079,7 @@ function shiftSumPeriod(dir) {
     selectedDateStr = formatDateKey(d); currentDate = new Date(d);
     refreshApp();
 }
+function setSumSort(v) { try { localStorage.setItem('nabuSumSort', v); } catch (_) {} renderDayJournal(); }
 function setSumCategory(cat) {
     const f = document.getElementById('day-category-filter');
     if (!f) return;
@@ -2121,12 +2122,12 @@ function renderDayJournal() {
     keys.forEach(k => (timeData[k] || []).forEach((b, i) => {
         if (!b) return;
         const kind = isUntimed(b) ? 'other' : (b.type === 'projected' ? 'plan' : 'done');
-        if (kind === 'plan' && per !== 'day') return;
         all.push({ k, i, b, kind, cat: b.category || 'General' });
     }));
     all.sort((a, b) => a.k < b.k ? -1 : a.k > b.k ? 1 : startOf(a.b) - startOf(b.b));
     const totals = {};
-    all.forEach(x => { if (x.kind !== 'done') return; const c = x.cat.toLowerCase(); (totals[c] = totals[c] || { c: x.cat, h: 0 }).h += daySumHours(x.b); });
+    all.forEach(x => { const c = x.cat.toLowerCase(); const t = (totals[c] = totals[c] || { c: x.cat, h: 0, ph: 0 }); if (x.kind === 'done') t.h += daySumHours(x.b); else if (x.kind === 'plan') t.ph += daySumHours(x.b); });
+    let sortMode = 'az'; try { sortMode = localStorage.getItem('nabuSumSort') === 'hours' ? 'hours' : 'az'; } catch (_) {}
     const shown = all.filter(x => !q || x.cat.toLowerCase().includes(q));
     const total = shown.reduce((s, x) => x.kind === 'done' ? s + daySumHours(x.b) : s, 0);
 
@@ -2136,24 +2137,27 @@ function renderDayJournal() {
     const P = es ? { day: 'Día', week: 'Semana', month: 'Mes', year: 'Año' } : { day: 'Day', week: 'Week', month: 'Month', year: 'Year' };
     const M = es ? { all: 'Todo', text: 'Con descripción', topic: 'Por tema' } : { all: 'All', text: 'With description', topic: 'By topic' };
     const seg = (obj, cur, fn) => `<div class="dj-seg">${Object.keys(obj).map(v => `<button type="button" class="${v === cur ? 'active' : ''}" onclick="${fn}('${v}')">${obj[v]}</button>`).join('')}</div>`;
-    const pills = Object.values(totals).sort((a, b) => b.h - a.h).map(t => `<button type="button" class="dj-pill${q && t.c.toLowerCase() === q ? ' on' : ''}" onclick="setSumCategory(${esc(JSON.stringify(t.c))})"><span class="pm-sq" style="--pc:${getCategoryColor(t.c)}"></span>${esc(t.c)}<b>${fmtSumHours(t.h)}</b></button>`).join('');
+    const pillList = Object.values(totals).sort((a, b) => sortMode === 'hours' ? (b.h - a.h) || (b.ph - a.ph) : a.c.localeCompare(b.c, loc, { sensitivity: 'base' }));
+    const pills = pillList.map(t => `<button type="button" class="dj-pill${q && t.c.toLowerCase() === q ? ' on' : ''}${!t.h && t.ph ? ' dj-pill-plan' : ''}" onclick="setSumCategory(${esc(JSON.stringify(t.c))})"><span class="pm-sq" style="--pc:${getCategoryColor(t.c)}"></span>${esc(t.c)}${t.h ? `<b>${fmtSumHours(t.h)}</b>` : ''}${t.ph ? `<i>${fmtSumHours(t.ph)} ${es ? 'plan' : 'plan'}</i>` : ''}${!t.h && !t.ph ? '<b>–</b>' : ''}</button>`).join('');
+    const sortBtns = `<div class="dj-sort"><span>${es ? 'Ordenar' : 'Sort'}</span><button type="button" class="${sortMode === 'az' ? 'active' : ''}" onclick="setSumSort('az')">A–Z</button><button type="button" class="${sortMode === 'hours' ? 'active' : ''}" onclick="setSumSort('hours')">${es ? 'Horas' : 'Hours'}</button></div>`;
     head.innerHTML = `<div class="dj-bar">${seg(P, per, 'setSumPeriod')}${seg(M, mode, 'setSumMode')}</div>
         <div class="dj-head"><div class="dj-title"><button type="button" class="dj-arrow" onclick="shiftSumPeriod(-1)">‹</button><span class="dj-day">${esc(title)}</span><button type="button" class="dj-arrow" onclick="shiftSumPeriod(1)">›</button></div>
         <div class="dj-total">${total ? fmtSumHours(total) : '0h'} <span>${q ? esc(q) : (es ? 'registradas' : 'logged')}</span></div></div>
-        ${pills ? `<div class="dj-pills">${pills}</div>` : ''}`;
+        ${pills ? `<div class="dj-pills-wrap">${sortBtns}<div class="dj-pills">${pills}</div></div>` : ''}`;
 
     const editBtn = x => `<button type="button" class="dj-edit" title="${es ? 'Editar o eliminar' : 'Edit or delete'}" data-k="${x.k}" data-i="${x.i}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>`;
-    const links = per === 'day' ? planLinksForDay(keys[0]) : null;
+    const linkCache = {}; const linksFor = k => linkCache[k] || (linkCache[k] = planLinksForDay(k));
     const row = x => {
         const b = x.b, t = blockMinutes(b), live = b.liveTimer && !b.liveTimer.finished;
         const time = t ? `${hm(t[0])}–${live ? (es ? 'ahora' : 'now') : hm(t[1])}` : '';
         const h = x.kind === 'other' ? '' : fmtSumHours(daySumHours(b));
         let extra = '';
-        if (x.kind === 'plan' && links) { const a = links.plans.get(x.i); const r = a && a.length ? planReport(b, a) : null; extra = r ? `<span class="dj-pct">${r.pct}% ${es ? 'hecho' : 'done'}</span>` : `<span class="dj-pct dj-pct-none">${es ? 'sin empezar' : 'not started'}</span>`; }
+        if (x.kind === 'plan') { const a = linksFor(x.k).plans.get(x.i); const r = a && a.length ? planReport(b, a) : null; extra = r ? `<span class="dj-pct">${r.pct}% ${es ? 'hecho' : 'done'}</span>` : `<span class="dj-pct dj-pct-none">${es ? 'sin empezar' : 'not started'}</span>`; }
         return `<div class="dj-item dj-${x.kind}">
             <div class="dj-top"><span class="dj-cat"><span class="pm-sq" style="--pc:${getCategoryColor(x.cat)}"></span>${esc(x.cat)}</span>
-            <span class="dj-meta">${time}${h ? ` · <b>${h}</b>` : ''}${live ? ` <span class="dj-live">${es ? 'en curso' : 'running'}</span>` : ''}${extra}</span>${editBtn(x)}</div>
-            <textarea class="dj-text" rows="1" data-k="${x.k}" data-i="${x.i}" placeholder="${es ? 'Añadir descripción' : 'Add a description'}">${esc(b.name || '')}</textarea></div>`;
+            <span class="dj-meta">${time}${h ? ` · <b>${h}</b>` : ''}${live ? ` <span class="dj-live">${es ? 'en curso' : 'running'}</span>` : ''}${extra}</span>
+            <button type="button" class="dj-desc-btn" title="${es ? 'Editar descripción' : 'Edit description'}"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg></button>${editBtn(x)}</div>
+            <textarea class="dj-text${(b.name || '').trim() ? '' : ' dj-text-empty'}" rows="1" readonly data-k="${x.k}" data-i="${x.i}">${esc(b.name || '')}</textarea></div>`;
     };
     let html = '';
     if (!shown.length) html = `<div class="dj-empty">${es ? 'Nada registrado en este periodo.' : 'Nothing logged in this period.'}</div>`;
@@ -2193,8 +2197,15 @@ function renderDayJournal() {
     }
     box.innerHTML = html;
     const grow = ta => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; };
+    box.querySelectorAll('.dj-desc-btn').forEach(btn => btn.addEventListener('click', e => {
+        e.stopPropagation();
+        const ta = btn.closest('.dj-item').querySelector('.dj-text');
+        ta.readOnly = false; ta.classList.remove('dj-text-empty'); ta.classList.add('dj-editing'); grow(ta); ta.focus();
+        ta.setSelectionRange(ta.value.length, ta.value.length);
+    }));
     box.querySelectorAll('.dj-text').forEach(ta => {
         grow(ta);
+        ta.addEventListener('blur', () => { ta.readOnly = true; ta.classList.remove('dj-editing'); if (!ta.value.trim()) ta.classList.add('dj-text-empty'); });
         ta.addEventListener('input', () => grow(ta));
         ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ta.blur(); } });
         ta.addEventListener('change', () => {
