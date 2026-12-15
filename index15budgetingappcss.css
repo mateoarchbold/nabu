@@ -7460,3 +7460,29 @@ html.beta-rail .planner-width-btn:hover { background: var(--hover, rgba(127,127,
     html.beta-rail.planner-compact #planner-section .planner-body-row { max-width: 1120px; margin-left: auto; margin-right: auto; }
 }
 @media (max-width: 768px) { html.beta-rail .planner-width-btn { display: none; } }
+
+/* #117 Planned vs done */
+.matrix-day-col .visual-block.in-plan { left: 11px; right: 11px; z-index: 12; }
+.plan-pct { display: inline-block; margin-left: 4px; padding: 0 5px; border-radius: 3px; font-size: .62rem; font-weight: 700; line-height: 1.5; background: rgba(255,255,255,.92); vertical-align: 1px; }
+.plan-pct.pct-good { color: #15803d; } .plan-pct.pct-mid { color: #b45309; } .plan-pct.pct-low { color: #b91c1c; }
+.visual-block.plan-has-done { opacity: .75 !important; }
+.plan-start-btn { position: absolute; top: 3px; right: 3px; z-index: 3; width: 22px; height: 22px; border-radius: 50%; border: none; background: rgba(255,255,255,.95); color: #111; font-size: .62rem; line-height: 22px; text-align: center; cursor: pointer; padding: 0 0 0 2px; opacity: 0; transition: opacity .15s; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+.visual-block:hover .plan-start-btn, .visual-block.selected-block .plan-start-btn { opacity: 1; }
+@media (hover: none) { .plan-start-btn { opacity: .9; } }
+.context-plan-info { padding: 8px 12px; font-size: .74rem; line-height: 1.4; color: var(--ink-2, var(--text)); border-bottom: 1px solid var(--hair, var(--border-color)); max-width: 260px; }
+.plan-vs-done { display: flex; flex-direction: column; gap: 14px; }
+.pvd-empty { color: var(--ink-3, var(--text-muted)); font-size: .85rem; padding: 6px 2px; }
+.pvd-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 28px; }
+.pvd-big { display: flex; align-items: baseline; gap: 10px; }
+.pvd-pct { font-size: 2.2rem; font-weight: 700; color: var(--ink, var(--text)); font-variant-numeric: tabular-nums; line-height: 1; }
+.pvd-big-l, .pvd-stat span { font-size: .78rem; color: var(--ink-3, var(--text-muted)); }
+.pvd-stat { display: flex; flex-direction: column; gap: 2px; } .pvd-stat b { font-size: .95rem; color: var(--ink, var(--text)); }
+.pvd-tips { margin: 0; padding: 10px 14px 10px 30px; background: rgba(127,127,127,.06); border-radius: 6px; font-size: .84rem; line-height: 1.6; color: var(--ink, var(--text)); }
+.pvd-rows { display: flex; flex-direction: column; gap: 7px; }
+.pvd-row { display: grid; grid-template-columns: minmax(110px, 200px) 1fr 46px minmax(90px, auto); align-items: center; gap: 12px; font-size: .8rem; color: var(--ink, var(--text)); }
+.pvd-name { display: flex; align-items: center; gap: 7px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pvd-meter { height: 6px; background: rgba(127,127,127,.12); border-radius: 3px; overflow: hidden; } .pvd-meter span { display: block; height: 100%; border-radius: 3px; }
+.pvd-num { text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; }
+.pvd-meta { color: var(--ink-3, var(--text-muted)); font-size: .72rem; white-space: nowrap; }
+.pvd-foot { font-size: .7rem; color: var(--ink-3, var(--text-muted)); }
+@media (max-width: 768px) { .pvd-row { grid-template-columns: 1fr 60px 40px; } .pvd-meta { display: none; } }

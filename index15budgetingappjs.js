@@ -1038,6 +1038,7 @@ function refreshApp() {
     renderMobileCategoryOptions();
     renderCategoryStats();
     if (typeof renderActivityInsights === 'function') renderActivityInsights();
+    if (typeof renderPlanVsDone === 'function') renderPlanVsDone(); // #117
     renderNotesList();
     refreshAllCategoryDropdowns();
     activeLiveTimerRef = findActiveLiveTimer();
@@ -2311,7 +2312,7 @@ function findActiveLiveTimer() {
 // category/notes you'd already filled in there - so you get to choose
 // exactly where it lands, the same way any other activity you add gets
 // placed wherever you clicked.
-function beginLiveTimer(dateKey, startHour, startMin, category, name) {
+function beginLiveTimer(dateKey, startHour, startMin, category, name, planId) {
     if (activeLiveTimerRef) {
         showSaveToast('⚠️ Finish your current activity first', false);
         setTimeout(() => showSaveToast('', false), 2000);
@@ -2325,6 +2326,7 @@ function beginLiveTimer(dateKey, startHour, startMin, category, name) {
         category: category || 'General',
         name: name || '',
         type: 'actual',
+        ...(planId ? { planId } : {}), // #117 done inside this planned block
         liveTimer: {
             sid, // unique session id: a new session is never mistaken for an older one
             startHour,
@@ -3039,6 +3041,8 @@ function buildDayColumnEl(dateKey) {
 
         const blocks = timeData[dateKey] || [];
         let autoHourOffset = 9;
+        const planLinks = planLinksForDay(dateKey); // #117
+        const isTodayCol = dateKey === formatDateKey(new Date());
 
         blocks.forEach((block, index) => {
             const blockType = block.type || 'actual';
@@ -3311,13 +3315,35 @@ function buildDayColumnEl(dateKey) {
                 document.addEventListener('touchend', onTouchEnd);
             });
 
-            vBlock.innerHTML = `
-                <div class="visual-block-title">${blockType === 'projected' ? '🌫️ ' : ''}${escapeHtml(block.category)}${(block.remind !== undefined && block.remind !== null) ? ` <span class="block-reminder-bell" title="Reminder ${block.remind ? block.remind + ' min before' : 'when it starts'}">🔔</span>` : ''}</div>
+            // #117 planned vs done: actual blocks done inside a plan sit inside it,
+            // the plan shows how much of it you did
+            let planBadge = '', planStartBtn = '';
+            if (blockType === 'actual' && planLinks.linked.has(index)) vBlock.classList.add('in-plan');
+            if (blockType === 'projected') {
+                const acts = planLinks.plans.get(index);
+                if (acts && acts.length) {
+                    const rep = planReport(block, acts);
+                    if (rep) {
+                        vBlock.classList.add('plan-has-done');
+                        planBadge = ` <span class="plan-pct ${rep.pct >= 90 ? 'pct-good' : rep.pct >= 50 ? 'pct-mid' : 'pct-low'}">${rep.pct}%</span>`;
+                        vBlock.title = planReportText(rep);
+                    }
+                } else if (isTodayCol && !isUntimed(block)) {
+                    planStartBtn = `<button type="button" class="plan-start-btn" title="${currentLang === 'es' ? 'Empezar esta actividad ahora' : 'Start this now'}">▶</button>`;
+                }
+            }
+            vBlock.innerHTML = `${planStartBtn}
+                <div class="visual-block-title">${blockType === 'projected' ? '🌫️ ' : ''}${escapeHtml(block.category)}${planBadge}${(block.remind !== undefined && block.remind !== null) ? ` <span class="block-reminder-bell" title="Reminder ${block.remind ? block.remind + ' min before' : 'when it starts'}">🔔</span>` : ''}</div>
                 <div style="font-size:0.65rem; line-height:1.1;">${escapeHtml(block.name || '')}</div>
                 <div class="visual-block-time">${escapeHtml(block.timeRange)}</div>
                 <div class="resize-handle"></div>
             `;
 
+            const psb = vBlock.querySelector('.plan-start-btn'); // #117
+            if (psb) {
+                ['mousedown', 'touchstart', 'dblclick'].forEach(ev => psb.addEventListener(ev, e => e.stopPropagation(), { passive: true }));
+                psb.addEventListener('click', e => { e.stopPropagation(); e.preventDefault(); startPlannedBlock(dateKey, index); });
+            }
             // Resize handle
             const handle = vBlock.querySelector('.resize-handle');
             handle.addEventListener('mousedown', (e) => {
@@ -4063,6 +4089,22 @@ function openBlockContextMenu(e, dateKey, index, category, currentType) {
         btnB.querySelector('.ctx-type-text').innerText = un ? (es ? 'Contar horas' : 'Count hours') : (es ? 'No contar horas' : "Don't count hours");
     }
 
+    // #117 planned block: show how it went + "Start this now" (today only)
+    const ctxStart = document.getElementById('context-start-plan');
+    const ctxInfo = document.getElementById('context-plan-info');
+    if (ctxStart) ctxStart.style.display = (cur === 'projected' && dateKey === formatDateKey(new Date()) && !isUntimed(blkNow)) ? '' : 'none';
+    if (ctxStart) ctxStart.querySelector('.ctx-start-text').innerText = es ? 'Empezar ahora' : 'Start this now';
+    if (ctxInfo) {
+        let txt = '';
+        if (cur === 'projected' && blkNow) {
+            const acts = planLinksForDay(dateKey).plans.get(index);
+            const rep = acts && acts.length ? planReport(blkNow, acts) : null;
+            if (rep) txt = planReportText(rep);
+        }
+        ctxInfo.textContent = txt;
+        ctxInfo.style.display = txt ? '' : 'none';
+    }
+
     menu.style.display = 'block';
 
     // #62 Always fully on screen: measure the real menu size and keep it
@@ -4078,6 +4120,140 @@ function openBlockContextMenu(e, dateKey, index, category, currentType) {
     let top = Math.min(cy, window.innerHeight - hgt - margin);
     content.style.left = `${Math.max(margin, left)}px`;
     content.style.top = `${Math.max(margin, top)}px`;
+}
+
+// #117 Planned vs done -------------------------------------------------
+// Start a planned block and the real activity grows inside it. Nabu then
+// measures how much of the plan you did and what changed (late start,
+// early end...). Actual blocks also count for a plan when they're the
+// same category and overlap its time, so activities logged by hand work too.
+function blockMinutes(b) {
+    if (!b) return null;
+    if (b.liveTimer && !b.liveTimer.finished) {
+        const s = b.liveTimer.startHour * 60 + b.liveTimer.startMin;
+        const el = ((b.liveTimer.accumulatedMs || 0) + (b.liveTimer.runningSince ? Date.now() - b.liveTimer.runningSince : 0)) / 60000;
+        return [s, s + Math.max(el, 1)];
+    }
+    if (!b.timeRange) return null;
+    const r = b.timeRange.split(' to ');
+    if (r.length !== 2) return null;
+    const [sh, sm] = r[0].split(':').map(Number), [eh, em] = r[1].split(':').map(Number);
+    if ([sh, sm, eh, em].some(Number.isNaN)) return null;
+    const s = sh * 60 + sm, e = eh * 60 + em;
+    return e > s ? [s, e] : null;
+}
+function planLinksForDay(dateKey) {
+    const blocks = timeData[dateKey] || [];
+    const res = { plans: new Map(), linked: new Set() };
+    const plans = [];
+    blocks.forEach((b, i) => { if (b && b.type === 'projected' && !isUntimed(b)) { const t = blockMinutes(b); if (t) plans.push({ b, i, t }); } });
+    if (!plans.length) return res;
+    blocks.forEach((b, i) => {
+        if (!b || (b.type || 'actual') !== 'actual') return;
+        const t = blockMinutes(b); if (!t) return;
+        let p = b.planId ? plans.find(x => x.b.id && x.b.id === b.planId) : null;
+        if (!p) {
+            const cat = (b.category || 'General').toLowerCase();
+            p = plans.find(x => (x.b.category || 'General').toLowerCase() === cat && t[0] < x.t[1] && t[1] > x.t[0]);
+        }
+        if (!p) return;
+        if (!res.plans.has(p.i)) res.plans.set(p.i, []);
+        res.plans.get(p.i).push(b);
+        res.linked.add(i);
+    });
+    return res;
+}
+function planReport(plan, acts) {
+    const pt = blockMinutes(plan); if (!pt) return null;
+    const ts = acts.map(blockMinutes).filter(Boolean); if (!ts.length) return null;
+    const planMin = pt[1] - pt[0];
+    const doneMin = acts.reduce((s, b) => s + daySumHours(b) * 60, 0);
+    const first = Math.min(...ts.map(t => t[0])), last = Math.max(...ts.map(t => t[1]));
+    const running = acts.some(b => b.liveTimer && !b.liveTimer.finished);
+    return { planMin, doneMin, pct: Math.round(doneMin / planMin * 100), startDiff: Math.round(first - pt[0]), endDiff: Math.round(last - pt[1]), first, last, ps: pt[0], pe: pt[1], running };
+}
+function planReportText(r) {
+    const es = typeof currentLang !== 'undefined' && currentLang === 'es';
+    const hm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(Math.round(m % 60)).padStart(2, '0')}`;
+    const dur = m => fmtSumHours(Math.abs(m) / 60);
+    const parts = [];
+    parts.push(`${es ? 'Planeado' : 'Planned'} ${hm(r.ps)}–${hm(r.pe)} · ${es ? 'Hecho' : 'Did'} ${hm(r.first)}–${r.running ? (es ? 'ahora' : 'now') : hm(r.last)} (${fmtSumHours(r.doneMin / 60)})`);
+    parts.push(`${r.pct}% ${es ? 'del plan' : 'of the plan'}`);
+    if (Math.abs(r.startDiff) <= 5) parts.push(es ? 'empezaste a tiempo' : 'started on time');
+    else parts.push(r.startDiff > 0 ? (es ? `empezaste ${dur(r.startDiff)} tarde` : `started ${dur(r.startDiff)} late`) : (es ? `empezaste ${dur(r.startDiff)} antes` : `started ${dur(r.startDiff)} early`));
+    if (!r.running && Math.abs(r.endDiff) > 5) parts.push(r.endDiff < 0 ? (es ? `terminaste ${dur(r.endDiff)} antes` : `ended ${dur(r.endDiff)} early`) : (es ? `terminaste ${dur(r.endDiff)} después` : `ended ${dur(r.endDiff)} late`));
+    if (r.pct > 100) parts.push(es ? 'hiciste más de lo planeado' : 'did more than planned');
+    return parts.join(' · ');
+}
+function startPlannedBlock(dateKey, index) {
+    const plan = timeData[dateKey] && timeData[dateKey][index];
+    if (!plan || plan.type !== 'projected') return;
+    if (dateKey !== formatDateKey(new Date())) return;
+    if (!plan.id) plan.id = 'pl_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const now = new Date();
+    beginLiveTimer(dateKey, now.getHours(), now.getMinutes(), plan.category, plan.name || '', plan.id);
+}
+function startContextPlan() {
+    if (!contextBlockInfo) return;
+    const { dateKey, index } = contextBlockInfo;
+    closeBlockContextMenu();
+    startPlannedBlock(dateKey, index);
+}
+
+// "Plan vs done" card in Stats: last 30 days of plans whose time has passed.
+function renderPlanVsDone() {
+    const box = document.getElementById('plan-vs-done');
+    if (!box) return;
+    const es = typeof currentLang !== 'undefined' && currentLang === 'es';
+    const days = typeof planVsDoneRange !== 'undefined' ? planVsDoneRange : 30;
+    const now = new Date(), todayKey = formatDateKey(now), nowMin = now.getHours() * 60 + now.getMinutes();
+    const cats = {};
+    let plans = 0, started = 0, planMin = 0, keptMin = 0, delaySum = 0;
+    for (let i = 0; i < days; i++) {
+        const d = new Date(now); d.setDate(now.getDate() - i);
+        const key = formatDateKey(d);
+        const blocks = timeData[key]; if (!blocks) continue;
+        const links = planLinksForDay(key);
+        blocks.forEach((b, idx) => {
+            if (!b || b.type !== 'projected' || isUntimed(b)) return;
+            const t = blockMinutes(b); if (!t) return;
+            if (key === todayKey && t[1] > nowMin) return; // not over yet
+            const acts = links.plans.get(idx) || [];
+            const rep = acts.length ? planReport(b, acts) : null;
+            const c = b.category || 'General', k = c.toLowerCase();
+            const g = cats[k] = cats[k] || { c, plans: 0, started: 0, planMin: 0, keptMin: 0, delay: 0 };
+            const pm = t[1] - t[0], kept = rep ? Math.min(rep.doneMin, pm) : 0;
+            plans++; g.plans++; planMin += pm; g.planMin += pm; keptMin += kept; g.keptMin += kept;
+            if (rep) { started++; g.started++; delaySum += rep.startDiff; g.delay += rep.startDiff; }
+        });
+    }
+    const L = es ? { title: 'Plan vs hecho', sub: `Últimos ${days} días`, none: 'Aún no hay planes terminados. Planea una actividad (🌫️) y pulsa ▶ cuando la empieces: aquí verás cuánto cumpliste.', kept: 'del tiempo planeado lo hiciste', started: 'planes empezados', late: 'empiezas en promedio', cat: 'Categoría', of: 'de' }
+                 : { title: 'Plan vs done', sub: `Last ${days} days`, none: 'No finished plans yet. Plan an activity (🌫️) and press ▶ when you start it: here you\'ll see how much you kept.', kept: 'of your planned time you actually did', started: 'plans started', late: 'you start, on average,', cat: 'Category', of: 'of' };
+    const late = m => Math.abs(m) <= 5 ? (es ? 'a tiempo' : 'on time') : (m > 0 ? `${fmtSumHours(m / 60)} ${es ? 'tarde' : 'late'}` : `${fmtSumHours(-m / 60)} ${es ? 'antes' : 'early'}`);
+    const esc = v => String(v).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+    const tt = document.querySelector('.pvd-title-text'); if (tt) tt.textContent = L.title;
+    if (!plans) { box.innerHTML = `<div class="pvd-empty">${L.none}</div>`; return; }
+    const pct = Math.round(keptMin / planMin * 100);
+    const rows = Object.values(cats).sort((a, b) => b.planMin - a.planMin);
+    // Patterns worth telling you about
+    const tips = [];
+    rows.forEach(g => {
+        if (g.started >= 2 && g.delay / g.started >= 15) tips.push(es ? `Sueles empezar <b>${esc(g.c)}</b> ${fmtSumHours(g.delay / g.started / 60)} tarde.` : `You usually start <b>${esc(g.c)}</b> ${fmtSumHours(g.delay / g.started / 60)} late.`);
+        if (g.plans >= 3 && g.started / g.plans <= 0.5) tips.push(es ? `Te saltas ${Math.round((1 - g.started / g.plans) * 100)}% de tus planes de <b>${esc(g.c)}</b>.` : `You skip ${Math.round((1 - g.started / g.plans) * 100)}% of your <b>${esc(g.c)}</b> plans.`);
+        if (g.plans >= 3 && g.keptMin / g.planMin >= 0.9) tips.push(es ? `Cumples casi siempre <b>${esc(g.c)}</b> (${Math.round(g.keptMin / g.planMin * 100)}%).` : `You almost always keep <b>${esc(g.c)}</b> (${Math.round(g.keptMin / g.planMin * 100)}%).`);
+    });
+    box.innerHTML = `
+        <div class="pvd-head">
+            <div class="pvd-big"><span class="pvd-pct">${pct}%</span><span class="pvd-big-l">${L.kept}</span></div>
+            <div class="pvd-stat"><b>${started} ${L.of} ${plans}</b><span>${L.started}</span></div>
+            ${started ? `<div class="pvd-stat"><b>${late(delaySum / started)}</b><span>${L.late.replace(/,$/, '')}</span></div>` : ''}
+        </div>
+        ${tips.length ? `<ul class="pvd-tips">${tips.slice(0, 4).map(t => `<li>${t}</li>`).join('')}</ul>` : ''}
+        <div class="pvd-rows">${rows.map(g => { const gp = Math.round(g.keptMin / g.planMin * 100); const col = getCategoryColor(g.c); return `
+            <div class="pvd-row"><span class="pvd-name"><span class="pm-sq" style="--pc:${col}"></span>${esc(g.c)}</span>
+            <span class="pvd-meter"><span style="width:${Math.min(100, gp)}%;background:${col}"></span></span>
+            <span class="pvd-num">${gp}%</span><span class="pvd-meta">${g.started}/${g.plans}${g.started ? ' · ' + late(g.delay / g.started) : ''}</span></div>`; }).join('')}</div>
+        <div class="pvd-foot">${L.sub}</div>`;
 }
 
 function setContextBlockType(type) {

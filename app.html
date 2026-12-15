@@ -20,7 +20,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <!-- fonts load without blocking the first paint -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261215g">
+    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261215h">
     <!-- MP3 encoder for voice notes (smaller files). If it fails to load, voice notes are saved as WAV like before. -->
     <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js" defer></script>
     <!-- Paddle (payments) - loads in the background, never blocks the app -->
@@ -682,6 +682,14 @@
         <!-- #65 SECTION: ACTIVITY INSIGHTS - how often things happen
              (e.g. "Sick: 17 times this year, about every 21 days").
              Counts Completed activities and Notes, not Planned ones. -->
+        <!-- #117 Plan vs done: how much of your plans you actually did -->
+        <details class="details-section" open data-mobile-section="stats" id="plan-vs-done-section">
+            <summary class="details-summary">
+                <span><svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg><span class="pvd-title-text">Plan vs done</span></span>
+            </summary>
+            <div class="details-content"><div id="plan-vs-done" class="plan-vs-done"></div></div>
+        </details>
+
         <details class="details-section" open data-mobile-section="stats" id="insights-section">
             <summary class="details-summary">
                 <span><svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M12 20V4M20 20v-7"/></svg><span>Insights</span></span>
@@ -979,6 +987,11 @@
         <!-- RIGHT-CLICK CONTEXT MENU -->
         <div id="block-context-menu" class="context-menu-overlay" style="display: none;">
             <div class="context-menu-content">
+                <div id="context-plan-info" class="context-plan-info" style="display:none;"></div>
+                <button class="context-menu-item context-start-plan" id="context-start-plan" onclick="startContextPlan()" style="display:none;">
+                    <span style="font-size: 1rem;">▶️</span>
+                    <span class="ctx-start-text">Start this now</span>
+                </button>
                 <button class="context-menu-item" onclick="moveContextBlock()">
                     <span style="font-size: 1rem;">📦</span>
                     <span>Move</span>
@@ -1478,6 +1491,6 @@
 
     <!-- account system: loaded here (not in <head>) so the page can paint first -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="index15budgetingappjs.js?v=20261215g"></script>
+    <script src="index15budgetingappjs.js?v=20261215h"></script>
 </body>
 </html>
