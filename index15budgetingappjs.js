@@ -3202,30 +3202,6 @@ function buildDayColumnEl(dateKey) {
         let autoHourOffset = 9;
         const planLinks = planLinksForDay(dateKey); // #117
         const isTodayCol = dateKey === formatDateKey(new Date());
-        // #124 Overlapping activities: the later one sits on top, shifted to
-        // the right, and the one underneath gets narrower - both stay visible.
-        const laneOf = {};
-        (() => {
-            const vis = [];
-            blocks.forEach((b, i) => {
-                if (!b) return;
-                const ty = b.type || 'actual';
-                if (activePlaneFilter !== 'all' && ty !== activePlaneFilter) return;
-                if (hiddenCategories.some(c => c.toLowerCase() === (b.category || 'general').toLowerCase())) return;
-                const t = blockMinutes(b); if (!t) return;
-                vis.push({ i, s: t[0], e: Math.max(t[1], t[0] + 27) });
-            });
-            vis.sort((a, b) => a.s - b.s || b.e - a.e || a.i - b.i);
-            let cluster = [], clusterEnd = -1;
-            const flush = () => {
-                const cols = [];
-                cluster.forEach(x => { let c = cols.findIndex(end => end <= x.s); if (c < 0) { c = cols.length; cols.push(0); } cols[c] = x.e; x.c = c; });
-                cluster.forEach(x => { laneOf[x.i] = { c: x.c, n: cols.length }; });
-                cluster = []; clusterEnd = -1;
-            };
-            vis.forEach(x => { if (cluster.length && x.s >= clusterEnd) flush(); cluster.push(x); clusterEnd = Math.max(clusterEnd, x.e); });
-            if (cluster.length) flush();
-        })();
 
         blocks.forEach((block, index) => {
             const blockType = block.type || 'actual';
@@ -3501,15 +3477,7 @@ function buildDayColumnEl(dateKey) {
             // #117 planned vs done: actual blocks done inside a plan sit inside it,
             // the plan shows how much of it you did
             let planBadge = '', planStartBtn = '';
-            const lane = laneOf[index]; // #124
-            if (lane && lane.n > 1) {
-                const w = 2 / (lane.n + 1) * 100, l = lane.c / (lane.n + 1) * 100;
-                vBlock.style.left = `calc(${l}% + 3px)`;
-                vBlock.style.right = 'auto';
-                vBlock.style.width = `calc(${w}% - 6px)`;
-                vBlock.style.zIndex = String(10 + lane.c);
-                vBlock.classList.add('lane-stacked');
-            }
+            if (blockType === 'actual' && planLinks.linked.has(index)) vBlock.classList.add('in-plan');
             if (blockType === 'projected') {
                 const acts = planLinks.plans.get(index);
                 if (acts && acts.length) {
@@ -3751,6 +3719,7 @@ function renderVisualMatrix() {
     const matrixGrid = document.getElementById('matrix-grid');
     if (!matrixGrid) return;
     applyPlannerWidth(); // #115
+    updatePlannerChronoBtn(); // #125
     if (renderPlannerAltView()) return; // #113 Month / Year view
 
     matrixGrid.innerHTML = '';
@@ -3909,6 +3878,56 @@ function weekOfMonthLabel(d, short) {
     if (short) return es ? `${ord} semana` : `${ord} week`;
     return es ? `${ord} semana de ${MN[d.getMonth()]}` : `${ord} week of ${MN[d.getMonth()]}`;
 }
+// #125 Live chronometer from the big calendar header (look B): start one
+// right now with a category, then pause / finish it from the same button.
+function plannerChronoElapsed() {
+    if (!activeLiveTimerRef) return null;
+    const b = timeData[activeLiveTimerRef.dateKey] && timeData[activeLiveTimerRef.dateKey][activeLiveTimerRef.index];
+    if (!b || !b.liveTimer || b.liveTimer.finished) return null;
+    return { b, ms: (b.liveTimer.accumulatedMs || 0) + (b.liveTimer.runningSince ? Date.now() - b.liveTimer.runningSince : 0), running: !!b.liveTimer.runningSince };
+}
+function updatePlannerChronoBtn() {
+    const btn = document.getElementById('planner-chrono-btn');
+    if (!btn) return;
+    const es = typeof currentLang !== 'undefined' && currentLang === 'es';
+    const st = plannerChronoElapsed();
+    const esc = v => String(v || '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+    if (!st) { btn.classList.remove('on', 'paused'); btn.innerHTML = `<span class="pcb-play">▶</span>${es ? 'Cronómetro' : 'Chronometer'}`; return; }
+    btn.classList.add('on'); btn.classList.toggle('paused', !st.running);
+    btn.innerHTML = `<span class="pcb-dot"></span><span class="pcb-cat">${esc(st.b.category)}</span><span class="pcb-time">${timeToString(st.ms).slice(0, 8)}</span>`;
+}
+function closePlannerChronoPop() { const pop = document.getElementById('planner-chrono-pop'); if (pop) pop.style.display = 'none'; }
+function togglePlannerChronoPop() {
+    const pop = document.getElementById('planner-chrono-pop');
+    if (!pop) return;
+    if (pop.style.display !== 'none') { closePlannerChronoPop(); return; }
+    const es = typeof currentLang !== 'undefined' && currentLang === 'es';
+    const st = plannerChronoElapsed();
+    if (!st) {
+        pop.innerHTML = `<div class="pcp-title">${es ? 'Empezar ahora' : 'Start now'}</div>
+            <input type="text" id="pcp-cat" list="category-list" placeholder="${es ? 'Categoría' : 'Category'}" autocomplete="off">
+            <input type="text" id="pcp-desc" placeholder="${es ? 'Descripción (opcional)' : 'Description (optional)'}" autocomplete="off">
+            <button type="button" class="pcp-start" onclick="startPlannerChrono()">▶ ${es ? 'Empezar' : 'Start'}</button>`;
+        pop.style.display = '';
+        const cat = pop.querySelector('#pcp-cat'); cat.focus();
+        pop.querySelectorAll('input').forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Enter') startPlannerChrono(); if (e.key === 'Escape') closePlannerChronoPop(); }));
+    } else {
+        pop.innerHTML = `<div class="pcp-title">${es ? 'En curso' : 'Running'}: ${String(st.b.category || '').replace(/[&<>"]/g, '')}</div>
+            <div class="pcp-row"><button type="button" class="pcp-sec" onclick="pauseResumeLiveTimer(); closePlannerChronoPop(); updatePlannerChronoBtn();">${st.running ? (es ? '⏸ Pausar' : '⏸ Pause') : (es ? '▶ Seguir' : '▶ Resume')}</button>
+            <button type="button" class="pcp-start" onclick="finishLiveTimer(); closePlannerChronoPop(); updatePlannerChronoBtn();">✓ ${es ? 'Terminar' : 'Finish'}</button></div>`;
+        pop.style.display = '';
+    }
+}
+function startPlannerChrono() {
+    const cat = (document.getElementById('pcp-cat') || {}).value || '';
+    const desc = (document.getElementById('pcp-desc') || {}).value || '';
+    const now = new Date();
+    if (beginLiveTimer(formatDateKey(now), now.getHours(), now.getMinutes(), cat.trim() || 'General', desc.trim())) closePlannerChronoPop();
+    updatePlannerChronoBtn();
+}
+document.addEventListener('click', e => { if (!e.target.closest('#planner-chrono-wrap')) closePlannerChronoPop(); });
+setInterval(() => { if (activeLiveTimerRef) updatePlannerChronoBtn(); }, 1000);
+
 function plannerViewMode() {
     if (!document.documentElement.classList.contains('beta-rail')) return 'week';
     try { const v = localStorage.getItem('nabuPlannerView'); return v === 'month' || v === 'year' ? v : 'week'; } catch (_) { return 'week'; }
