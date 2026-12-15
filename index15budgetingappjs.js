@@ -3792,14 +3792,14 @@ function renderPlannerAltView() {
                 const ptotal = prow.reduce((s, r) => s + r.h, 0);
                 weekSum += total;
                 const all = rows.map(r => ({ ...r, plan: false })).concat(prow.map(r => ({ ...r, plan: true })));
-                const show = all.slice(0, 4);
+                const show = all.slice(0, 3);
                 const cell = document.createElement('div');
                 cell.className = 'pm-cell' + (inMonth ? '' : ' pm-out') + (key === todayKey ? ' pm-today' : '') + (key === selectedDateStr ? ' pm-sel' : '');
                 cell.dataset.key = key;
                 cell.title = es ? 'Abrir esta semana' : 'Open this week';
                 const topTotal = total ? `<span class="pm-total">${fmtSumHours(total)}</span>` : ptotal ? `<span class="pm-total pm-total-plan" title="${es ? 'Planeado' : 'Planned'}">${fmtSumHours(ptotal)}</span>` : '';
                 cell.innerHTML = `<div class="pm-top"><span class="pm-num">${d.getDate()}</span>${topTotal}</div>`
-                    + `<div class="pm-cats">${show.map(r => { const col = getCategoryColor(r.c); return `<div class="pm-cat${r.plan ? ' pm-plan' : ''}" style="--pc:${col}" title="${esc(r.c)} · ${fmtSumHours(r.h)}${r.plan ? (es ? ' · planeado' : ' · planned') : ''}"><span class="pm-cat-name">${esc(r.c)}</span><span class="pm-cat-h">${fmtSumHours(r.h)}</span></div>`; }).join('')}${all.length > 4 ? `<div class="pm-more">+${all.length - 4} ${es ? 'más' : 'more'}</div>` : ''}</div>`;
+                    + `<div class="pm-cats">${show.map(r => { const col = getCategoryColor(r.c); return `<div class="pm-cat${r.plan ? ' pm-plan' : ''}" style="--pc:${col}" title="${esc(r.c)} · ${fmtSumHours(r.h)}${r.plan ? (es ? ' · planeado' : ' · planned') : ''}"><span class="pm-sq"></span><span class="pm-cat-name">${esc(r.c)}</span><span class="pm-cat-h">${fmtSumHours(r.h)}</span></div>`; }).join('')}${all.length > 3 ? `<div class="pm-more">+${all.length - 3} ${es ? 'más' : 'more'}</div>` : ''}</div>`;
                 cell.addEventListener('click', () => openPlannerWeekOf(key));
                 grid.appendChild(cell);
             }
@@ -3809,7 +3809,7 @@ function renderPlannerAltView() {
             grid.appendChild(wk);
         }
         alt.appendChild(grid);
-        alt.insertAdjacentHTML('beforeend', `<div class="py-legend pm-legend"><span class="pm-cat pm-key" style="--pc:var(--ink-3, #888)"><span class="pm-cat-name">${es ? 'Hecho' : 'Done'}</span></span><span class="pm-cat pm-plan pm-key" style="--pc:var(--ink-3, #888)"><span class="pm-cat-name">${es ? 'Planeado' : 'Planned'}</span></span></div>`);
+        alt.insertAdjacentHTML('beforeend', `<div class="py-legend pm-legend"><span class="pm-cat pm-key" style="--pc:var(--ink-3, #888)"><span class="pm-sq"></span><span class="pm-cat-name">${es ? 'Hecho' : 'Done'}</span></span><span class="pm-cat pm-plan pm-key" style="--pc:var(--ink-3, #888)"><span class="pm-sq"></span><span class="pm-cat-name">${es ? 'Planeado' : 'Planned'}</span></span></div>`);
         const sum = buildDaySummaryEl(monthKeys);
         sum.classList.add('mx-sum-week', 'pv-sum');
         sum.insertAdjacentHTML('afterbegin', `<div class="mx-sum-week-label">${es ? 'Total del mes' : 'Month total'}</div>`);
