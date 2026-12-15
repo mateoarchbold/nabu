@@ -7633,3 +7633,6 @@ html.beta-rail .context-default-btn { color: #d1d1d6; }
 html.beta-rail .context-default-btn:hover { background: #2c2c2e; }
 html.beta-rail .context-default-btn .default-circle { border-color: #10b981; }
 html.beta-rail .context-plan-info { color: #d1d1d6; border-bottom-color: #2e2e30; }
+
+/* #124 stacked overlapping blocks: thin outline so the top one reads as on top */
+.matrix-day-col .visual-block.lane-stacked { box-shadow: 0 0 0 1.5px var(--card-bg, #fff), 0 2px 6px rgba(0,0,0,.12); }

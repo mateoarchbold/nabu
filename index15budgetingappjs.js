@@ -3202,6 +3202,30 @@ function buildDayColumnEl(dateKey) {
         let autoHourOffset = 9;
         const planLinks = planLinksForDay(dateKey); // #117
         const isTodayCol = dateKey === formatDateKey(new Date());
+        // #124 Overlapping activities: the later one sits on top, shifted to
+        // the right, and the one underneath gets narrower - both stay visible.
+        const laneOf = {};
+        (() => {
+            const vis = [];
+            blocks.forEach((b, i) => {
+                if (!b) return;
+                const ty = b.type || 'actual';
+                if (activePlaneFilter !== 'all' && ty !== activePlaneFilter) return;
+                if (hiddenCategories.some(c => c.toLowerCase() === (b.category || 'general').toLowerCase())) return;
+                const t = blockMinutes(b); if (!t) return;
+                vis.push({ i, s: t[0], e: Math.max(t[1], t[0] + 27) });
+            });
+            vis.sort((a, b) => a.s - b.s || b.e - a.e || a.i - b.i);
+            let cluster = [], clusterEnd = -1;
+            const flush = () => {
+                const cols = [];
+                cluster.forEach(x => { let c = cols.findIndex(end => end <= x.s); if (c < 0) { c = cols.length; cols.push(0); } cols[c] = x.e; x.c = c; });
+                cluster.forEach(x => { laneOf[x.i] = { c: x.c, n: cols.length }; });
+                cluster = []; clusterEnd = -1;
+            };
+            vis.forEach(x => { if (cluster.length && x.s >= clusterEnd) flush(); cluster.push(x); clusterEnd = Math.max(clusterEnd, x.e); });
+            if (cluster.length) flush();
+        })();
 
         blocks.forEach((block, index) => {
             const blockType = block.type || 'actual';
@@ -3477,7 +3501,15 @@ function buildDayColumnEl(dateKey) {
             // #117 planned vs done: actual blocks done inside a plan sit inside it,
             // the plan shows how much of it you did
             let planBadge = '', planStartBtn = '';
-            if (blockType === 'actual' && planLinks.linked.has(index)) vBlock.classList.add('in-plan');
+            const lane = laneOf[index]; // #124
+            if (lane && lane.n > 1) {
+                const w = 2 / (lane.n + 1) * 100, l = lane.c / (lane.n + 1) * 100;
+                vBlock.style.left = `calc(${l}% + 3px)`;
+                vBlock.style.right = 'auto';
+                vBlock.style.width = `calc(${w}% - 6px)`;
+                vBlock.style.zIndex = String(10 + lane.c);
+                vBlock.classList.add('lane-stacked');
+            }
             if (blockType === 'projected') {
                 const acts = planLinks.plans.get(index);
                 if (acts && acts.length) {
@@ -13339,7 +13371,10 @@ function dedupeOverlappingCopies() {
                 if (!b || !rb || (b.liveTimer && !b.liveTimer.finished)) continue;
                 const same = (a.category || '') === (b.category || '') && (a.name || '').trim() === (b.name || '').trim() && (a.type || 'actual') === (b.type || 'actual');
                 const overlap = ra[0] < rb[1] && rb[0] < ra[1];
-                if (same && overlap) drop.add(j);
+                // #124 only real copies of ONE activity: same id, or (no ids) the exact same time.
+                // Two different activities that just overlap are kept - you can stack them now.
+                const sameOne = (a.id && b.id) ? a.id === b.id : (ra[0] === rb[0] && ra[1] === rb[1]);
+                if (same && overlap && sameOne) drop.add(j);
             }
         }
         if (drop.size) { timeData[d] = arr.filter((_, i) => !drop.has(i)); changed = true; }
