@@ -2062,55 +2062,143 @@ function buildExampleActivityCard() {
 }
 
 // --- DAY SCHEDULE STACK ---
-// #120 Log page = summary of what you did inside each activity (look B).
-// One row per activity of the selected day, with a box to write what you
-// actually did (saved into the activity's description when you leave it).
+// #120/#121 Summary page (look B): what you did inside your activities, for a
+// day, week, month or year. Descriptions are optional - an empty session
+// keeps the last topic you wrote for that category, so "By topic" can show
+// e.g. "Chapter 1: 12 sessions, 14h, Dec 1-9" even if you wrote it once.
+function sumPeriod() { try { const v = localStorage.getItem('nabuSumPeriod'); return ['day', 'week', 'month', 'year'].includes(v) ? v : 'day'; } catch (_) { return 'day'; } }
+function sumMode() { try { const v = localStorage.getItem('nabuSumMode'); return ['all', 'text', 'topic'].includes(v) ? v : 'all'; } catch (_) { return 'all'; } }
+function setSumPeriod(v) { try { localStorage.setItem('nabuSumPeriod', v); } catch (_) {} renderDayJournal(); }
+function setSumMode(v) { try { localStorage.setItem('nabuSumMode', v); } catch (_) {} renderDayJournal(); }
+function shiftSumPeriod(dir) {
+    const p = selectedDateStr.split('-'); const d = new Date(p[0], p[1] - 1, p[2]);
+    const per = sumPeriod();
+    if (per === 'day') d.setDate(d.getDate() + dir);
+    else if (per === 'week') d.setDate(d.getDate() + 7 * dir);
+    else { d.setDate(1); d.setMonth(d.getMonth() + (per === 'year' ? 12 : 1) * dir); }
+    selectedDateStr = formatDateKey(d); currentDate = new Date(d);
+    refreshApp();
+}
+function setSumCategory(cat) {
+    const f = document.getElementById('day-category-filter');
+    if (!f) return;
+    f.value = f.value.trim().toLowerCase() === cat.toLowerCase() ? '' : cat;
+    renderDayScheduleStack();
+}
 function renderDayJournal() {
     const box = document.getElementById('day-journal');
     if (!box) return;
-    if (!document.documentElement.classList.contains('beta-rail')) { box.innerHTML = ''; const hh = document.getElementById('day-journal-head'); if (hh) hh.innerHTML = ''; return; }
+    const headOld = document.getElementById('day-journal-head');
+    if (!document.documentElement.classList.contains('beta-rail')) { box.innerHTML = ''; if (headOld) headOld.innerHTML = ''; return; }
     if (box.contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA') return; // never redraw while you type
     const es = typeof currentLang !== 'undefined' && currentLang === 'es';
-    const key = selectedDateStr;
-    const p = key.split('-'); const d = new Date(p[0], p[1] - 1, p[2]);
-    const dayName = d.toLocaleDateString(es ? 'es-ES' : 'en-US', { weekday: 'long', day: 'numeric', month: 'long' });
+    const per = sumPeriod(), mode = sumMode();
+    const p = selectedDateStr.split('-'); const sel = new Date(p[0], p[1] - 1, p[2]);
+    const loc = es ? 'es-ES' : 'en-US';
+    // Days in the period
+    let from, to;
+    if (per === 'day') { from = new Date(sel); to = new Date(sel); }
+    else if (per === 'week') { from = new Date(sel); from.setDate(sel.getDate() - sel.getDay()); to = new Date(from); to.setDate(from.getDate() + 6); }
+    else if (per === 'month') { from = new Date(sel.getFullYear(), sel.getMonth(), 1); to = new Date(sel.getFullYear(), sel.getMonth() + 1, 0); }
+    else { from = new Date(sel.getFullYear(), 0, 1); to = new Date(sel.getFullYear(), 11, 31); }
+    const keys = []; for (const d = new Date(from); d <= to; d.setDate(d.getDate() + 1)) keys.push(formatDateKey(d));
+    const fromKey = keys[0], toKey = keys[keys.length - 1];
+    const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+    const fmtD = (d, o) => d.toLocaleDateString(loc, o);
+    let title;
+    if (per === 'day') title = cap(fmtD(sel, { weekday: 'long', day: 'numeric', month: 'long' }));
+    else if (per === 'week') title = `${fmtD(from, { day: 'numeric', month: 'short' })} – ${fmtD(to, { day: 'numeric', month: 'short' })} · ${weekOfMonthLabel(sel)}`;
+    else if (per === 'month') title = cap(fmtD(sel, { month: 'long', year: 'numeric' }));
+    else title = String(sel.getFullYear());
     const esc = v => String(v == null ? '' : v).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
-    const blocks = timeData[key] || [];
+    const q = ((document.getElementById('day-category-filter') || {}).value || '').trim().toLowerCase();
     const startOf = b => { const t = blockMinutes(b); return t ? t[0] : 9999; };
-    const items = blocks.map((b, i) => ({ b, i })).sort((a, b) => startOf(a.b) - startOf(b.b));
-    const done = items.filter(x => (x.b.type || 'actual') === 'actual' && !isUntimed(x.b));
-    const planned = items.filter(x => x.b.type === 'projected' && !isUntimed(x.b));
-    const other = items.filter(x => isUntimed(x.b));
-    const total = done.reduce((s, x) => s + daySumHours(x.b), 0);
-    const links = planLinksForDay(key);
     const hm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(Math.round(m % 60)).padStart(2, '0')}`;
-    const row = ({ b, i }, kind) => {
-        const t = blockMinutes(b);
-        const live = b.liveTimer && !b.liveTimer.finished;
+    const dayLabel = k => { const x = k.split('-'); return cap(fmtD(new Date(x[0], x[1] - 1, x[2]), per === 'year' ? { day: 'numeric', month: 'short' } : { weekday: 'short', day: 'numeric', month: 'short' })); };
+
+    // Sessions in the period (planned ones only in Day view)
+    const all = [];
+    keys.forEach(k => (timeData[k] || []).forEach((b, i) => {
+        if (!b) return;
+        const kind = isUntimed(b) ? 'other' : (b.type === 'projected' ? 'plan' : 'done');
+        if (kind === 'plan' && per !== 'day') return;
+        all.push({ k, i, b, kind, cat: b.category || 'General' });
+    }));
+    all.sort((a, b) => a.k < b.k ? -1 : a.k > b.k ? 1 : startOf(a.b) - startOf(b.b));
+    const totals = {};
+    all.forEach(x => { if (x.kind !== 'done') return; const c = x.cat.toLowerCase(); (totals[c] = totals[c] || { c: x.cat, h: 0 }).h += daySumHours(x.b); });
+    const shown = all.filter(x => !q || x.cat.toLowerCase().includes(q));
+    const total = shown.reduce((s, x) => x.kind === 'done' ? s + daySumHours(x.b) : s, 0);
+
+    // Header: title, arrows, period + view switches, category pills
+    let head = headOld;
+    if (!head) { head = document.createElement('div'); head.id = 'day-journal-head'; head.className = 'day-journal dj-headwrap'; const card = document.getElementById('day-schedule-card'); card && card.insertBefore(head, card.firstChild); }
+    const P = es ? { day: 'Día', week: 'Semana', month: 'Mes', year: 'Año' } : { day: 'Day', week: 'Week', month: 'Month', year: 'Year' };
+    const M = es ? { all: 'Todo', text: 'Con descripción', topic: 'Por tema' } : { all: 'All', text: 'With description', topic: 'By topic' };
+    const seg = (obj, cur, fn) => `<div class="dj-seg">${Object.keys(obj).map(v => `<button type="button" class="${v === cur ? 'active' : ''}" onclick="${fn}('${v}')">${obj[v]}</button>`).join('')}</div>`;
+    const pills = Object.values(totals).sort((a, b) => b.h - a.h).map(t => `<button type="button" class="dj-pill${q && t.c.toLowerCase() === q ? ' on' : ''}" onclick="setSumCategory(${esc(JSON.stringify(t.c))})"><span class="pm-sq" style="--pc:${getCategoryColor(t.c)}"></span>${esc(t.c)}<b>${fmtSumHours(t.h)}</b></button>`).join('');
+    head.innerHTML = `<div class="dj-bar">${seg(P, per, 'setSumPeriod')}${seg(M, mode, 'setSumMode')}</div>
+        <div class="dj-head"><div class="dj-title"><button type="button" class="dj-arrow" onclick="shiftSumPeriod(-1)">‹</button><span class="dj-day">${esc(title)}</span><button type="button" class="dj-arrow" onclick="shiftSumPeriod(1)">›</button></div>
+        <div class="dj-total">${total ? fmtSumHours(total) : '0h'} <span>${q ? esc(q) : (es ? 'registradas' : 'logged')}</span></div></div>
+        ${pills ? `<div class="dj-pills">${pills}</div>` : ''}`;
+
+    const editBtn = x => `<button type="button" class="dj-edit" title="${es ? 'Editar o eliminar' : 'Edit or delete'}" data-k="${x.k}" data-i="${x.i}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>`;
+    const links = per === 'day' ? planLinksForDay(keys[0]) : null;
+    const row = x => {
+        const b = x.b, t = blockMinutes(b), live = b.liveTimer && !b.liveTimer.finished;
         const time = t ? `${hm(t[0])}–${live ? (es ? 'ahora' : 'now') : hm(t[1])}` : '';
-        const h = kind === 'other' ? '' : fmtSumHours(daySumHours(b));
+        const h = x.kind === 'other' ? '' : fmtSumHours(daySumHours(b));
         let extra = '';
-        if (kind === 'plan') { const a = links.plans.get(i); const r = a && a.length ? planReport(b, a) : null; extra = r ? `<span class="dj-pct">${r.pct}% ${es ? 'hecho' : 'done'}</span>` : `<span class="dj-pct dj-pct-none">${es ? 'sin empezar' : 'not started'}</span>`; }
-        const ph = kind === 'plan' ? (es ? '¿Qué planeas hacer?' : 'What do you plan to do?') : (es ? '¿Qué hiciste? (ej. integrales, capítulo 4)' : 'What did you do? (e.g. integrals, chapter 4)');
-        return `<div class="dj-item dj-${kind}" data-i="${i}">
-            <div class="dj-top"><span class="dj-cat"><span class="pm-sq" style="--pc:${getCategoryColor(b.category)}"></span>${esc(b.category || 'General')}</span>
-            <span class="dj-meta">${time}${h ? ` · <b>${h}</b>` : ''}${live ? ` <span class="dj-live">${es ? 'en curso' : 'running'}</span>` : ''}${extra}</span>
-            <button type="button" class="dj-edit" title="${es ? 'Editar o eliminar' : 'Edit or delete'}" data-edit="${i}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></div>
-            <textarea class="dj-text" rows="1" data-i="${i}" placeholder="${ph}">${esc(b.name || '')}</textarea></div>`;
+        if (x.kind === 'plan' && links) { const a = links.plans.get(x.i); const r = a && a.length ? planReport(b, a) : null; extra = r ? `<span class="dj-pct">${r.pct}% ${es ? 'hecho' : 'done'}</span>` : `<span class="dj-pct dj-pct-none">${es ? 'sin empezar' : 'not started'}</span>`; }
+        return `<div class="dj-item dj-${x.kind}">
+            <div class="dj-top"><span class="dj-cat"><span class="pm-sq" style="--pc:${getCategoryColor(x.cat)}"></span>${esc(x.cat)}</span>
+            <span class="dj-meta">${time}${h ? ` · <b>${h}</b>` : ''}${live ? ` <span class="dj-live">${es ? 'en curso' : 'running'}</span>` : ''}${extra}</span>${editBtn(x)}</div>
+            <textarea class="dj-text" rows="1" data-k="${x.k}" data-i="${x.i}" placeholder="${es ? 'Añadir descripción' : 'Add a description'}">${esc(b.name || '')}</textarea></div>`;
     };
-    const group = (label, arr, kind) => arr.length ? `<div class="dj-group"><div class="dj-group-h">${label}<span>${arr.length}</span></div>${arr.map(x => row(x, kind)).join('')}</div>` : '';
-    let head = document.getElementById('day-journal-head');
-    if (!head) { head = document.createElement('div'); head.id = 'day-journal-head'; head.className = 'day-journal dj-head'; const card = document.getElementById('day-schedule-card'); card && card.insertBefore(head, card.firstChild); }
-    head.innerHTML = `<div class="dj-day">${esc(dayName.charAt(0).toUpperCase() + dayName.slice(1))}</div><div class="dj-total">${total ? fmtSumHours(total) : '0h'} <span>${es ? 'registradas' : 'logged'}</span></div>`;
-    box.innerHTML = (items.length ? group(es ? 'Hecho' : 'Done', done, 'done') + group(es ? 'Planeado' : 'Planned', planned, 'plan') + group(es ? 'Sin horas' : 'No time', other, 'other')
-            : `<div class="dj-empty">${es ? 'Nada registrado este día.' : 'Nothing logged this day.'}</div>`);
+    let html = '';
+    if (!shown.length) html = `<div class="dj-empty">${es ? 'Nada registrado en este periodo.' : 'Nothing logged in this period.'}</div>`;
+    else if (mode === 'topic') {
+        // Topic stretches per category: an empty session continues the last topic
+        const lastTopic = {};
+        Object.keys(timeData).filter(k => k < fromKey).sort().forEach(k => (timeData[k] || []).forEach(b => { if (b && b.type !== 'projected' && b.name && b.name.trim()) lastTopic[(b.category || 'General').toLowerCase()] = b.name.trim(); }));
+        const byCat = {};
+        shown.filter(x => x.kind === 'done').forEach(x => {
+            const c = x.cat.toLowerCase();
+            const g = byCat[c] = byCat[c] || { c: x.cat, h: 0, stretches: [], cur: null };
+            const named = (x.b.name || '').trim();
+            const topic = named || g.cur?.topic || lastTopic[c] || '';
+            if (!g.cur || g.cur.topic !== topic) { g.cur = { topic, sessions: 0, h: 0, from: x.k, to: x.k, written: 0, carried: !named && !!topic && !g.stretches.length }; g.stretches.push(g.cur); }
+            g.cur.sessions++; g.cur.h += daySumHours(x.b); g.cur.to = x.k; if (named) g.cur.written++;
+            g.h += daySumHours(x.b);
+        });
+        const groups = Object.values(byCat).sort((a, b) => b.h - a.h);
+        html = groups.map(g => `<div class="dj-group"><div class="dj-topic-cat"><span class="pm-sq" style="--pc:${getCategoryColor(g.c)}"></span>${esc(g.c)}<b>${fmtSumHours(g.h)}</b></div>
+            ${g.stretches.map(st => { const share = g.h ? Math.round(st.h / g.h * 100) : 0; return `<div class="dj-topic">
+                <div class="dj-topic-name${st.topic ? '' : ' dj-none'}">${st.topic ? esc(st.topic) : (es ? 'Sin descripción' : 'No description')}${st.carried ? `<span class="dj-carry">${es ? 'desde antes' : 'from before'}</span>` : ''}</div>
+                <div class="dj-topic-meta">${st.from === st.to ? dayLabel(st.from) : `${dayLabel(st.from)} – ${dayLabel(st.to)}`} · ${st.sessions} ${es ? (st.sessions === 1 ? 'sesión' : 'sesiones') : (st.sessions === 1 ? 'session' : 'sessions')} · <b>${fmtSumHours(st.h)}</b>${st.sessions - st.written > 0 && st.topic ? ` · ${st.sessions - st.written} ${es ? 'sin escribir' : 'unwritten'}` : ''}</div>
+                <div class="dj-topic-bar"><span style="width:${share}%;background:${getCategoryColor(g.c)}"></span></div></div>`; }).join('')}</div>`).join('')
+            || `<div class="dj-empty">${es ? 'Nada registrado en este periodo.' : 'Nothing logged in this period.'}</div>`;
+    } else {
+        const list = mode === 'text' ? shown.filter(x => (x.b.name || '').trim()) : shown;
+        if (!list.length) html = `<div class="dj-empty">${es ? 'Ninguna actividad tiene descripción en este periodo.' : 'No activity has a description in this period.'}</div>`;
+        else if (mode === 'text') {
+            html = `<div class="dj-textlist">${list.map(x => `<div class="dj-line"><span class="dj-line-date">${dayLabel(x.k)}</span><span class="dj-cat"><span class="pm-sq" style="--pc:${getCategoryColor(x.cat)}"></span>${esc(x.cat)}</span><span class="dj-line-text">${esc(x.b.name)}</span><span class="dj-line-h">${x.kind === 'other' ? '' : fmtSumHours(daySumHours(x.b))}</span></div>`).join('')}</div>`;
+        } else if (per === 'day') {
+            const grp = (label, kind) => { const a = list.filter(x => x.kind === kind); return a.length ? `<div class="dj-group"><div class="dj-group-h">${label}<span>${a.length}</span></div>${a.map(row).join('')}</div>` : ''; };
+            html = grp(es ? 'Hecho' : 'Done', 'done') + grp(es ? 'Planeado' : 'Planned', 'plan') + grp(es ? 'Sin horas' : 'No time', 'other');
+        } else {
+            const byDay = {}; list.forEach(x => (byDay[x.k] = byDay[x.k] || []).push(x));
+            html = Object.keys(byDay).sort().map(k => { const h = byDay[k].reduce((s, x) => x.kind === 'done' ? s + daySumHours(x.b) : s, 0); return `<div class="dj-group"><div class="dj-group-h">${dayLabel(k)}<span>${h ? fmtSumHours(h) : ''}</span></div>${byDay[k].map(row).join('')}</div>`; }).join('');
+        }
+    }
+    box.innerHTML = html;
     const grow = ta => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; };
     box.querySelectorAll('.dj-text').forEach(ta => {
         grow(ta);
         ta.addEventListener('input', () => grow(ta));
         ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ta.blur(); } });
         ta.addEventListener('change', () => {
-            const b = (timeData[key] || [])[+ta.dataset.i];
+            const b = (timeData[ta.dataset.k] || [])[+ta.dataset.i];
             if (!b) return;
             b.name = ta.value.trim();
             saveData();
@@ -2118,7 +2206,7 @@ function renderDayJournal() {
             if (typeof renderAnalytics === 'function') renderAnalytics();
         });
     });
-    box.querySelectorAll('.dj-edit').forEach(btn => btn.addEventListener('click', e => { e.stopPropagation(); openEditModal(key, +btn.dataset.edit, e); }));
+    box.querySelectorAll('.dj-edit').forEach(btn => btn.addEventListener('click', e => { e.stopPropagation(); openEditModal(btn.dataset.k, +btn.dataset.i, e); }));
 }
 
 function renderDayScheduleStack() {
@@ -14247,7 +14335,7 @@ var betaRailSection = null;
 var BETA_RAIL_ITEMS = [
     ['timer', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>', 'Timer'],
     ['plan', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>', 'Plan'],
-    ['log', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>', 'Log'],
+    ['log', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>', 'Summary'], // #121 was Log
     ['stats', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>', 'Stats'],
     ['board', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/></svg>', 'Kanban'],
     ['notes', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg>', 'Notes']
