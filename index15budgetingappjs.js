@@ -1410,6 +1410,113 @@ function handleMobileCategorySelect(value) {
     }
 }
 
+// #129 Nabu's own category picker (replaces the browser's plain list):
+// colored squares, type to filter, ↑/↓ + Enter, "+ Create", delete or hide
+// a category with the trash icon, and "Manage categories" at the bottom.
+const CAT_PICKER_SEL = '.live-timer-category-input-el, #pcp-cat, #goal-category, .category-combo-input';
+const catPick = { input: null, el: null, idx: -1, items: [] };
+function hiddenPickerCats() { try { return JSON.parse(localStorage.getItem('nabuHiddenCats') || '[]'); } catch (_) { return []; } }
+function setHiddenPickerCats(a) { try { localStorage.setItem('nabuHiddenCats', JSON.stringify(a)); } catch (_) {} }
+function closeCatPicker() { if (catPick.el) catPick.el.style.display = 'none'; catPick.input = null; catPick.idx = -1; }
+function openCatPicker(input, showAll) {
+    if (!input) return;
+    if (!catPick.el) {
+        const el = document.createElement('div');
+        el.id = 'cat-picker'; el.className = 'cat-picker';
+        el.addEventListener('mousedown', e => e.preventDefault()); // keep typing focus in the field
+        el.addEventListener('click', e => {
+            const del = e.target.closest('.cp-del');
+            if (del) { e.stopPropagation(); catPickerDelete(del.dataset.c); return; }
+            if (e.target.closest('.cp-manage')) { closeCatPicker(); if (typeof openCategoryManageModal === 'function') openCategoryManageModal(); return; }
+            const row = e.target.closest('.cp-row');
+            if (row) pickCatPicker(+row.dataset.i);
+        });
+        document.body.appendChild(el);
+        catPick.el = el;
+    }
+    catPick.input = input;
+    catPick.idx = -1;
+    renderCatPicker(showAll);
+}
+function renderCatPicker(showAll) {
+    const input = catPick.input, el = catPick.el;
+    if (!input || !el) return;
+    const es = typeof currentLang !== 'undefined' && currentLang === 'es';
+    const q = showAll ? '' : (input.value || '').trim().toLowerCase();
+    const hidden = hiddenPickerCats();
+    const cats = getAllKnownCategories().filter(c => !hidden.includes(c) || c === q);
+    const matches = q ? cats.filter(c => c.includes(q)).sort((a, b) => (b.startsWith(q) - a.startsWith(q)) || a.localeCompare(b)) : cats;
+    catPick.items = [];
+    matches.forEach(c => catPick.items.push({ c }));
+    if (q && !getAllKnownCategories().includes(q)) catPick.items.push({ c: q, isNew: true });
+    const esc = v => String(v).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+    const hl = c => { if (!q) return esc(c); const i = c.indexOf(q); return i < 0 ? esc(c) : esc(c.slice(0, i)) + '<b>' + esc(c.slice(i, i + q.length)) + '</b>' + esc(c.slice(i + q.length)); };
+    const trash = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
+    el.innerHTML = `<div class="cp-head">${q ? (es ? 'Resultados' : 'Results') : (es ? 'Categorías' : 'Categories')}<span>${matches.length}</span></div><div class="cp-list">`
+        + (catPick.items.length ? catPick.items.map((it, i) => it.isNew
+            ? `<div class="cp-row cp-new${i === catPick.idx ? ' active' : ''}" data-i="${i}"><span class="cp-plus">+</span>${es ? 'Crear' : 'Create'} “${esc(it.c)}”</div>`
+            : `<div class="cp-row${i === catPick.idx ? ' active' : ''}" data-i="${i}"><span class="cp-sq" style="background:${getCategoryColor(it.c)}"></span><span class="cp-name">${hl(it.c)}</span><button type="button" class="cp-del" data-c="${esc(it.c)}" title="${es ? 'Eliminar de la lista' : 'Remove from the list'}">${trash}</button></div>`).join('')
+            : `<div class="cp-empty">${es ? 'Escribe un nombre para crear una categoría' : 'Type a name to create a category'}</div>`)
+        + `</div><button type="button" class="cp-manage">${es ? 'Administrar categorías…' : 'Manage categories…'}${hidden.length ? ` <span>· ${hidden.length} ${es ? 'ocultas' : 'hidden'}</span>` : ''}</button>`;
+    el.style.display = 'flex';
+    positionCatPicker();
+    const act = el.querySelector('.cp-row.active'); if (act) act.scrollIntoView({ block: 'nearest' });
+}
+function positionCatPicker() {
+    const input = catPick.input, el = catPick.el;
+    if (!input || !el) return;
+    const r = input.getBoundingClientRect();
+    const w = Math.max(r.width, 240);
+    el.style.width = w + 'px';
+    el.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
+    const below = window.innerHeight - r.bottom - 12, above = r.top - 12;
+    const h = Math.min(360, el.scrollHeight);
+    if (below >= Math.min(h, 220) || below >= above) { el.style.top = (r.bottom + 4) + 'px'; el.style.bottom = 'auto'; el.style.maxHeight = Math.max(160, below) + 'px'; }
+    else { el.style.top = 'auto'; el.style.bottom = (window.innerHeight - r.top + 4) + 'px'; el.style.maxHeight = Math.max(160, above) + 'px'; }
+}
+function pickCatPicker(i) {
+    const it = catPick.items[i], input = catPick.input;
+    if (!it || !input) return;
+    input.value = it.c;
+    if (!manualCategories.includes(it.c) && !getAllKnownCategories().includes(it.c)) { manualCategories.push(it.c); saveManualCategories(); refreshAllCategoryDropdowns(); }
+    const hidden = hiddenPickerCats(); if (hidden.includes(it.c)) setHiddenPickerCats(hidden.filter(x => x !== it.c));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    closeCatPicker();
+}
+function catPickerDelete(c) {
+    const es = typeof currentLang !== 'undefined' && currentLang === 'es';
+    if (isCategoryInUse(c)) {
+        if (!confirm(es ? `"${c}" tiene actividades guardadas.\n\n¿Ocultarla de esta lista? Tus actividades NO se borran y puedes volver a usarla escribiéndola.` : `"${c}" has saved activities.\n\nHide it from this list? Your activities are NOT deleted and you can use it again by typing it.`)) return;
+        const h = hiddenPickerCats(); if (!h.includes(c)) { h.push(c); setHiddenPickerCats(h); }
+    } else {
+        if (!confirm(es ? `¿Eliminar la categoría "${c}"?` : `Delete the category "${c}"?`)) return;
+        manualCategories = manualCategories.filter(x => x !== c); saveManualCategories();
+        if (customCategoryColors[c]) { delete customCategoryColors[c]; saveCustomCategoryColors(); }
+        refreshAllCategoryDropdowns();
+    }
+    const keep = catPick.input;
+    if (keep) { catPick.input = keep; renderCatPicker(!keep.value); keep.focus(); }
+}
+document.addEventListener('focusin', e => { const t = e.target; if (t && t.matches && t.matches(CAT_PICKER_SEL)) { t.setAttribute('autocomplete', 'off'); openCatPicker(t, !t.value); } });
+document.addEventListener('input', e => { const t = e.target; if (t && t.matches && t.matches(CAT_PICKER_SEL)) { catPick.input = t; catPick.idx = -1; if (!catPick.el) openCatPicker(t); else renderCatPicker(false); } });
+document.addEventListener('focusout', e => { if (catPick.input && e.target === catPick.input) setTimeout(() => { if (document.activeElement !== catPick.input) closeCatPicker(); }, 120); });
+document.addEventListener('keydown', e => {
+    if (!catPick.input || e.target !== catPick.input || !catPick.el || catPick.el.style.display === 'none') return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        const n = catPick.items.length; if (!n) return;
+        catPick.idx = e.key === 'ArrowDown' ? (catPick.idx + 1) % n : (catPick.idx <= 0 ? n - 1 : catPick.idx - 1);
+        const keep = catPick.idx; renderCatPicker(!catPick.input.value); catPick.idx = keep;
+        catPick.el.querySelectorAll('.cp-row').forEach(r => r.classList.toggle('active', +r.dataset.i === keep));
+        const act = catPick.el.querySelector('.cp-row.active'); if (act) act.scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'Enter' && catPick.idx >= 0) {
+        e.preventDefault(); e.stopImmediatePropagation(); pickCatPicker(catPick.idx);
+    } else if (e.key === 'Escape') { closeCatPicker(); }
+    else if (e.key === 'Enter') closeCatPicker();
+}, true);
+window.addEventListener('resize', () => { if (catPick.input) positionCatPicker(); });
+window.addEventListener('scroll', () => { if (catPick.input) positionCatPicker(); }, true);
+
 // --- CATEGORY COMBOBOX (shared by every "Category" field) ---
 // Type a letter and matching categories show up live; leaving it empty (or
 // clicking the ▾ arrow) lists every known category so you never have to type
@@ -1426,6 +1533,7 @@ function getCategoryComboEls(inputId) {
 
 function showCategoryCombo(inputId, forceShowAll) {
     const { input, list } = getCategoryComboEls(inputId);
+    if (input) { openCatPicker(input, forceShowAll || !input.value); return; } // #129
     if (!input || !list) return;
 
     const query = forceShowAll ? '' : input.value.trim().toLowerCase();
@@ -1463,6 +1571,8 @@ function selectCategoryCombo(inputId, value) {
 // (ignoring whatever's currently typed) so clicking the arrow is a reliable
 // "show me everything" action even if you'd typed a filter first.
 function toggleCategoryCombo(inputId) {
+    const ci = document.getElementById(inputId); // #129
+    if (ci) { if (catPick.input === ci && catPick.el && catPick.el.style.display !== 'none') closeCatPicker(); else { ci.focus(); openCatPicker(ci, true); } return; }
     const { list } = getCategoryComboEls(inputId);
     if (!list) return;
 
@@ -3960,7 +4070,7 @@ function togglePlannerChronoPop() {
     const st = plannerChronoElapsed();
     if (!st) {
         pop.innerHTML = `<div class="pcp-title">${es ? 'Empezar ahora' : 'Start now'}</div>
-            <input type="text" id="pcp-cat" list="category-list" placeholder="${es ? 'Categoría' : 'Category'}" autocomplete="off">
+            <input type="text" id="pcp-cat" placeholder="${es ? 'Categoría' : 'Category'}" autocomplete="off">
             <input type="text" id="pcp-desc" placeholder="${es ? 'Descripción (opcional)' : 'Description (optional)'}" autocomplete="off">
             <button type="button" class="pcp-start" onclick="startPlannerChrono()">▶ ${es ? 'Empezar' : 'Start'}</button>`;
         pop.style.display = '';

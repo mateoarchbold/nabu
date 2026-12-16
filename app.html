@@ -20,7 +20,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <!-- fonts load without blocking the first paint -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261215s">
+    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261216a">
     <!-- MP3 encoder for voice notes (smaller files). If it fails to load, voice notes are saved as WAV like before. -->
     <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js" defer></script>
     <!-- Paddle (payments) - loads in the background, never blocks the app -->
@@ -276,7 +276,7 @@
         <div class="live-timer-bar">
             <div class="live-timer-idle" data-role="idle">
                 <span class="live-timer-idle-icon">⏱️</span>
-                <input type="text" class="live-timer-category-input-el" placeholder="Category (e.g. coding)" data-i18n-placeholder="activity.categoryFullPlaceholder" list="category-list" onkeydown="if(event.key==='Enter') startLiveTimerActivity(this)">
+                <input type="text" class="live-timer-category-input-el" placeholder="Category (e.g. coding)" data-i18n-placeholder="activity.categoryFullPlaceholder" autocomplete="off" onkeydown="if(event.key==='Enter') startLiveTimerActivity(this)">
                 <input type="text" class="live-timer-notes-input-el" placeholder="Description (optional)" data-i18n-placeholder="timer.descPlaceholder" onkeydown="if(event.key==='Enter') startLiveTimerActivity(this)">
                 <button type="button" class="live-timer-start-btn" onclick="startLiveTimerActivity(this)" data-i18n="timer.start">▶ Start</button>
             </div>
@@ -362,7 +362,7 @@
         <div id="live-timer-bar" class="live-timer-bar">
             <div class="live-timer-idle" data-role="idle">
                 <span class="live-timer-idle-icon">⏱️</span>
-                <input type="text" class="live-timer-category-input-el" placeholder="Category (e.g. coding)" data-i18n-placeholder="activity.categoryFullPlaceholder" list="category-list" onkeydown="if(event.key==='Enter') startLiveTimerActivity(this)">
+                <input type="text" class="live-timer-category-input-el" placeholder="Category (e.g. coding)" data-i18n-placeholder="activity.categoryFullPlaceholder" autocomplete="off" onkeydown="if(event.key==='Enter') startLiveTimerActivity(this)">
                 <input type="text" class="live-timer-notes-input-el" placeholder="Description (optional)" data-i18n-placeholder="timer.descPlaceholder" onkeydown="if(event.key==='Enter') startLiveTimerActivity(this)">
                 <button type="button" class="live-timer-start-btn" onclick="startLiveTimerActivity(this)" data-i18n="timer.start">▶ Start</button>
             </div>
@@ -722,7 +722,7 @@
 
             <div class="details-content">
                 <div class="goal-controls">
-                    <input type="text" id="goal-category" list="category-list" placeholder="Category (e.g. coding)" data-i18n-placeholder="activity.categoryFullPlaceholder" autocomplete="off">
+                    <input type="text" id="goal-category" placeholder="Category (e.g. coding)" data-i18n-placeholder="activity.categoryFullPlaceholder" autocomplete="off">
                     <input type="number" id="goal-weekly-hours" min="0" step="0.5" placeholder="Weekly target (hrs)" data-i18n-placeholder="goals.weeklyPlaceholder">
                     <input type="number" id="goal-monthly-hours" min="0" step="0.5" placeholder="Monthly target (hrs)" data-i18n-placeholder="goals.monthlyPlaceholder">
                     <button class="btn-add" onclick="setCategoryGoal()" data-i18n="goals.setGoal">Set Goal</button>
@@ -1490,6 +1490,6 @@
 
     <!-- account system: loaded here (not in <head>) so the page can paint first -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="index15budgetingappjs.js?v=20261215s"></script>
+    <script src="index15budgetingappjs.js?v=20261216a"></script>
 </body>
 </html>

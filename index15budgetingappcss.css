@@ -7670,3 +7670,24 @@ html.beta-rail .planner-chrono-wrap { display: inline-flex; position: relative; 
 .plan-spark { position: fixed; width: 6px; height: 6px; border-radius: 2px; pointer-events: none; z-index: 99999; transform: translate(-50%, -50%); animation: planSpark .9s cubic-bezier(.2,.7,.3,1) forwards; }
 @keyframes planSpark { to { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(160deg); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .plan-spark { display: none; } .visual-block.plan-celebrate { animation: none; } }
+
+/* #129 Category picker */
+.cat-picker { position: fixed; z-index: 100000; display: none; flex-direction: column; background: var(--card-bg, #fff); color: var(--ink, var(--text)); border: 1px solid var(--hair, var(--border-color)); border-radius: 8px; box-shadow: 0 16px 40px rgba(0,0,0,.16), 0 2px 6px rgba(0,0,0,.06); overflow: hidden; font-size: .86rem; }
+.cp-head { display: flex; justify-content: space-between; padding: 9px 12px 6px; font-size: .66rem; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-3, var(--text-muted)); }
+.cp-list { overflow-y: auto; padding: 0 5px 5px; flex: 1; min-height: 0; }
+.cp-row { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 5px; cursor: pointer; }
+.cp-row:hover, .cp-row.active { background: var(--hover, rgba(127,127,127,.09)); }
+.cp-sq { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+.cp-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-name b { font-weight: 700; }
+.cp-del { opacity: 0; background: none; border: none; padding: 3px; border-radius: 4px; color: var(--ink-3, #888); cursor: pointer; display: flex; }
+.cp-row:hover .cp-del, .cp-row.active .cp-del { opacity: 1; }
+.cp-del:hover { color: #dc2626; background: rgba(220,38,38,.1); }
+@media (hover: none) { .cp-del { opacity: .7; } }
+.cp-new { color: var(--accent); font-weight: 600; }
+.cp-plus { width: 10px; text-align: center; font-weight: 700; }
+.cp-empty { padding: 10px; color: var(--ink-3, var(--text-muted)); font-size: .8rem; }
+.cp-manage { border: none; border-top: 1px solid var(--hair, var(--border-color)); background: none; text-align: left; padding: 9px 13px; font: inherit; font-size: .8rem; color: var(--ink-2, var(--text)); cursor: pointer; flex: none; }
+.cp-manage span { color: var(--ink-3, var(--text-muted)); }
+.cp-manage:hover { background: var(--hover, rgba(127,127,127,.08)); }
+.category-combo-list { display: none !important; }
