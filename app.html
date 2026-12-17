@@ -20,7 +20,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <!-- fonts load without blocking the first paint -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261217c">
+    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261217d">
     <!-- MP3 encoder for voice notes (smaller files). If it fails to load, voice notes are saved as WAV like before. -->
     <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js" defer></script>
     <!-- Paddle (payments) - loads in the background, never blocks the app -->
@@ -335,6 +335,11 @@
             <div class="planner-chrono-wrap" id="planner-chrono-wrap" onclick="event.preventDefault(); event.stopPropagation();">
                 <button type="button" class="planner-chrono-btn" id="planner-chrono-btn" onclick="togglePlannerChronoPop()"></button>
                 <div class="planner-chrono-pop" id="planner-chrono-pop" style="display:none;"></div>
+            </div>
+            <!-- #133 Show only one category on the big calendar -->
+            <div class="planner-filter-wrap" id="planner-filter-wrap" onclick="event.preventDefault(); event.stopPropagation();">
+                <button type="button" class="planner-chrono-btn planner-filter-btn" id="planner-filter-btn" onclick="togglePlannerFilterPop(event)"></button>
+                <div class="planner-chrono-pop planner-filter-pop" id="planner-filter-pop" style="display:none;"></div>
             </div>
             <!-- #114 Week / Month / Year switch, at the top next to Backlog (look B) -->
             <div class="planner-view-switch" id="planner-view-switch" onclick="event.preventDefault(); event.stopPropagation();">
@@ -1490,6 +1495,6 @@
 
     <!-- account system: loaded here (not in <head>) so the page can paint first -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="index15budgetingappjs.js?v=20261217c"></script>
+    <script src="index15budgetingappjs.js?v=20261217d"></script>
 </body>
 </html>

@@ -3364,6 +3364,7 @@ function buildDayColumnEl(dateKey) {
             if (hiddenCategories.some(c => c.toLowerCase() === (block.category || 'general').toLowerCase())) {
                 return;
             }
+            if (pfSkip(block)) return; // #133 one-category filter
 
             // A block still being driven by an active (unfinished) live
             // timer computes its own position/height from the timer's
@@ -3881,6 +3882,10 @@ function updateTodayNowLine() {
 }
 
 function renderVisualMatrix() {
+    _pfOn = true; // #133 the category filter only applies to the big calendar
+    try { return renderVisualMatrixInner(); } finally { _pfOn = false; updatePlannerFilterBtn(); }
+}
+function renderVisualMatrixInner() {
     const matrixGrid = document.getElementById('matrix-grid');
     if (!matrixGrid) return;
     applyPlannerWidth(); // #115
@@ -4010,7 +4015,7 @@ function buildDaySummaryEl(dateKey) {
     el.className = 'mx-sum';
     const totals = {};
     (Array.isArray(dateKey) ? dateKey : [dateKey]).flatMap(k => timeData[k] || []).forEach(b => {
-        if ((b.type || 'actual') !== 'actual') return;
+        if ((b.type || 'actual') !== 'actual' || pfSkip(b)) return;
         const h = daySumHours(b);
         if (h < 1 / 60) return;
         const c = b.category || 'General', k = c.toLowerCase();
@@ -4023,7 +4028,7 @@ function buildDaySummaryEl(dateKey) {
     // #103 just the category pills (same style as the day's activity list) + total
     const pills = rows.map(r => {
         const col = getCategoryColor(r.c);
-        return `<div class="category-day-total-pill mx-sum-pill" style="border-color:${col};" title="${esc(r.c)} · ${fmtSumHours(r.h)}"><span class="mx-sum-pill-name" style="color:${col};">${esc(r.c)}</span><span class="mx-sum-pill-sep">&nbsp;·&nbsp;</span><span class="mx-sum-pill-h">${fmtSumHours(r.h)}</span></div>`;
+        return `<div class="category-day-total-pill mx-sum-pill" data-cat="${esc(r.c)}" style="border-color:${col};" title="${esc(r.c)} · ${fmtSumHours(r.h)}"><span class="mx-sum-pill-name" style="color:${col};">${esc(r.c)}</span><span class="mx-sum-pill-sep">&nbsp;·&nbsp;</span><span class="mx-sum-pill-h">${fmtSumHours(r.h)}</span></div>`;
     }).join('');
     el.innerHTML = `<div class="mx-sum-pills">${pills}</div><div class="mx-sum-total">${fmtSumHours(total)}</div>`;
     return el;
@@ -4137,8 +4142,61 @@ function openPlannerMonthOf(dateKey) {
     try { localStorage.setItem('nabuPlannerView', 'month'); } catch (_) {}
     refreshApp();
 }
+// #133 Filter the big calendar to ONE category (week / month / year).
+// In memory only, so a fresh visit always shows everything.
+let plannerFocusCat = null, _pfOn = false;
+function pfSkip(b) { return _pfOn && !!plannerFocusCat && (b.category || 'General').toLowerCase() !== plannerFocusCat; }
+function setPlannerFocus(c) {
+    plannerFocusCat = c ? String(c).toLowerCase() : null;
+    closePlannerFilterPop();
+    renderVisualMatrix();
+}
+function updatePlannerFilterBtn() {
+    const btn = document.getElementById('planner-filter-btn');
+    if (!btn) return;
+    const es = typeof currentLang !== 'undefined' && currentLang === 'es';
+    const esc = v => String(v).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+    const icon = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>';
+    if (!plannerFocusCat) { btn.classList.remove('on'); btn.style.removeProperty('--pfc'); btn.innerHTML = `${icon}<span>${es ? 'Filtrar' : 'Filter'}</span>`; btn.title = es ? 'Ver solo una categoría' : 'Show only one category'; return; }
+    btn.classList.add('on'); btn.style.setProperty('--pfc', getCategoryColor(plannerFocusCat));
+    btn.innerHTML = `<span class="pfb-dot"></span><span class="pfb-name">${esc(plannerFocusCat)}</span><span class="pfb-x" title="${es ? 'Quitar filtro' : 'Clear filter'}">✕</span>`;
+    btn.title = es ? 'Cambiar categoría' : 'Change category';
+}
+function closePlannerFilterPop() { const p = document.getElementById('planner-filter-pop'); if (p) p.style.display = 'none'; }
+function togglePlannerFilterPop(e) {
+    if (e && e.target.closest('.pfb-x')) { setPlannerFocus(null); return; }
+    const pop = document.getElementById('planner-filter-pop');
+    if (!pop) return;
+    if (pop.style.display !== 'none') { closePlannerFilterPop(); return; }
+    const es = typeof currentLang !== 'undefined' && currentLang === 'es';
+    pop.innerHTML = `<input type="text" id="pf-search" placeholder="${es ? 'Buscar categoría' : 'Search category'}" autocomplete="off"><div class="pf-list" id="pf-list"></div>`;
+    pop.style.display = '';
+    const input = pop.querySelector('#pf-search');
+    const draw = () => {
+        const q = input.value.trim().toLowerCase();
+        const esc = v => String(v).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+        const cats = getAllKnownCategories().filter(c => !q || c.includes(q)).sort((a, b) => a.localeCompare(b));
+        pop.querySelector('#pf-list').innerHTML = (plannerFocusCat && !q ? `<div class="pf-row pf-all" data-c="">${es ? 'Ver todas' : 'Show all'}</div>` : '')
+            + (cats.length ? cats.map(c => `<div class="pf-row${c === plannerFocusCat ? ' active' : ''}" data-c="${esc(c)}"><span class="cp-sq" style="background:${getCategoryColor(c)}"></span>${esc(c)}</div>`).join('') : `<div class="pf-empty">${es ? 'Sin resultados' : 'No results'}</div>`);
+    };
+    draw();
+    input.addEventListener('input', draw);
+    input.addEventListener('keydown', ev => {
+        if (ev.key === 'Escape') closePlannerFilterPop();
+        if (ev.key === 'Enter') { const f = pop.querySelector('.pf-row:not(.pf-all)'); if (f) setPlannerFocus(f.dataset.c); }
+    });
+    pop.querySelector('#pf-list').addEventListener('click', ev => { const row = ev.target.closest('.pf-row'); if (row) setPlannerFocus(row.dataset.c || null); });
+    input.focus();
+}
+document.addEventListener('click', e => {
+    if (!e.target.closest('#planner-filter-wrap')) closePlannerFilterPop();
+    // click a category total under the big calendar = show only that one (click again = all)
+    const pill = e.target.closest('#planner-section .mx-sum-pill[data-cat]');
+    if (pill) { const c = pill.dataset.cat.toLowerCase(); setPlannerFocus(plannerFocusCat === c ? null : c); }
+});
+
 function plannerDayHours(key) {
-    return (timeData[key] || []).reduce((s, b) => (b.type || 'actual') === 'actual' ? s + daySumHours(b) : s, 0);
+    return (timeData[key] || []).reduce((s, b) => (b.type || 'actual') === 'actual' && !pfSkip(b) ? s + daySumHours(b) : s, 0);
 }
 function renderPlannerAltView() {
     const mode = plannerViewMode();
@@ -4195,6 +4253,7 @@ function renderPlannerAltView() {
                 // #114 done (filled) + planned (dashed) per category
                 const totals = {}, plans = {};
                 (timeData[key] || []).forEach(b => {
+                    if (pfSkip(b)) return;
                     const h = daySumHours(b); if (h < 1 / 60) return;
                     const c = b.category || 'General', k = c.toLowerCase();
                     const bag = (b.type || 'actual') === 'actual' ? totals : plans;
@@ -4239,7 +4298,7 @@ function renderPlannerAltView() {
     for (let d = new Date(year, 0, 1); d.getFullYear() === year; d.setDate(d.getDate() + 1)) {
         const k = formatDateKey(d); yearKeys.push(k);
         const h = plannerDayHours(k); hoursByKey[k] = h; if (h > maxH) maxH = h;
-        if (h < 1 / 60 && (timeData[k] || []).some(b => b.type === 'projected')) plannedDays.add(k);
+        if (h < 1 / 60 && (timeData[k] || []).some(b => b.type === 'projected' && !pfSkip(b))) plannedDays.add(k);
     }
     const level = h => h < 1 / 60 ? 0 : maxH <= 0 ? 0 : Math.min(4, Math.max(1, Math.ceil((h / maxH) * 4)));
     const ini = es ? ['D','L','M','X','J','V','S'] : ['S','M','T','W','T','F','S'];
