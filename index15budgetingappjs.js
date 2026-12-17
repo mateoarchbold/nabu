@@ -2755,8 +2755,8 @@ setInterval(() => {
 
     const elapsedMs = block.liveTimer.accumulatedMs + (block.liveTimer.runningSince ? Date.now() - block.liveTimer.runningSince : 0);
 
-    const elapsedEl = document.getElementById('live-timer-active-elapsed');
-    if (elapsedEl) elapsedEl.textContent = timeToString(elapsedMs).slice(0, 8);
+    // #131 every timer bar (Today + big calendar), not a missing id
+    document.querySelectorAll('.live-timer-active-elapsed').forEach(el => { el.textContent = timeToString(elapsedMs).slice(0, 8); });
     if (stopwatchLinkedToToday && typeof syncStopwatchWithLiveTimer === 'function') syncStopwatchWithLiveTimer();
 
     // Only actually grow the block's height while running - paused
