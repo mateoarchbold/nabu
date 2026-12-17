@@ -2705,8 +2705,10 @@ summary.details-summary:hover {
     box-shadow: 0 8px 24px rgba(0,0,0,0.3);
     transition: max-height 0.2s ease, opacity 0.2s ease;
 }
+.category-manager-panel:not(.open) { max-height: 0 !important; }
 .category-manager-panel.open {
     max-height: 400px;
+    z-index: 9000;
     overflow-y: auto;
     opacity: 1;
     pointer-events: auto;

@@ -933,8 +933,28 @@ function toggleCategoryManagerDropdown() {
     const opening = !panel.classList.contains('open');
     panel.classList.toggle('open', opening);
     if (trigger) trigger.classList.toggle('open', opening);
-    if (opening) renderCategoryManagerDropdown();
+    if (opening) { renderCategoryManagerDropdown(); placeCategoryManagerPanel(); }
 }
+// #134 The panel floats above everything (fixed), and opens UPWARD when
+// there isn't room below - it used to get cut off at the bottom of the page.
+function placeCategoryManagerPanel() {
+    const panel = document.getElementById('category-manager-panel');
+    const trigger = document.querySelector('.category-manager-trigger');
+    if (!panel || !trigger || !panel.classList.contains('open')) return;
+    const r = trigger.getBoundingClientRect();
+    const below = window.innerHeight - r.bottom - 12, above = r.top - 12;
+    panel.style.position = 'fixed';
+    panel.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 268)) + 'px';
+    if (below >= 260 || below >= above) {
+        panel.style.top = (r.bottom + 6) + 'px'; panel.style.bottom = 'auto';
+        panel.style.maxHeight = Math.min(400, below) + 'px';
+    } else {
+        panel.style.top = 'auto'; panel.style.bottom = (window.innerHeight - r.top + 6) + 'px';
+        panel.style.maxHeight = Math.min(400, above) + 'px';
+    }
+}
+window.addEventListener('resize', placeCategoryManagerPanel);
+window.addEventListener('scroll', placeCategoryManagerPanel, true);
 document.addEventListener('click', (e) => {
     const manager = document.getElementById('category-manager');
     const panel = document.getElementById('category-manager-panel');
