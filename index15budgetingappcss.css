@@ -7649,10 +7649,11 @@ html.beta-rail .planner-chrono-wrap { display: inline-flex; position: relative; 
 @keyframes pcbPulse { 50% { opacity: .35; } }
 .pcb-cat { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pcb-time { font-variant-numeric: tabular-nums; color: var(--ink-2, var(--text)); font-weight: 500; }
-.planner-chrono-pop { position: absolute; top: calc(100% + 6px); right: 0; z-index: 500; width: 260px; background: var(--card-bg); border: 1px solid var(--hair, var(--border-color)); border-radius: 8px; box-shadow: 0 14px 36px rgba(0,0,0,.16); padding: 12px; display: flex; flex-direction: column; gap: 8px; cursor: default; }
+.planner-chrono-pop { position: absolute; top: calc(100% + 6px); right: 0; z-index: 500; width: 300px; background: var(--card-bg); border: 1px solid var(--hair, var(--border-color)); border-radius: 8px; box-shadow: 0 14px 36px rgba(0,0,0,.16); padding: 12px; display: flex; flex-direction: column; gap: 8px; cursor: default; }
 .pcp-title { font-size: .72rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-3, var(--text-muted)); }
 .planner-chrono-pop input { height: 34px; border: 1px solid var(--hair, var(--border-color)); border-radius: 6px; padding: 0 10px; font: inherit; font-size: .85rem; background: var(--card-bg); color: var(--ink, var(--text)); }
 .pcp-row { display: flex; gap: 8px; } .pcp-row button { flex: 1; }
+.pcp-catrow input { flex: 1; min-width: 0; } .pcp-catrow .pcp-start { flex: 0 0 auto; padding: 0 12px; white-space: nowrap; }
 .pcp-start, .pcp-sec { height: 34px; border-radius: 6px; font: inherit; font-size: .84rem; font-weight: 600; cursor: pointer; }
 .pcp-start { background: var(--accent); color: #fff; border: none; }
 .pcp-sec { background: none; border: 1px solid var(--hair, var(--border-color)); color: var(--ink, var(--text)); }

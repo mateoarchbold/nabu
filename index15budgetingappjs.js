@@ -1466,13 +1466,13 @@ function positionCatPicker() {
     const input = catPick.input, el = catPick.el;
     if (!input || !el) return;
     const r = input.getBoundingClientRect();
-    const w = Math.max(r.width, 240);
+    const w = Math.max(r.width, 180);
     el.style.width = w + 'px';
     el.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
     const below = window.innerHeight - r.bottom - 12, above = r.top - 12;
     const h = Math.min(360, el.scrollHeight);
-    if (below >= Math.min(h, 220) || below >= above) { el.style.top = (r.bottom + 4) + 'px'; el.style.bottom = 'auto'; el.style.maxHeight = Math.max(160, below) + 'px'; }
-    else { el.style.top = 'auto'; el.style.bottom = (window.innerHeight - r.top + 4) + 'px'; el.style.maxHeight = Math.max(160, above) + 'px'; }
+    if (below >= Math.min(h, 220) || below >= above) { el.style.top = (r.bottom + 4) + 'px'; el.style.bottom = 'auto'; el.style.maxHeight = Math.min(340, Math.max(160, below)) + 'px'; }
+    else { el.style.top = 'auto'; el.style.bottom = (window.innerHeight - r.top + 4) + 'px'; el.style.maxHeight = Math.min(340, Math.max(160, above)) + 'px'; }
 }
 function pickCatPicker(i) {
     const it = catPick.items[i], input = catPick.input;
@@ -4070,11 +4070,13 @@ function togglePlannerChronoPop() {
     const st = plannerChronoElapsed();
     if (!st) {
         pop.innerHTML = `<div class="pcp-title">${es ? 'Empezar ahora' : 'Start now'}</div>
-            <input type="text" id="pcp-cat" placeholder="${es ? 'Categoría' : 'Category'}" autocomplete="off">
-            <input type="text" id="pcp-desc" placeholder="${es ? 'Descripción (opcional)' : 'Description (optional)'}" autocomplete="off">
-            <button type="button" class="pcp-start" onclick="startPlannerChrono()">▶ ${es ? 'Empezar' : 'Start'}</button>`;
+            <div class="pcp-row pcp-catrow"><input type="text" id="pcp-cat" placeholder="${es ? 'Categoría' : 'Category'}" autocomplete="off">
+            <button type="button" class="pcp-start" onclick="startPlannerChrono()">▶ ${es ? 'Empezar' : 'Start'}</button></div>
+            <input type="text" id="pcp-desc" placeholder="${es ? 'Descripción (opcional)' : 'Description (optional)'}" autocomplete="off">`;
         pop.style.display = '';
         const cat = pop.querySelector('#pcp-cat'); cat.focus();
+        // #130 after choosing a category, jump to the description so the picker closes and Start stays in view
+        cat.addEventListener('change', () => { const d = pop.querySelector('#pcp-desc'); if (d) setTimeout(() => d.focus(), 0); });
         pop.querySelectorAll('input').forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Enter') startPlannerChrono(); if (e.key === 'Escape') closePlannerChronoPop(); }));
     } else {
         pop.innerHTML = `<div class="pcp-title">${es ? 'En curso' : 'Running'}: ${String(st.b.category || '').replace(/[&<>"]/g, '')}</div>
@@ -4090,7 +4092,7 @@ function startPlannerChrono() {
     if (beginLiveTimer(formatDateKey(now), now.getHours(), now.getMinutes(), cat.trim() || 'General', desc.trim())) closePlannerChronoPop();
     updatePlannerChronoBtn();
 }
-document.addEventListener('click', e => { if (!e.target.closest('#planner-chrono-wrap')) closePlannerChronoPop(); });
+document.addEventListener('click', e => { if (!e.target.closest('#planner-chrono-wrap') && !e.target.closest('#cat-picker')) closePlannerChronoPop(); });
 setInterval(() => { if (activeLiveTimerRef) updatePlannerChronoBtn(); }, 1000);
 
 function plannerViewMode() {
