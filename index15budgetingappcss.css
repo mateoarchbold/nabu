@@ -7462,7 +7462,7 @@ html.beta-rail .planner-width-btn:hover { background: var(--hover, rgba(127,127,
 @media (max-width: 768px) { html.beta-rail .planner-width-btn { display: none; } }
 
 /* #117 Planned vs done */
-.matrix-day-col .visual-block.in-plan { left: 11px; right: 11px; z-index: 12; }
+.matrix-day-col .visual-block.in-plan { z-index: 12; } /* #132 same width as every block */
 .plan-pct { display: inline-block; margin-left: 4px; padding: 0 5px; border-radius: 3px; font-size: .62rem; font-weight: 700; line-height: 1.5; background: rgba(255,255,255,.92); vertical-align: 1px; }
 .plan-pct.pct-good { color: #15803d; } .plan-pct.pct-mid { color: #b45309; } .plan-pct.pct-low { color: #b91c1c; }
 .visual-block.plan-has-done { opacity: .75 !important; }
