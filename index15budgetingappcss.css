@@ -7717,3 +7717,13 @@ html.beta-rail #planner-section .mx-sum-pill[data-cat]:hover { filter: brightnes
 /* #135 ‹ › beside the Análisis date */
 .stats-nav-btn { width: 34px; min-width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--hair, var(--border-color)); border-radius: 6px; background: var(--card-bg); color: var(--ink, var(--text)); font-size: 1.2rem; line-height: 1; cursor: pointer; align-self: center; }
 .stats-nav-btn:hover { background: var(--hover, rgba(0,0,0,.05)); }
+
+/* #136 Add-activity window: the Agregar row always stays visible (sticks to
+   the bottom while the rest scrolls), long descriptions scroll inside their
+   own box, and the window can be dragged by its title (computer). */
+#quick-add-modal-content .modal-activity-notes { max-height: 30vh; overflow-y: auto; }
+#quick-add-modal-content .activity-submit-row { position: sticky; bottom: -20px; z-index: 3; background: var(--card-bg); margin-bottom: -20px; padding-bottom: 16px; }
+@media (min-width: 769px) {
+  #quick-add-modal-content #modal-time-label { cursor: move; user-select: none; padding-right: 30px; }
+  #quick-add-modal-content.qa-dragging { transition: none !important; opacity: .97; }
+}

@@ -4996,6 +4996,37 @@ function positionModalNearClick(clickEvent) {
     modalContent.style.top = `${y}px`;
 }
 
+// #136 Drag the add-activity window by its title (computer only)
+(function setupQuickAddDrag() {
+    let drag = null;
+    document.addEventListener('mousedown', e => {
+        const head = e.target.closest('#quick-add-modal-content #modal-time-label');
+        if (!head || window.innerWidth <= 768 || e.button !== 0) return;
+        const box = document.getElementById('quick-add-modal-content');
+        const r = box.getBoundingClientRect();
+        drag = { box, dx: e.clientX - r.left, dy: e.clientY - r.top, w: r.width, h: r.height };
+        box.classList.add('qa-dragging');
+        e.preventDefault();
+    }, true);
+    document.addEventListener('mousemove', e => {
+        if (!drag) return;
+        const x = Math.max(8 - drag.w + 80, Math.min(window.innerWidth - 80, e.clientX - drag.dx));
+        const y = Math.max(8, Math.min(window.innerHeight - drag.box.offsetHeight - 8, e.clientY - drag.dy)); // keep Agregar on screen
+        drag.box.style.left = x + 'px'; drag.box.style.top = y + 'px';
+    }, true);
+    document.addEventListener('mouseup', () => { if (drag) { drag.box.classList.remove('qa-dragging'); drag = null; } }, true);
+})();
+// Keep the whole window (and its Agregar button) on screen when the
+// description grows or the browser window gets shorter.
+function clampQuickAddModal() {
+    const box = document.getElementById('quick-add-modal-content');
+    if (!box || window.innerWidth <= 768 || !box.getClientRects().length) return;
+    const r = box.getBoundingClientRect();
+    if (r.bottom > window.innerHeight - 10) box.style.top = Math.max(10, window.innerHeight - 10 - r.height) + 'px';
+}
+document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#quick-add-modal-content')) clampQuickAddModal(); });
+window.addEventListener('resize', clampQuickAddModal);
+
 function openQuickAddModal(dateKey, hour, clickEvent) {
     quickAddSlotInfo = { mode: 'add', dateKey, hour };
     const modal = document.getElementById('quick-add-modal');
