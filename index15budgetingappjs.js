@@ -1211,6 +1211,20 @@ function handleStatsMonthPicked(value) {
     renderCategoryStats();
 }
 
+// #135 ‹ › (and ← / → keys) move Day / Week / Month back and forth
+function shiftStatsPeriod(dir) {
+    if (statsPeriod === 'month') {
+        const [y, m] = statsSelectedMonth.split('-').map(Number);
+        const d = new Date(y, m - 1 + dir, 1);
+        statsSelectedMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    } else {
+        const key = statsPeriod === 'day' ? statsSelectedDate : statsSelectedWeekAnchor;
+        const [y, m, dd] = key.split('-').map(Number);
+        const d = new Date(y, m - 1, dd + dir * (statsPeriod === 'day' ? 1 : 7));
+        if (statsPeriod === 'day') statsSelectedDate = formatDateKey(d); else statsSelectedWeekAnchor = formatDateKey(d);
+    }
+    renderCategoryStats();
+}
 function renderCategoryStats() {
     const donut = document.getElementById('category-stats-donut');
     const legend = document.getElementById('category-stats-legend');
@@ -14744,6 +14758,22 @@ document.addEventListener('keydown', (e) => {
     const dir = e.key === 'ArrowLeft' ? -1 : 1;
     e.preventDefault();
     if (e.ctrlKey || e.metaKey) shiftPlannerMonth(dir); else shiftPlannerWeek(dir);
+});
+
+// #135 Same keys for "Análisis por categoría" when it's on screen and the
+// big calendar isn't (look B Stats page).
+document.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    if (e.altKey || e.shiftKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return;
+    const a = document.activeElement;
+    if (a && (['INPUT', 'TEXTAREA', 'SELECT'].includes(a.tagName) || a.isContentEditable)) return;
+    const sec = document.getElementById('analytics-details-section');
+    if (!sec || !sec.open || !sec.getClientRects().length) return;
+    const r = sec.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > window.innerHeight) return;
+    if ([...document.querySelectorAll('.modal-overlay')].some(m => getComputedStyle(m).display !== 'none' && m.getClientRects().length)) return;
+    e.preventDefault();
+    shiftStatsPeriod(e.key === 'ArrowLeft' ? -1 : 1);
 });
 
 // #102 Show / hide the daily totals (big calendar and Today, separately)

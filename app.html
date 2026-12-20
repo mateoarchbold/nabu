@@ -20,7 +20,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <!-- fonts load without blocking the first paint -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261217e">
+    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261220a">
     <!-- MP3 encoder for voice notes (smaller files). If it fails to load, voice notes are saved as WAV like before. -->
     <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js" defer></script>
     <!-- Paddle (payments) - loads in the background, never blocks the app -->
@@ -678,9 +678,11 @@
                          no way to look at any other single day or month
                          from here (you'd have to go change the selected
                          date somewhere else on the page instead). -->
+                    <button type="button" class="stats-nav-btn" id="stats-prev-btn" onclick="shiftStatsPeriod(-1)" title="Anterior (←)" aria-label="Anterior">‹</button>
                     <input type="date" id="stats-day-picker" class="stats-period-picker" style="display:none;" onchange="handleStatsDayPicked(this.value)">
                     <input type="date" id="stats-week-picker" class="stats-period-picker" style="display:none;" onchange="handleStatsWeekPicked(this.value)">
                     <input type="month" id="stats-month-picker" class="stats-period-picker" style="display:none;" onchange="handleStatsMonthPicked(this.value)">
+                    <button type="button" class="stats-nav-btn" id="stats-next-btn" onclick="shiftStatsPeriod(1)" title="Siguiente (→)" aria-label="Siguiente">›</button>
                 </div>
                 <div class="category-stats-wrap">
                     <div class="category-stats-chart-col">
@@ -1495,6 +1497,6 @@
 
     <!-- account system: loaded here (not in <head>) so the page can paint first -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="index15budgetingappjs.js?v=20261217e"></script>
+    <script src="index15budgetingappjs.js?v=20261220a"></script>
 </body>
 </html>

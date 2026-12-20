@@ -7713,3 +7713,7 @@ html.beta-rail .planner-filter-wrap { display: inline-flex; position: relative; 
 .pf-empty { padding: 8px; font-size: .8rem; color: var(--ink-3, var(--text-muted)); }
 html.beta-rail #planner-section .mx-sum-pill[data-cat] { cursor: pointer; }
 html.beta-rail #planner-section .mx-sum-pill[data-cat]:hover { filter: brightness(.96); box-shadow: 0 0 0 1px currentColor inset; }
+
+/* #135 ‹ › beside the Análisis date */
+.stats-nav-btn { width: 34px; min-width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--hair, var(--border-color)); border-radius: 6px; background: var(--card-bg); color: var(--ink, var(--text)); font-size: 1.2rem; line-height: 1; cursor: pointer; align-self: center; }
+.stats-nav-btn:hover { background: var(--hover, rgba(0,0,0,.05)); }
