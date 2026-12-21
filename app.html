@@ -20,7 +20,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <!-- fonts load without blocking the first paint -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261220b">
+    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261221a">
     <!-- MP3 encoder for voice notes (smaller files). If it fails to load, voice notes are saved as WAV like before. -->
     <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js" defer></script>
     <!-- Paddle (payments) - loads in the background, never blocks the app -->
@@ -998,6 +998,10 @@
                     <span style="font-size: 1rem;">▶️</span>
                     <span class="ctx-start-text">Start this now</span>
                 </button>
+                <button class="context-menu-item context-commit-plan" id="context-commit-plan" onclick="toggleContextCommit()" style="display:none;">
+                    <span style="font-size: 1rem;">🎯</span>
+                    <span class="ctx-commit-text">Mark as commitment</span>
+                </button>
                 <button class="context-menu-item" onclick="moveContextBlock()">
                     <span style="font-size: 1rem;">📦</span>
                     <span>Move</span>
@@ -1241,6 +1245,7 @@
                     <button id="modal-type-projected" class="toggle-btn" onclick="setModalType('projected')" data-i18n="activity.planned">🌫️ Planned</button>
                     <button id="modal-type-actual" class="toggle-btn active" onclick="setModalType('actual')" data-i18n="activity.completed">🎯 Completed</button>
                 </div>
+                <button type="button" class="count-hours-btn commit-btn" id="modal-commit-btn" onclick="toggleModalCommit()" style="display:none;" title="Solo los compromisos se revisan contra lo que hiciste">🎯 Compromiso: No</button>
                 <button type="button" class="count-hours-btn" id="modal-count-hours" onclick="toggleModalUntimed()" title="Off = shows on the calendar but doesn't count as time">⏱ Count hours: On</button>
 
                 <div class="toggle-container">
@@ -1497,6 +1502,6 @@
 
     <!-- account system: loaded here (not in <head>) so the page can paint first -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="index15budgetingappjs.js?v=20261220b"></script>
+    <script src="index15budgetingappjs.js?v=20261221a"></script>
 </body>
 </html>

@@ -7727,3 +7727,9 @@ html.beta-rail #planner-section .mx-sum-pill[data-cat]:hover { filter: brightnes
   #quick-add-modal-content #modal-time-label { cursor: move; user-select: none; padding-right: 30px; }
   #quick-add-modal-content.qa-dragging { transition: none !important; opacity: .97; }
 }
+
+/* #138 Compromiso 🎯: a planned activity you promise to do. Solid border
+   (plans are dashed) so commitments stand out from plain plans/reminders. */
+.visual-block.projected.plan-commit { opacity: .8 !important; border: 2px solid var(--block-color, rgba(255,255,255,.9)) !important; }
+.visual-block .commit-mark { font-size: .85em; }
+.commit-btn.on { border-color: var(--accent) !important; color: var(--accent) !important; background: color-mix(in srgb, var(--accent) 8%, transparent) !important; font-weight: 700; }

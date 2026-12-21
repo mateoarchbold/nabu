@@ -537,6 +537,20 @@ try {
 // block.untimed = true. Replaces the old third type 'note'.
 let defaultEntryUntimed = false;
 let modalEntryUntimed = false;
+// #138 "Compromiso 🎯": only planned activities you mark as a real
+// commitment are checked against what you did (% kept, gold seal,
+// celebration). Every other plan is just a plan / reminder.
+let modalEntryCommit = false;
+function updateModalCommitBtn() {
+    const b = document.getElementById('modal-commit-btn'); if (!b) return;
+    const es = typeof currentLang !== 'undefined' && currentLang === 'es';
+    b.style.display = modalEntryType === 'projected' ? '' : 'none';
+    b.classList.toggle('on', modalEntryCommit);
+    b.textContent = modalEntryCommit ? (es ? '🎯 Compromiso: Sí — revisaré si lo cumplo' : "🎯 Commitment: Yes — I'll check if I did it")
+                                     : (es ? '🎯 Compromiso: No (solo plan / recordatorio)' : '🎯 Commitment: No (just a plan / reminder)');
+}
+function setModalCommit(v) { modalEntryCommit = !!v; updateModalCommitBtn(); }
+function toggleModalCommit() { setModalCommit(!modalEntryCommit); }
 function isUntimed(b) { return !!(b && (b.untimed || b.type === 'note')); }
 function countedHours(b) { return isUntimed(b) ? 0 : (parseFloat(b && b.hours) || 0); }
 function migrateNoteType() {
@@ -1666,6 +1680,7 @@ function setModalType(type) {
     document.getElementById('modal-type-projected')?.classList.toggle('active', type === 'projected');
     document.getElementById('modal-type-actual')?.classList.toggle('active', type === 'actual');
     document.getElementById('modal-type-note')?.classList.toggle('active', type === 'note');
+    if (typeof updateModalCommitBtn === 'function') updateModalCommitBtn();
 }
 
 // Mirrors setMode() for the main Log Time card, but for the popup
@@ -3379,7 +3394,7 @@ function buildDayColumnEl(dateKey) {
         const planState = new Map(), absorbed = new Set();
         planLinks.plans.forEach((acts, pIdx) => {
             const plan = blocks[pIdx];
-            if (!plan || acts.some(a => a.liveTimer && !a.liveTimer.finished)) return;
+            if (!plan || !plan.commit || acts.some(a => a.liveTimer && !a.liveTimer.finished)) return; // #138 only commitments
             const pt = blockMinutes(plan); if (!pt) return;
             const ts = acts.map(blockMinutes);
             if (ts.some(t => !t || t[0] < pt[0] - 10 || t[1] > pt[1] + 10)) return; // sticks out of the plan: keep it separate
@@ -3669,6 +3684,7 @@ function buildDayColumnEl(dateKey) {
                 const acts = planLinks.plans.get(index);
                 const pst = planState.get(index);
                 if (block.id) vBlock.dataset.planId = block.id;
+                if (block.commit) vBlock.classList.add('plan-commit');
                 if (pst) {
                     vBlock.title = planReportText(pst.rep);
                     if (pst.kept) {
@@ -3680,7 +3696,7 @@ function buildDayColumnEl(dateKey) {
                         planStartBtn = pst.segs.map(sg => `<div class="plan-fill" style="top:${((sg[0] - pst.pt[0]) / dur * 100).toFixed(2)}%;height:${((sg[1] - sg[0]) / dur * 100).toFixed(2)}%"></div>`).join('');
                         planBadge = ` <span class="plan-pct ${pst.rep.pct >= 50 ? 'pct-mid' : 'pct-low'}">${pst.rep.pct}%</span>`;
                     }
-                } else if (acts && acts.length) {
+                } else if (block.commit && acts && acts.length) {
                     const rep = planReport(block, acts);
                     if (rep) {
                         vBlock.classList.add('plan-has-done');
@@ -3692,7 +3708,7 @@ function buildDayColumnEl(dateKey) {
                 }
             }
             vBlock.innerHTML = `${planStartBtn}
-                <div class="visual-block-title">${blockType === 'projected' ? '🌫️ ' : ''}${escapeHtml(block.category)}${planBadge}${(block.remind !== undefined && block.remind !== null) ? ` <span class="block-reminder-bell" title="Reminder ${block.remind ? block.remind + ' min before' : 'when it starts'}">🔔</span>` : ''}</div>
+                <div class="visual-block-title">${blockType === 'projected' ? (block.commit ? '<span class="commit-mark" title="' + (currentLang === 'es' ? 'Compromiso' : 'Commitment') + '">🎯</span> ' : '🌫️ ') : ''}${escapeHtml(block.category)}${planBadge}${(block.remind !== undefined && block.remind !== null) ? ` <span class="block-reminder-bell" title="Reminder ${block.remind ? block.remind + ' min before' : 'when it starts'}">🔔</span>` : ''}</div>
                 <div style="font-size:0.65rem; line-height:1.1;">${escapeHtml(block.name || '')}</div>
                 <div class="visual-block-time">${escapeHtml(block.timeRange)}</div>
                 <div class="resize-handle"></div>
@@ -4578,6 +4594,12 @@ function openBlockContextMenu(e, dateKey, index, category, currentType) {
     const ctxInfo = document.getElementById('context-plan-info');
     if (ctxStart) ctxStart.style.display = (cur === 'projected' && dateKey === formatDateKey(new Date()) && !isUntimed(blkNow)) ? '' : 'none';
     if (ctxStart) ctxStart.querySelector('.ctx-start-text').innerText = es ? 'Empezar ahora' : 'Start this now';
+    const ctxCommit = document.getElementById('context-commit-plan'); // #138
+    if (ctxCommit) {
+        ctxCommit.style.display = cur === 'projected' ? '' : 'none';
+        const on = !!(blkNow && blkNow.commit);
+        ctxCommit.querySelector('.ctx-commit-text').innerText = on ? (es ? 'Quitar compromiso' : 'Remove commitment') : (es ? 'Marcar como compromiso' : 'Mark as commitment');
+    }
     if (ctxInfo) {
         let txt = '';
         if (cur === 'projected' && blkNow) {
@@ -4678,7 +4700,7 @@ function planReportText(r) {
 function celebrateIfPlanKept(planId) {
     let found = null;
     Object.keys(timeData).some(k => (timeData[k] || []).some((b, i) => { if (b && b.id === planId && b.type === 'projected') { found = { k, b }; return true; } return false; }));
-    if (!found) return;
+    if (!found || !found.b.commit) return; // #138
     const acts = planLinksForDay(found.k).plans.get(timeData[found.k].indexOf(found.b)) || [];
     const r = acts.length ? planReport(found.b, acts) : null;
     if (!r || r.pct < 90) return;
@@ -4714,6 +4736,20 @@ function startPlannedBlock(dateKey, index) {
     if (!plan.id) plan.id = 'pl_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const now = new Date();
     beginLiveTimer(dateKey, now.getHours(), now.getMinutes(), plan.category, plan.name || '', plan.id);
+}
+function toggleContextCommit() { // #138
+    if (!contextBlockInfo) return;
+    const { dateKey, index } = contextBlockInfo;
+    const b = timeData[dateKey] && timeData[dateKey][index];
+    closeBlockContextMenu();
+    if (!b || b.type !== 'projected') return;
+    pushUndoSnapshot();
+    if (b.commit) delete b.commit; else b.commit = true;
+    saveData();
+    refreshApp();
+    const es = typeof currentLang !== 'undefined' && currentLang === 'es';
+    showSaveToast(b.commit ? (es ? '🎯 Marcado como compromiso' : '🎯 Marked as commitment') : (es ? 'Ahora es solo un plan' : 'Now just a plan'), false);
+    setTimeout(() => showSaveToast('', false), 2000);
 }
 function startContextPlan() {
     if (!contextBlockInfo) return;
@@ -5047,6 +5083,7 @@ function openQuickAddModal(dateKey, hour, clickEvent) {
     showModalPriority(false); // #74
     setModalType(defaultEntryType);
     setModalUntimed(defaultEntryUntimed);
+    setModalCommit(false);
     hideModalError();
 
     const startH = hour !== undefined ? hour : getNextAvailableHour(dateKey);
@@ -5093,6 +5130,7 @@ function openEditModal(dateKey, index, clickEvent) {
     showModalPriority(false); // #74
     setModalType(item.type || 'actual');
     setModalUntimed(isUntimed(item));
+    setModalCommit(!!item.commit);
     hideModalError();
 
     // timeRange is always stored as "HH:MM to HH:MM" (both the simple-hours
@@ -5155,6 +5193,7 @@ function openBacklogEditModal(backlogId, clickEvent) {
 
     setModalType(item.type || 'actual');
     setModalUntimed(isUntimed(item));
+    setModalCommit(!!item.commit);
     hideModalError();
 
     // Backlog items only store a duration, not clock times - represent it
@@ -5251,7 +5290,7 @@ function submitQuickAddModal() {
     if (quickAddSlotInfo.mode === 'add') {
         if (dateVal) {
             if (!timeData[dateVal]) timeData[dateVal] = [];
-            timeData[dateVal].push({ category, name, hours, timeRange, type: modalEntryType, ...(modalEntryUntimed ? { untimed: true } : {}) });
+            timeData[dateVal].push({ category, name, hours, timeRange, type: modalEntryType, ...(modalEntryUntimed ? { untimed: true } : {}), ...(modalEntryType === 'projected' && modalEntryCommit ? { commit: true } : {}) });
             saveData();
         } else {
             backlogItems.unshift({ // #80 new items on top
@@ -5260,7 +5299,7 @@ function submitQuickAddModal() {
                 name,
                 hours,
                 type: modalEntryType,
-                ...(modalEntryUntimed ? { untimed: true } : {})
+                ...(modalEntryUntimed ? { untimed: true } : {}), ...(modalEntryType === 'projected' && modalEntryCommit ? { commit: true } : {})
             });
             saveBacklogItems();
         }
@@ -5280,7 +5319,7 @@ function submitQuickAddModal() {
                     name,
                     hours,
                     type: modalEntryType,
-                ...(modalEntryUntimed ? { untimed: true } : {})
+                ...(modalEntryUntimed ? { untimed: true } : {}), ...(modalEntryType === 'projected' && modalEntryCommit ? { commit: true } : {})
                 });
                 localStorage.setItem('flexibleTimeData', JSON.stringify(timeData));
                 localStorage.setItem('backlogItems', JSON.stringify(backlogItems));
@@ -5291,7 +5330,7 @@ function submitQuickAddModal() {
                 const [item] = timeData[dateKey].splice(index, 1);
                 if (timeData[dateKey].length === 0) delete timeData[dateKey];
                 if (!timeData[dateVal]) timeData[dateVal] = [];
-                timeData[dateVal].push({ category, name, hours, timeRange, type: modalEntryType, ...(modalEntryUntimed ? { untimed: true } : {}) });
+                timeData[dateVal].push({ category, name, hours, timeRange, type: modalEntryType, ...(modalEntryUntimed ? { untimed: true } : {}), ...(modalEntryType === 'projected' && modalEntryCommit ? { commit: true } : {}) });
                 localStorage.setItem('flexibleTimeData', JSON.stringify(timeData));
                 queueCloudSync();
             } else {
@@ -5299,6 +5338,7 @@ function submitQuickAddModal() {
                 timeData[dateKey][index].name = name;
                 timeData[dateKey][index].type = modalEntryType;
                 if (modalEntryUntimed) timeData[dateKey][index].untimed = true; else delete timeData[dateKey][index].untimed;
+                if (modalEntryType === 'projected' && modalEntryCommit) timeData[dateKey][index].commit = true; else delete timeData[dateKey][index].commit; // #138
                 timeData[dateKey][index].hours = hours;
                 timeData[dateKey][index].timeRange = timeRange;
                 saveData();
@@ -5316,7 +5356,7 @@ function submitQuickAddModal() {
                 backlogItems = backlogItems.filter(i => i.id !== backlogId);
                 if (selectedBacklogId === backlogId) selectedBacklogId = null;
                 if (!timeData[dateVal]) timeData[dateVal] = [];
-                timeData[dateVal].push({ category, name, hours, timeRange, type: modalEntryType, ...(modalEntryUntimed ? { untimed: true } : {}) });
+                timeData[dateVal].push({ category, name, hours, timeRange, type: modalEntryType, ...(modalEntryUntimed ? { untimed: true } : {}), ...(modalEntryType === 'projected' && modalEntryCommit ? { commit: true } : {}) });
                 localStorage.setItem('flexibleTimeData', JSON.stringify(timeData));
                 localStorage.setItem('backlogItems', JSON.stringify(backlogItems));
                 queueCloudSync();
@@ -5326,6 +5366,7 @@ function submitQuickAddModal() {
                 item.name = name;
                 item.type = modalEntryType;
                 if (modalEntryUntimed) item.untimed = true; else delete item.untimed;
+                if (modalEntryType === 'projected' && modalEntryCommit) item.commit = true; else delete item.commit; // #138
                 if (modalPriority) item.priority = modalPriority; else delete item.priority; // #74
                 item.hours = Math.round(hours * 100) / 100;
                 const projectSelect = document.getElementById('modal-project-select');
