@@ -6565,6 +6565,7 @@ function renderBoardSection() {
         }
         items.forEach(item => listEl.appendChild(buildBoardCardEl(item, col.status)));
     });
+    if (typeof renderKbViews === 'function') renderKbViews(); // #139
 }
 
 function buildBoardCardEl(item, status) {
@@ -6692,6 +6693,7 @@ let notesNotebooks = [];
 // sees on the main "All" board too, never something that has to be
 // duplicated or separately kept in sync between the two views.
 let boardProjects = [];
+let stepProjects = []; // #139 projects with steps (Kanban → Proyectos)
 let activeBoardProject = localStorage.getItem('activeBoardProject') || '';
 let activeNotebookFilter = '';
 const NO_NOTEBOOK = '__none__'; // #111 the "No notebook" row: notes that aren't in any notebook
@@ -10414,7 +10416,7 @@ let realtimeChannel = null;
 
 // Bundles everything worth syncing into one payload for the `app_data` column.
 function buildSyncPayload() {
-    return { timeData, backlogItems, categoryGoals, customCategoryColors, notesData, notesNotebooks, boardProjects, trashedItems, manualCategories, hiddenCategories };
+    return { timeData, backlogItems, categoryGoals, customCategoryColors, notesData, notesNotebooks, boardProjects, trashedItems, manualCategories, hiddenCategories, stepProjects };
 }
 
 // Debounced cloud save — called from every existing local save function so
@@ -10841,6 +10843,7 @@ function applyCloudSnapshot(cloudData) {
     notesData = cloudData.notesData || [];
     notesNotebooks = cloudData.notesNotebooks || [];
     boardProjects = cloudData.boardProjects || [];
+    stepProjects = cloudData.stepProjects || []; // #139
     trashedItems = cloudData.trashedItems || [];
     // manualCategories previously only lived in localStorage (this is
     // the first version that syncs it to the cloud too) - merge rather
@@ -10858,6 +10861,7 @@ function applyCloudSnapshot(cloudData) {
     localStorage.setItem('notesData', JSON.stringify(notesData));
     localStorage.setItem('notesNotebooks', JSON.stringify(notesNotebooks));
     localStorage.setItem('boardProjects', JSON.stringify(boardProjects));
+    localStorage.setItem('stepProjects', JSON.stringify(stepProjects));
     localStorage.setItem('trashedItems', JSON.stringify(trashedItems));
     localStorage.setItem('manualCategories', JSON.stringify(manualCategories));
     localStorage.setItem('hiddenCategories', JSON.stringify(hiddenCategories));
@@ -11210,6 +11214,7 @@ async function logOutUser() {
     notesData = [];
     notesNotebooks = [];
     boardProjects = [];
+    stepProjects = [];
     activeBoardProject = '';
     activeNotebookFilter = '';
     notesUndoStack = [];
@@ -11227,6 +11232,7 @@ async function logOutUser() {
     localStorage.removeItem('notesData');
     localStorage.removeItem('notesNotebooks');
     localStorage.removeItem('boardProjects');
+    localStorage.removeItem('stepProjects');
     localStorage.removeItem('activeBoardProject');
     localStorage.removeItem('activeNotebookFilter');
 
@@ -11868,7 +11874,7 @@ function hasStoredLogin() {
 // (the account's data stays safe in the cloud).
 function clearScreenForGuest(forgetCache) {
     timeData = {}; backlogItems = []; categoryGoals = {}; customCategoryColors = {};
-    notesData = []; notesNotebooks = []; boardProjects = []; trashedItems = []; hiddenCategories = [];
+    notesData = []; notesNotebooks = []; boardProjects = []; stepProjects = []; trashedItems = []; hiddenCategories = [];
     try { currentNoteId = null; } catch (_) {}
     if (forgetCache) {
         try {
@@ -11894,6 +11900,7 @@ function hydrateInstantlyFromLastKnownCache() {
         notesData = data.notesData || [];
         notesNotebooks = data.notesNotebooks || [];
         boardProjects = data.boardProjects || [];
+        stepProjects = data.stepProjects || [];
         trashedItems = data.trashedItems || [];
         hiddenCategories = data.hiddenCategories || [];
         refreshApp();
@@ -13806,6 +13813,7 @@ function mergeSyncPayload(base, local, cloud, includesNotes) {
     out.timeData = td;
     // lists of items with ids
     out.backlogItems = mergeById(base.backlogItems, local.backlogItems, cloud.backlogItems);
+    out.stepProjects = mergeById(base.stepProjects, local.stepProjects, cloud.stepProjects); // #139
     // simple values: this device's version only if it changed it
     ['categoryGoals', 'customCategoryColors', 'boardProjects', 'manualCategories', 'hiddenCategories'].forEach(k => {
         out[k] = !sameJSON(local[k], base[k]) ? local[k] : cloud[k];
@@ -13831,6 +13839,7 @@ function applyMergedStateLocally(merged, includesNotes) {
     categoryGoals = merged.categoryGoals || {};
     customCategoryColors = merged.customCategoryColors || {};
     boardProjects = merged.boardProjects || [];
+    stepProjects = merged.stepProjects || [];
     manualCategories = merged.manualCategories || [];
     hiddenCategories = merged.hiddenCategories || [];
     let openNoteChanged = false;
@@ -13849,6 +13858,7 @@ function applyMergedStateLocally(merged, includesNotes) {
         localStorage.setItem('categoryGoals', JSON.stringify(categoryGoals));
         localStorage.setItem('customCategoryColors', JSON.stringify(customCategoryColors));
         localStorage.setItem('boardProjects', JSON.stringify(boardProjects));
+        localStorage.setItem('stepProjects', JSON.stringify(stepProjects));
         localStorage.setItem('manualCategories', JSON.stringify(manualCategories));
         localStorage.setItem('hiddenCategories', JSON.stringify(hiddenCategories));
         localStorage.setItem('notesData', JSON.stringify(notesData));
@@ -15209,3 +15219,209 @@ document.addEventListener('click', (e) => { if (!e.target.closest('#note-hl-wrap
 setTimeout(() => { try { updateHiliteButton(); } catch (_) {} }, 0);
 
 function noNotebookLabel() { return (typeof currentLang !== 'undefined' && currentLang === 'es') ? 'Sin cuaderno' : 'No notebook'; }
+
+
+// ===================================================================
+// #139 Kanban views (Beta look B): "Estado" (To do / Doing / Done, as
+// before), "Por categoría" (one colored column per activity) and
+// "Proyectos" (goals made of steps, with a fill bar that shows how far
+// along you are and a "where I left off" note per step).
+// ===================================================================
+function kbViewMode() {
+    if (!document.documentElement.classList.contains('beta-rail')) return 'status';
+    try { const v = localStorage.getItem('nabuKbView'); return v === 'cat' || v === 'steps' ? v : 'status'; } catch (_) { return 'status'; }
+}
+function setKbView(v) { try { localStorage.setItem('nabuKbView', v); } catch (_) {} renderKbViews(); }
+let kbShowDone = false;
+const kbEsc = v => String(v == null ? '' : v).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+function kbEs() { return typeof currentLang !== 'undefined' && currentLang === 'es'; }
+
+function renderKbViews() {
+    const mode = kbViewMode(), es = kbEs();
+    const sw = document.getElementById('kb-view-switch');
+    if (sw) {
+        const L = es ? { status: 'Estado', cat: 'Por categoría', steps: 'Proyectos' } : { status: 'Status', cat: 'By category', steps: 'Projects' };
+        sw.querySelectorAll('button').forEach(b => { b.textContent = L[b.dataset.v]; b.classList.toggle('active', b.dataset.v === mode); });
+    }
+    const cols = document.querySelector('#kanban-section .board-columns');
+    const row = document.querySelector('#kanban-section .board-projects-row');
+    const catEl = document.getElementById('kb-cat-view'), stepsEl = document.getElementById('kb-steps-view');
+    if (cols) cols.style.display = mode === 'status' ? '' : 'none';
+    if (row) row.style.display = mode === 'steps' ? 'none' : '';
+    if (catEl) catEl.style.display = mode === 'cat' ? '' : 'none';
+    if (stepsEl) stepsEl.style.display = mode === 'steps' ? '' : 'none';
+    if (mode === 'cat') renderKbCatView();
+    if (mode === 'steps') renderStepProjects();
+}
+
+// ---------- Por categoría ----------
+function renderKbCatView() {
+    const el = document.getElementById('kb-cat-view'); if (!el) return;
+    const es = kbEs();
+    const statuses = kbShowDone ? ['doing', 'todo', 'done'] : ['doing', 'todo'];
+    const groups = new Map();
+    statuses.forEach(st => boardItemsByStatus(st).forEach(it => {
+        const c = it.category || 'General', k = c.toLowerCase();
+        if (!groups.has(k)) groups.set(k, { c, items: [] });
+        groups.get(k).items.push({ it, st });
+    }));
+    const doneCount = boardItemsByStatus('done').length;
+    const list = [...groups.values()].sort((a, b) => b.items.length - a.items.length || a.c.localeCompare(b.c));
+    el.innerHTML = `<div class="kbc-bar">
+            <button type="button" class="kbc-add-cat" data-c="">+ ${es ? 'Agregar tarea' : 'Add task'}</button>
+            <label class="kbc-done-toggle"><input type="checkbox" ${kbShowDone ? 'checked' : ''}> ${es ? 'Mostrar hechas' : 'Show done'} (${doneCount})</label>
+        </div>
+        <div class="kbc-cols">${list.length ? '' : `<div class="kbc-empty">${es ? 'No hay tareas pendientes. Agrega una con el botón de arriba.' : 'No tasks yet. Add one with the button above.'}</div>`}</div>`;
+    const colsEl = el.querySelector('.kbc-cols');
+    list.forEach(g => {
+        const col = getCategoryColor(g.c);
+        const colEl = document.createElement('div');
+        colEl.className = 'kbc-col';
+        colEl.style.setProperty('--kc', col);
+        const open = g.items.filter(x => x.st !== 'done').length;
+        colEl.innerHTML = `<div class="kbc-head"><span class="kbc-dot"></span><span class="kbc-name">${kbEsc(g.c)}</span><span class="kbc-count">${open}</span><button type="button" class="kbc-plus" data-c="${kbEsc(g.c)}" title="${es ? 'Agregar en esta categoría' : 'Add in this category'}">+</button></div><div class="kbc-list"></div>`;
+        const lst = colEl.querySelector('.kbc-list');
+        g.items.forEach(({ it, st }) => {
+            const card = buildBoardCardEl(it, st);
+            if (st === 'doing') card.insertAdjacentHTML('afterbegin', `<span class="kbc-doing">${es ? 'En curso' : 'Doing'}</span>`);
+            lst.appendChild(card);
+        });
+        colsEl.appendChild(colEl);
+    });
+    el.querySelector('.kbc-done-toggle input').addEventListener('change', e => { kbShowDone = e.target.checked; renderKbCatView(); });
+    el.querySelectorAll('.kbc-plus, .kbc-add-cat').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); kbAddInCategory(b.dataset.c); }));
+}
+function kbAddInCategory(cat) {
+    openQuickAddModal('', 9, null);
+    const ci = document.getElementById('modal-category-name'); if (ci && cat) ci.value = cat;
+    const ps = document.getElementById('modal-project-select'); if (ps && activeBoardProject) ps.value = activeBoardProject;
+    setTimeout(() => { const n = document.getElementById(cat ? 'modal-activity-name' : 'modal-category-name'); if (n) n.focus(); }, 50);
+}
+
+// ---------- Proyectos (steps) ----------
+const STEP_W = { S: 1, M: 2, L: 3 };
+function saveStepProjects() {
+    try { localStorage.setItem('stepProjects', JSON.stringify(stepProjects)); } catch (_) {}
+    if (typeof queueCloudSync === 'function') queueCloudSync();
+}
+function spFind(id) { return stepProjects.find(p => p.id === id); }
+function spTouch(p) { p.updatedAt = Date.now(); }
+function spProgress(p) {
+    const steps = p.steps || [];
+    const total = steps.reduce((s, x) => s + (STEP_W[x.size] || 1), 0);
+    const done = steps.reduce((s, x) => s + (x.done ? (STEP_W[x.size] || 1) : 0), 0);
+    const cur = steps.findIndex(x => !x.done);
+    return { total, done, pct: total ? Math.round(done / total * 100) : 0, cur, doneSteps: steps.filter(x => x.done).length };
+}
+function spAgo(ts) {
+    const es = kbEs();
+    if (!ts) return '';
+    const d = Math.floor((Date.now() - ts) / 86400000);
+    if (d <= 0) return es ? 'hoy' : 'today';
+    if (d === 1) return es ? 'ayer' : 'yesterday';
+    if (d < 30) return es ? `hace ${d} días` : `${d} days ago`;
+    const m = Math.round(d / 30);
+    return es ? `hace ${m} ${m === 1 ? 'mes' : 'meses'}` : `${m} month${m === 1 ? '' : 's'} ago`;
+}
+let spOpen = new Set();
+function renderStepProjects() {
+    const el = document.getElementById('kb-steps-view'); if (!el) return;
+    const es = kbEs();
+    const active = stepProjects.filter(p => !p.archived);
+    // keep anything half-typed when the app refreshes in the background
+    const keep = { name: el.querySelector('.sp-new-name')?.value || '', cat: el.querySelector('.sp-new-cat')?.value || '', steps: {}, notes: {}, focus: null };
+    el.querySelectorAll('.sp-card').forEach(c => { const i = c.querySelector('.sp-add-step input'); if (i && i.value) keep.steps[c.dataset.id] = i.value; const n = c.querySelector('.sp-note'); if (n) keep.notes[n.dataset.sid] = n.value; });
+    const ae = document.activeElement;
+    if (ae && el.contains(ae)) keep.focus = ae.classList.contains('sp-new-name') ? '.sp-new-name' : ae.classList.contains('sp-new-cat') ? '.sp-new-cat' : ae.closest('.sp-card') ? `.sp-card[data-id="${ae.closest('.sp-card').dataset.id}"] ${ae.classList.contains('sp-note') ? '.sp-note' : '.sp-add-step input'}` : null;
+    el.innerHTML = `<form class="sp-new" autocomplete="off">
+            <input type="text" class="sp-new-name" placeholder="${es ? 'Nuevo proyecto (ej. Aprender a cocinar lasaña)' : 'New project (e.g. Learn to cook lasagna)'}" maxlength="80">
+            <input type="text" class="sp-new-cat category-combo-input" placeholder="${es ? 'Categoría (opcional)' : 'Category (optional)'}">
+            <button type="submit">+ ${es ? 'Crear' : 'Create'}</button>
+        </form>
+        <div class="sp-grid">${active.length ? '' : `<div class="sp-empty">${es ? 'Crea tu primer proyecto: divídelo en pasos y mira cómo se llena la barra a medida que avanzas.' : 'Create your first project: split it into steps and watch the bar fill as you go.'}</div>`}</div>`;
+    const grid = el.querySelector('.sp-grid');
+    active.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).forEach(p => grid.appendChild(buildStepProjectCard(p)));
+    el.querySelector('.sp-new-name').value = keep.name; el.querySelector('.sp-new-cat').value = keep.cat;
+    Object.entries(keep.steps).forEach(([id, v]) => { const i = el.querySelector(`.sp-card[data-id="${id}"] .sp-add-step input`); if (i) i.value = v; });
+    Object.entries(keep.notes).forEach(([sid, v]) => { const n = el.querySelector(`.sp-note[data-sid="${sid}"]`); if (n && n.value !== v) n.value = v; });
+    if (keep.focus) { const f = el.querySelector(keep.focus); if (f) { f.focus({ preventScroll: true }); try { f.setSelectionRange(f.value.length, f.value.length); } catch (_) {} } }
+    el.querySelector('.sp-new').addEventListener('submit', ev => {
+        ev.preventDefault();
+        const name = el.querySelector('.sp-new-name').value.trim(); if (!name) return;
+        const cat = el.querySelector('.sp-new-cat').value.trim();
+        const p = { id: 'sp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, cat, steps: [], createdAt: Date.now(), updatedAt: Date.now() };
+        el.querySelector('.sp-new-name').value = ''; el.querySelector('.sp-new-cat').value = '';
+        stepProjects.push(p); spOpen.add(p.id); saveStepProjects(); renderStepProjects();
+        setTimeout(() => { const i = document.querySelector(`.sp-card[data-id="${p.id}"] .sp-add-step input`); if (i) i.focus(); }, 30);
+    });
+}
+function buildStepProjectCard(p) {
+    const es = kbEs();
+    const pr = spProgress(p), steps = p.steps || [];
+    const col = p.cat ? getCategoryColor(p.cat) : 'var(--accent)';
+    const card = document.createElement('div');
+    card.className = 'sp-card' + (spOpen.has(p.id) ? ' open' : '') + (pr.pct === 100 && steps.length ? ' sp-complete' : '');
+    card.dataset.id = p.id;
+    card.style.setProperty('--sc', col);
+    const paused = steps.length && pr.pct < 100 && p.updatedAt && (Date.now() - p.updatedAt) > 14 * 86400000;
+    const curStep = pr.cur >= 0 ? steps[pr.cur] : null;
+    // the fill bar: one segment per step, sized S/M/L
+    const segs = steps.map((x, i) => `<div class="sp-seg${x.done ? ' done' : ''}${i === pr.cur ? ' cur' : ''}" style="flex:${STEP_W[x.size] || 1}" title="${kbEsc(x.t)}"></div>`).join('');
+    const status = !steps.length ? (es ? 'Agrega los pasos' : 'Add the steps')
+        : pr.pct === 100 ? (es ? '¡Completado! 🎉' : 'Completed! 🎉')
+        : (es ? `Paso ${pr.cur + 1} de ${steps.length}` : `Step ${pr.cur + 1} of ${steps.length}`);
+    card.innerHTML = `
+        <div class="sp-head">
+            <span class="sp-dot"></span>
+            <div class="sp-title"><div class="sp-name">${kbEsc(p.name)}</div><div class="sp-sub">${status}${p.cat ? ` · ${kbEsc(p.cat)}` : ''}${p.updatedAt ? ` · ${es ? 'última vez' : 'last'} ${spAgo(p.updatedAt)}` : ''}</div></div>
+            <span class="sp-pct">${pr.pct}%</span>
+        </div>
+        ${paused ? `<div class="sp-paused">⏸ ${es ? `En pausa ${spAgo(p.updatedAt)}` : `Paused ${spAgo(p.updatedAt)}`}${curStep ? ` · ${es ? 'sigue' : 'next'}: <b>${kbEsc(curStep.t)}</b>` : ''}</div>` : ''}
+        <div class="sp-bar">${segs || '<div class="sp-seg sp-seg-empty" style="flex:1"></div>'}</div>
+        ${steps.length ? `<div class="sp-path">${steps.map((x, i) => `<span class="sp-pt${x.done ? ' done' : ''}${i === pr.cur ? ' cur' : ''}" title="${kbEsc(x.t)}">${x.done ? '✓' : i === pr.cur ? '●' : '○'}</span>`).join('<span class="sp-line"></span>')}</div>` : ''}
+        ${curStep ? `<div class="sp-left"><div class="sp-left-label">${es ? 'Ahora' : 'Now'}: <b>${kbEsc(curStep.t)}</b></div><textarea class="sp-note" data-sid="${curStep.id}" rows="2" placeholder="${es ? 'Dónde quedé: qué hice y qué falta…' : 'Where I left off: what I did and what is missing…'}">${kbEsc(curStep.note || '')}</textarea></div>` : ''}
+        <button type="button" class="sp-toggle">${spOpen.has(p.id) ? (es ? 'Ocultar pasos ▴' : 'Hide steps ▴') : (es ? `Ver pasos (${steps.length}) ▾` : `See steps (${steps.length}) ▾`)}</button>
+        <div class="sp-steps">
+            ${steps.map((x, i) => `<div class="sp-step${x.done ? ' done' : ''}${i === pr.cur ? ' cur' : ''}" data-sid="${x.id}">
+                <input type="checkbox" class="sp-check" ${x.done ? 'checked' : ''} title="${es ? 'Hecho' : 'Done'}">
+                <div class="sp-step-main"><div class="sp-step-t">${i + 1}. ${kbEsc(x.t)}</div>${x.note && i !== pr.cur ? `<div class="sp-step-note">${kbEsc(x.note)}</div>` : ''}${x.done && x.doneAt ? `<div class="sp-step-date">✓ ${new Date(x.doneAt).toLocaleDateString(es ? 'es' : undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</div>` : ''}</div>
+                <button type="button" class="sp-size" title="${es ? 'Tamaño: S pequeño, M mediano, L grande' : 'Size: S small, M medium, L large'}">${x.size || 'S'}</button>
+                <button type="button" class="sp-plan" title="${es ? 'Planear este paso en el calendario' : 'Plan this step on the calendar'}">📅</button>
+                <button type="button" class="sp-del" title="${es ? 'Eliminar paso' : 'Delete step'}">✕</button>
+            </div>`).join('')}
+            <form class="sp-add-step" autocomplete="off"><input type="text" maxlength="80" placeholder="${es ? '+ Agregar paso (Enter)' : '+ Add step (Enter)'}"><select title="${es ? 'Tamaño' : 'Size'}"><option value="S">S</option><option value="M" selected>M</option><option value="L">L</option></select></form>
+            <div class="sp-actions"><button type="button" class="sp-rename">✎ ${es ? 'Renombrar' : 'Rename'}</button><button type="button" class="sp-remove">🗑 ${es ? 'Eliminar proyecto' : 'Delete project'}</button></div>
+        </div>`;
+    const stepOf = el => (p.steps || []).find(x => x.id === el.closest('.sp-step').dataset.sid);
+    card.querySelector('.sp-toggle').addEventListener('click', () => { spOpen.has(p.id) ? spOpen.delete(p.id) : spOpen.add(p.id); renderStepProjects(); });
+    card.querySelectorAll('.sp-check').forEach(cb => cb.addEventListener('change', () => {
+        const st = stepOf(cb); st.done = cb.checked; st.doneAt = cb.checked ? Date.now() : null; spTouch(p); saveStepProjects(); renderStepProjects();
+        if (cb.checked && spProgress(p).pct === 100) { showSaveToast(kbEs() ? '🎉 ¡Proyecto completado!' : '🎉 Project completed!', false); setTimeout(() => showSaveToast('', false), 2500); }
+    }));
+    card.querySelectorAll('.sp-size').forEach(b => b.addEventListener('click', () => { const st = stepOf(b); st.size = { S: 'M', M: 'L', L: 'S' }[st.size || 'S']; spTouch(p); saveStepProjects(); renderStepProjects(); }));
+    card.querySelectorAll('.sp-del').forEach(b => b.addEventListener('click', () => {
+        const st = stepOf(b); if (!confirm((kbEs() ? '¿Eliminar el paso "' : 'Delete step "') + st.t + '"?')) return;
+        p.steps = p.steps.filter(x => x !== st); spTouch(p); saveStepProjects(); renderStepProjects();
+    }));
+    card.querySelectorAll('.sp-plan').forEach(b => b.addEventListener('click', () => {
+        const st = stepOf(b);
+        openQuickAddModal(formatDateKey(new Date()), Math.min(22, new Date().getHours() + 1), null);
+        setModalType('projected');
+        const ci = document.getElementById('modal-category-name'); if (ci) ci.value = p.cat || p.name;
+        const n = document.getElementById('modal-activity-name'); if (n) n.value = `${p.name} · ${st.t}`;
+    }));
+    const note = card.querySelector('.sp-note');
+    if (note) note.addEventListener('change', () => { const st = (p.steps || []).find(x => x.id === note.dataset.sid); if (!st) return; st.note = note.value.trim(); spTouch(p); saveStepProjects(); });
+    card.querySelector('.sp-add-step').addEventListener('submit', ev => {
+        ev.preventDefault();
+        const inp = ev.target.querySelector('input'), t = inp.value.trim(); if (!t) return;
+        inp.value = '';
+        p.steps = p.steps || [];
+        p.steps.push({ id: 'st_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), t, size: ev.target.querySelector('select').value, done: false, note: '' });
+        spTouch(p); spOpen.add(p.id); saveStepProjects(); renderStepProjects();
+        setTimeout(() => { const i = document.querySelector(`.sp-card[data-id="${p.id}"] .sp-add-step input`); if (i) i.focus(); }, 30);
+    });
+    card.querySelector('.sp-rename').addEventListener('click', () => { const v = prompt(kbEs() ? 'Nuevo nombre:' : 'New name:', p.name); if (v && v.trim()) { p.name = v.trim(); spTouch(p); saveStepProjects(); renderStepProjects(); } });
+    card.querySelector('.sp-remove').addEventListener('click', () => { if (!confirm((kbEs() ? '¿Eliminar el proyecto "' : 'Delete project "') + p.name + '"?')) return; stepProjects = stepProjects.filter(x => x !== p); saveStepProjects(); renderStepProjects(); });
+    return card;
+}

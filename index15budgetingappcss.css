@@ -7733,3 +7733,74 @@ html.beta-rail #planner-section .mx-sum-pill[data-cat]:hover { filter: brightnes
 .visual-block.projected.plan-commit { opacity: .8 !important; border: 2px solid var(--block-color, rgba(255,255,255,.9)) !important; }
 .visual-block .commit-mark { font-size: .85em; }
 .commit-btn.on { border-color: var(--accent) !important; color: var(--accent) !important; background: color-mix(in srgb, var(--accent) 8%, transparent) !important; font-weight: 700; }
+
+/* #139 Kanban views (look B) */
+.kb-view-switch { display: none; }
+html.beta-rail .kb-view-switch { display: inline-flex; border: 1px solid var(--hair, var(--border-color)); border-radius: 8px; overflow: hidden; margin: 0 0 14px; background: var(--card-bg); }
+.kb-view-switch button { border: none; background: none; padding: 7px 14px; font: inherit; font-size: .82rem; font-weight: 600; color: var(--ink-2, var(--text-muted)); cursor: pointer; }
+.kb-view-switch button + button { border-left: 1px solid var(--hair, var(--border-color)); }
+.kb-view-switch button.active { background: var(--ink, #1f2328); color: var(--card-bg, #fff); }
+/* Por categoría */
+.kbc-bar { display: flex; align-items: center; gap: 14px; margin: 4px 0 12px; flex-wrap: wrap; }
+.kbc-add-cat { border: 1px solid var(--hair, var(--border-color)); background: var(--card-bg); color: var(--ink, var(--text)); border-radius: 6px; padding: 6px 12px; font: inherit; font-size: .82rem; font-weight: 600; cursor: pointer; }
+.kbc-done-toggle { font-size: .8rem; color: var(--ink-3, var(--text-muted)); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.kbc-cols { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 10px; align-items: flex-start; }
+.kbc-col { flex: 0 0 260px; background: color-mix(in srgb, var(--kc) 7%, var(--card-bg)); border: 1px solid color-mix(in srgb, var(--kc) 30%, transparent); border-top: 4px solid var(--kc); border-radius: 8px; padding: 8px; max-height: 70vh; display: flex; flex-direction: column; }
+.kbc-head { display: flex; align-items: center; gap: 8px; padding: 2px 4px 8px; }
+.kbc-dot { width: 10px; height: 10px; border-radius: 3px; background: var(--kc); flex: none; }
+.kbc-name { font-weight: 700; font-size: .88rem; color: var(--ink, var(--text)); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: capitalize; }
+.kbc-count { font-size: .72rem; font-weight: 700; color: var(--kc); background: color-mix(in srgb, var(--kc) 14%, transparent); border-radius: 999px; padding: 1px 8px; }
+.kbc-plus { border: none; background: none; color: var(--ink-3, var(--text-muted)); font-size: 1.1rem; line-height: 1; cursor: pointer; padding: 0 4px; border-radius: 4px; }
+.kbc-plus:hover { background: color-mix(in srgb, var(--kc) 16%, transparent); color: var(--ink, var(--text)); }
+.kbc-list { overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+.kbc-list .board-card { margin: 0; }
+.kbc-list .board-card .board-card-category { display: none; }
+.kbc-doing { display: inline-block; font-size: .66rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--kc); margin-bottom: 4px; }
+.kbc-empty, .sp-empty { padding: 24px; text-align: center; color: var(--ink-3, var(--text-muted)); font-size: .86rem; border: 1px dashed var(--hair, var(--border-color)); border-radius: 8px; width: 100%; }
+@media (max-width: 768px) { .kbc-col { flex-basis: 78vw; } }
+/* Proyectos */
+.sp-new { display: flex; gap: 8px; margin: 4px 0 14px; flex-wrap: wrap; }
+.sp-new input { height: 36px; border: 1px solid var(--hair, var(--border-color)); border-radius: 6px; padding: 0 10px; font: inherit; font-size: .86rem; background: var(--card-bg); color: var(--ink, var(--text)); }
+.sp-new .sp-new-name { flex: 2 1 240px; } .sp-new .sp-new-cat { flex: 1 1 150px; }
+.sp-new button { height: 36px; border: none; border-radius: 6px; padding: 0 16px; background: var(--accent); color: #fff; font: inherit; font-weight: 600; font-size: .86rem; cursor: pointer; }
+.sp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; align-items: start; }
+.sp-card { border: 1px solid var(--hair, var(--border-color)); border-top: 4px solid var(--sc); border-radius: 10px; background: var(--card-bg); padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.sp-card.sp-complete { border-color: #E3B341; box-shadow: 0 0 0 1px rgba(227,179,65,.35); }
+.sp-head { display: flex; align-items: flex-start; gap: 10px; }
+.sp-dot { width: 12px; height: 12px; border-radius: 3px; background: var(--sc); margin-top: 4px; flex: none; }
+.sp-title { flex: 1; min-width: 0; }
+.sp-name { font-weight: 700; font-size: .98rem; color: var(--ink, var(--text)); }
+.sp-sub { font-size: .74rem; color: var(--ink-3, var(--text-muted)); margin-top: 2px; }
+.sp-pct { font-size: 1.25rem; font-weight: 800; color: var(--ink, var(--text)); font-variant-numeric: tabular-nums; }
+.sp-paused { font-size: .76rem; background: color-mix(in srgb, #E3B341 14%, transparent); color: var(--ink, var(--text)); border-radius: 6px; padding: 6px 8px; }
+.sp-bar { display: flex; gap: 3px; height: 22px; border-radius: 6px; overflow: hidden; }
+.sp-seg { background: color-mix(in srgb, var(--sc) 14%, var(--hover, #f1f1f1)); border-radius: 3px; transition: background .3s; }
+.sp-seg.done { background: var(--sc); }
+.sp-seg.cur { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--sc) 45%, transparent) 0 6px, color-mix(in srgb, var(--sc) 20%, transparent) 6px 12px); }
+.sp-path { display: flex; align-items: center; font-size: .8rem; color: var(--ink-3, var(--text-muted)); }
+.sp-pt { width: 20px; height: 20px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid color-mix(in srgb, var(--sc) 50%, transparent); font-size: .66rem; flex: none; }
+.sp-pt.done { background: var(--sc); color: #fff; border-color: var(--sc); }
+.sp-pt.cur { color: var(--sc); border-color: var(--sc); font-size: .7rem; }
+.sp-line { flex: 1; height: 2px; background: color-mix(in srgb, var(--sc) 25%, transparent); min-width: 6px; }
+.sp-left-label { font-size: .8rem; color: var(--ink-2, var(--text)); margin-bottom: 4px; }
+.sp-note { width: 100%; box-sizing: border-box; border: 1px solid var(--hair, var(--border-color)); border-radius: 6px; padding: 7px 9px; font: inherit; font-size: .82rem; resize: vertical; background: var(--card-bg); color: var(--ink, var(--text)); }
+.sp-toggle { align-self: flex-start; border: none; background: none; color: var(--accent); font: inherit; font-size: .8rem; font-weight: 600; cursor: pointer; padding: 0; }
+.sp-steps { display: none; flex-direction: column; gap: 4px; border-top: 1px solid var(--hair-soft, var(--border-color)); padding-top: 8px; }
+.sp-card.open .sp-steps { display: flex; }
+.sp-step { display: flex; align-items: flex-start; gap: 8px; padding: 6px 4px; border-radius: 6px; }
+.sp-step.cur { background: color-mix(in srgb, var(--sc) 8%, transparent); }
+.sp-step.done .sp-step-t { color: var(--ink-3, var(--text-muted)); text-decoration: line-through; }
+.sp-check { margin-top: 3px; accent-color: var(--sc); width: 16px; height: 16px; flex: none; cursor: pointer; }
+.sp-step-main { flex: 1; min-width: 0; }
+.sp-step-t { font-size: .85rem; color: var(--ink, var(--text)); }
+.sp-step-note { font-size: .74rem; color: var(--ink-3, var(--text-muted)); margin-top: 2px; white-space: pre-wrap; }
+.sp-step-date { font-size: .7rem; color: var(--ink-3, var(--text-muted)); margin-top: 2px; }
+.sp-size { border: 1px solid var(--hair, var(--border-color)); background: var(--card-bg); border-radius: 4px; font: inherit; font-size: .7rem; font-weight: 700; width: 24px; height: 22px; cursor: pointer; color: var(--ink-2, var(--text)); flex: none; }
+.sp-plan, .sp-del { border: none; background: none; cursor: pointer; font-size: .8rem; padding: 2px 4px; border-radius: 4px; color: var(--ink-3, var(--text-muted)); flex: none; }
+.sp-step:not(:hover) .sp-del { opacity: .35; }
+.sp-add-step { display: flex; gap: 6px; margin-top: 4px; }
+.sp-add-step input { flex: 1; height: 32px; border: 1px dashed var(--hair, var(--border-color)); border-radius: 6px; padding: 0 9px; font: inherit; font-size: .82rem; background: transparent; color: var(--ink, var(--text)); }
+.sp-add-step select { height: 32px; border: 1px solid var(--hair, var(--border-color)); border-radius: 6px; font: inherit; font-size: .78rem; background: var(--card-bg); color: var(--ink, var(--text)); }
+.sp-actions { display: flex; gap: 12px; margin-top: 6px; }
+.sp-actions button { border: none; background: none; font: inherit; font-size: .76rem; color: var(--ink-3, var(--text-muted)); cursor: pointer; padding: 0; }
+.sp-actions .sp-remove:hover { color: #c0392b; }

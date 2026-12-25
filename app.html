@@ -20,7 +20,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <!-- fonts load without blocking the first paint -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261221a">
+    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261225a">
     <!-- MP3 encoder for voice notes (smaller files). If it fails to load, voice notes are saved as WAV like before. -->
     <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js" defer></script>
     <!-- Paddle (payments) - loads in the background, never blocks the app -->
@@ -757,6 +757,12 @@
                      the active project (or "All"), lets you switch,
                      rename or delete one, and type a new one - see
                      renderBoardProjectManagerDropdown() in the JS. -->
+                <!-- #139 Kanban views (Beta look B): Estado / Por categoría / Proyectos -->
+                <div class="kb-view-switch" id="kb-view-switch">
+                    <button type="button" data-v="status" onclick="setKbView('status')">Estado</button>
+                    <button type="button" data-v="cat" onclick="setKbView('cat')">Por categoría</button>
+                    <button type="button" data-v="steps" onclick="setKbView('steps')">Proyectos</button>
+                </div>
                 <div class="board-projects-row">
                     <button type="button" class="prio-sort-btn" id="board-sort-btn" onclick="toggleBoardSort()">↓ By importance</button>
                     <div class="category-manager" id="board-project-manager" style="margin-top:0;">
@@ -774,6 +780,8 @@
                         </div>
                     </div>
                 </div>
+                <div class="kb-cat-view" id="kb-cat-view" style="display:none;"></div>
+                <div class="kb-steps-view" id="kb-steps-view" style="display:none;"></div>
                 <div class="board-columns">
                     <div class="board-column">
                         <div class="board-column-header">
@@ -1502,6 +1510,6 @@
 
     <!-- account system: loaded here (not in <head>) so the page can paint first -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="index15budgetingappjs.js?v=20261221a"></script>
+    <script src="index15budgetingappjs.js?v=20261225a"></script>
 </body>
 </html>
