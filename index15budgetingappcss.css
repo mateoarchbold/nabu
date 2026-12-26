@@ -7810,3 +7810,11 @@ html.beta-rail .kb-view-switch { display: inline-flex; border: 1px solid var(--h
 .kbc-list, .kbc-list .board-card { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .kbc-list .board-card-name { overflow-wrap: anywhere; word-break: break-word; }
 @media (max-width: 768px) { .kbc-col { flex-basis: 78vw; width: 78vw; min-width: 78vw; max-width: 78vw; } }
+
+/* #141 pick which category columns to see */
+.kbc-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.kbc-chip, .kbc-pick-all { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; box-sizing: border-box; min-height: 34px; padding: 5px 11px; border-radius: 8px; border: 1px solid var(--hair, var(--border-color)); background: var(--card-bg); color: var(--ink-2, var(--text)); font: inherit; font-size: .82rem; font-weight: 600; cursor: pointer; }
+.kbc-chip.on { background: color-mix(in srgb, var(--kc) 14%, var(--card-bg)); border-color: var(--kc); color: var(--ink, var(--text)); }
+.kbc-chip:not(.on) .kbc-dot { background: transparent; box-shadow: inset 0 0 0 2px var(--kc); }
+.kbc-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kbc-pick-all { color: var(--ink, var(--text)); }

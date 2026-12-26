@@ -13897,16 +13897,38 @@ function scheduleMergeFromCloud() {
 // A newer version of Nabu was downloaded in the background: offer to load it
 if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', (e) => {
-        if (!e.data || e.data.type !== 'nabu-update-ready' || document.getElementById('update-banner')) return;
+        if (e.data && e.data.type === 'nabu-update-ready') checkForNewVersion(true);
+    });
+}
+// #143 Compares the version this tab is running with the one on the
+// website. Runs when you come back to the tab (at most every 5 minutes),
+// so a tab left open for days still finds out about new versions.
+var lastVersionCheck = Date.now();
+async function checkForNewVersion(force) {
+    if (!location.protocol.startsWith('http') || document.getElementById('update-banner')) return;
+    if (!force && Date.now() - lastVersionCheck < 5 * 60000) return;
+    lastVersionCheck = Date.now();
+    const re = /index15budgetingappjs\.js\?v=([\w.-]+)/;
+    const el = document.querySelector('script[src*="index15budgetingappjs.js"]');
+    const mine = el && (el.getAttribute('src').match(re) || [])[1];
+    try {
+        const res = await fetch('app.html', { cache: 'no-store' });
+        const live = res.ok && ((await res.text()).match(re) || [])[1];
+        if (mine && live && mine !== live) showUpdateBanner();
+    } catch (_) {}
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForNewVersion(); });
+function showUpdateBanner() {
+        if (document.getElementById('update-banner')) return;
+        const es = typeof currentLang !== 'undefined' && currentLang === 'es';
         const bar = document.createElement('div');
         bar.id = 'update-banner';
         bar.className = 'install-banner';
         bar.style.bottom = 'calc(env(safe-area-inset-bottom, 0px) + 110px)';
-        bar.innerHTML = '<div class="install-banner-text">✨ <b>New version of Nabu ready.</b> Save your note first, then tap Update.</div><button type="button" class="install-banner-btn">Update</button><button type="button" class="install-banner-close" aria-label="Close">✕</button>';
+        bar.innerHTML = '<div class="install-banner-text">✨ <b>' + (es ? 'Hay una versión nueva de Nabu.</b> Guarda tu nota y toca Actualizar.' : 'New version of Nabu ready.</b> Save your note first, then tap Update.') + '</div><button type="button" class="install-banner-btn">' + (es ? 'Actualizar' : 'Update') + '</button><button type="button" class="install-banner-close" aria-label="Close">✕</button>';
         bar.querySelector('.install-banner-btn').addEventListener('click', () => location.reload());
         bar.querySelector('.install-banner-close').addEventListener('click', () => bar.remove());
         document.body.appendChild(bar);
-    });
 }
 
 // #54 Arriving from the home page's "Log in" button (app.html#login):
@@ -14190,89 +14212,15 @@ function renderInsightCharts() {
         return;
     }
     const fmt = (v) => { const n = v >= 10 ? Math.round(v) : Math.round(v * 10) / 10; return useHours ? n + 'h' : String(n); };
-    const unit = useHours ? (es ? 'horas' : 'hours') : (es ? 'veces' : 'times');
     const sum = (arr) => arr.reduce((t, r) => t + r.val, 0);
 
-    // 1) Over time: weeks for 3 months, months otherwise
-    const timeBuckets = [];
-    if (insightsRange !== 'year' && insightsRange !== 'all') {
-        const monday = new Date(today); monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
-        for (let i = 12; i >= 0; i--) {
-            const s0 = new Date(monday.getTime() - i * 7 * DAY), e0 = new Date(s0.getTime() + 7 * DAY);
-            const prev = timeBuckets[timeBuckets.length - 1];
-            const newMonth = !prev || prev.s.getMonth() !== s0.getMonth();
-            timeBuckets.push({ label: newMonth ? s0.toLocaleDateString(es ? 'es' : undefined, { month: 'short', day: 'numeric' }) : String(s0.getDate()), s: s0, e: e0 });
-        }
-    } else {
-        let first = start || rows.reduce((m, r) => r.d < m ? r.d : m, today);
-        first = new Date(first.getFullYear(), first.getMonth(), 1);
-        const months = [];
-        for (let d = new Date(first); d <= today; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) months.push(new Date(d));
-        months.slice(-24).forEach(s0 => timeBuckets.push({ label: s0.toLocaleDateString(es ? 'es' : undefined, { month: 'short' }) + (months.length > 12 ? " '" + String(s0.getFullYear()).slice(2) : ''), s: s0, e: new Date(s0.getFullYear(), s0.getMonth() + 1, 1) }));
-    }
-    timeBuckets.forEach(b => { b.v = sum(rows.filter(r => r.d >= b.s && r.d < b.e)); });
-
-    // 2) Days of the week (Mon..Sun)
-    const dayNames = es ? ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'] : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    const dayFull = es ? ['los lunes', 'los martes', 'los miércoles', 'los jueves', 'los viernes', 'los sábados', 'los domingos'] : ['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'];
-    const dow = dayNames.map((label, i) => ({ label, v: sum(rows.filter(r => (r.d.getDay() + 6) % 7 === i)) }));
-
-    // 3) Time of day
-    const parts = es
-        ? [['Mañana', 5, 12, 'en la mañana'], ['Tarde', 12, 18, 'en la tarde'], ['Noche', 18, 23, 'en la noche'], ['Madrugada', 23, 5, 'en la madrugada']]
-        : [['Morning', 5, 12, 'in the morning'], ['Afternoon', 12, 18, 'in the afternoon'], ['Evening', 18, 23, 'in the evening'], ['Night', 23, 5, 'at night']];
-    const inPart = (h, a, b) => a < b ? (h >= a && h < b) : (h >= a || h < b);
-    const tod = parts.map(([label, a, b, phrase]) => ({ label, phrase, v: sum(rows.filter(r => r.hour !== null && inPart(r.hour, a, b))) }));
-
-    // 4) Top categories
+    // Top categories (#142 removed: over time / which days / what time)
     const catMap = {};
     rows.forEach(r => { const k = r.cat.toLowerCase(); (catMap[k] = catMap[k] || { cat: r.cat, v: 0 }).v += r.val; });
     const cats = Object.values(catMap).filter(c => c.v > 0).sort((a, b) => b.v - a.v);
 
-    const maxOf = (arr) => Math.max(...arr.map(x => x.v), 0) || 1;
-    const vBars = (arr, highlightLast) => {
-        const mx = maxOf(arr);
-        return `<div class="ins-vbars">${arr.map((x, i) => `
-            <div class="ins-vbar-col" title="${escapeHtml(x.label)}: ${fmt(x.v)}">
-                <div class="ins-vbar-val">${x.v ? fmt(x.v) : ''}</div>
-                <div class="ins-vbar-track"><div class="ins-vbar${x.v === mx && x.v > 0 ? ' top' : ''}${highlightLast && i === arr.length - 1 ? ' now' : ''}" style="height:${Math.round(x.v / mx * 100)}%"></div></div>
-                <div class="ins-vbar-label">${escapeHtml(x.label)}</div>
-            </div>`).join('')}</div>`;
-    };
-    const best = (arr) => arr.reduce((m, x) => x.v > m.v ? x : m, arr[0]);
-
-    // one-line takeaways
     const total = sum(rows);
-    const nonZero = timeBuckets.filter(b => b.v > 0);
-    const avg = timeBuckets.length ? total / timeBuckets.length : 0;
-    const per = (insightsRange === 'year' || insightsRange === 'all') ? (es ? 'por mes' : 'a month') : (es ? 'por semana' : 'a week');
-    const lastB = timeBuckets[timeBuckets.length - 1], prevB = timeBuckets[timeBuckets.length - 2];
-    let trend = '';
-    if (prevB && (lastB.v || prevB.v)) {
-        trend = lastB.v > prevB.v ? (es ? ' · subiendo ↑' : ' · going up ↑') : lastB.v < prevB.v ? (es ? ' · bajando ↓' : ' · going down ↓') : '';
-    }
-    const bDow = best(dow), bTod = best(tod);
-    const bDowIdx = dow.indexOf(bDow);
-
-    const title = q ? `“${escapeHtml(q)}”` : (es ? 'Todo' : 'Everything');
     box.innerHTML = `
-        <div class="ins-chart-card">
-            <div class="ins-chart-head"><span>${es ? 'En el tiempo' : 'Over time'}</span><span class="ins-chart-sub">${title}</span></div>
-            <div class="ins-takeaway">${es ? 'Promedio' : 'Average'} <b>${fmt(avg)}</b> ${per}${trend}${nonZero.length ? '' : ''}</div>
-            ${vBars(timeBuckets, true)}
-        </div>
-        <div class="ins-chart-row">
-            <div class="ins-chart-card">
-                <div class="ins-chart-head"><span>${es ? 'Qué días' : 'Which days'}</span></div>
-                <div class="ins-takeaway">${bDow.v ? (es ? `Más ${dayFull[bDowIdx]}` : `Most on ${dayFull[bDowIdx]}`) : '—'}</div>
-                ${vBars(dow)}
-            </div>
-            <div class="ins-chart-card">
-                <div class="ins-chart-head"><span>${es ? 'A qué hora' : 'What time'}</span></div>
-                <div class="ins-takeaway">${bTod.v ? (es ? `Sobre todo ${bTod.phrase}` : `Mostly ${bTod.phrase}`) : '—'}</div>
-                ${vBars(tod)}
-            </div>
-        </div>
         ${cats.length > 1 || !q ? `<div class="ins-chart-card">
             <div class="ins-chart-head"><span>${es ? 'En qué' : 'On what'}</span><span class="ins-chart-sub">${es ? 'toca una barra para ver solo esa' : 'tap a bar to see only that one'}</span></div>
             <div class="ins-hbars">${cats.slice(0, 8).map(c => `
@@ -15255,6 +15203,22 @@ function renderKbViews() {
 }
 
 // ---------- Por categoría ----------
+// #141 Choose which columns to see. Every category title is listed on top;
+// clicking titles opens / hides as many columns as wanted. "ex" holds the
+// exceptions to "hidden" (all hidden or all shown). Kept on this device only.
+function kbPickState() {
+    let v = null;
+    try { v = JSON.parse(localStorage.getItem('nabuKbPick')); } catch (_) {}
+    return { hidden: !!(v && v.hidden), ex: v && Array.isArray(v.ex) ? v.ex : [] };
+}
+function kbSavePick(p) { try { localStorage.setItem('nabuKbPick', JSON.stringify(p)); } catch (_) {} renderKbCatView(); }
+function kbIsShown(p, k) { return p.hidden === p.ex.includes(k); }
+function kbTogglePick(k) {
+    const p = kbPickState();
+    p.ex = p.ex.includes(k) ? p.ex.filter(x => x !== k) : [...p.ex, k];
+    kbSavePick(p);
+}
+
 function renderKbCatView() {
     const el = document.getElementById('kb-cat-view'); if (!el) return;
     const es = kbEs();
@@ -15267,13 +15231,25 @@ function renderKbCatView() {
     }));
     const doneCount = boardItemsByStatus('done').length;
     const list = [...groups.values()].sort((a, b) => b.items.length - a.items.length || a.c.localeCompare(b.c));
+    const pick = kbPickState();
+    const shown = list.filter(g => kbIsShown(pick, g.c.toLowerCase()));
+    const allShown = shown.length === list.length;
+    const oldCols = el.querySelector('.kbc-cols'), keepScroll = oldCols ? oldCols.scrollLeft : 0;
+    const ae = document.activeElement, keepFocus = ae && el.contains(ae) && ae.classList.contains('kbc-chip') ? ae.dataset.k : null;
+    const chips = list.map(g => {
+        const k = g.c.toLowerCase(), on = shown.includes(g);
+        return `<button type="button" class="kbc-chip${on ? ' on' : ''}" data-k="${kbEsc(k)}" aria-pressed="${on}" style="--kc:${getCategoryColor(g.c)}"><span class="kbc-dot"></span><span class="kbc-chip-name">${kbEsc(g.c)}</span><span class="kbc-count">${g.items.filter(x => x.st !== 'done').length}</span></button>`;
+    }).join('');
+    const emptyMsg = !list.length ? (es ? 'No hay tareas pendientes. Agrega una con el botón de arriba.' : 'No tasks yet. Add one with the button above.')
+        : !shown.length ? (es ? 'Toca los títulos que quieras ver.' : 'Tap the titles you want to see.') : '';
     el.innerHTML = `<div class="kbc-bar">
             <button type="button" class="kbc-add-cat" data-c="">+ ${es ? 'Agregar tarea' : 'Add task'}</button>
             <label class="kbc-done-toggle"><input type="checkbox" ${kbShowDone ? 'checked' : ''}> ${es ? 'Mostrar hechas' : 'Show done'} (${doneCount})</label>
         </div>
-        <div class="kbc-cols">${list.length ? '' : `<div class="kbc-empty">${es ? 'No hay tareas pendientes. Agrega una con el botón de arriba.' : 'No tasks yet. Add one with the button above.'}</div>`}</div>`;
+        ${list.length ? `<div class="kbc-chips"><button type="button" class="kbc-pick-all">${allShown ? (es ? 'Ocultar todas' : 'Hide all') : (es ? 'Ver todas' : 'Show all')}</button>${chips}</div>` : ''}
+        <div class="kbc-cols">${emptyMsg ? `<div class="kbc-empty">${emptyMsg}</div>` : ''}</div>`;
     const colsEl = el.querySelector('.kbc-cols');
-    list.forEach(g => {
+    shown.forEach(g => {
         const col = getCategoryColor(g.c);
         const colEl = document.createElement('div');
         colEl.className = 'kbc-col';
@@ -15288,6 +15264,13 @@ function renderKbCatView() {
         });
         colsEl.appendChild(colEl);
     });
+    colsEl.scrollLeft = keepScroll;
+    el.querySelectorAll('.kbc-chip').forEach(b => {
+        b.addEventListener('click', () => kbTogglePick(b.dataset.k));
+        if (b.dataset.k === keepFocus) b.focus({ preventScroll: true });
+    });
+    const pickAll = el.querySelector('.kbc-pick-all');
+    if (pickAll) pickAll.addEventListener('click', () => kbSavePick({ hidden: allShown, ex: [] }));
     el.querySelector('.kbc-done-toggle input').addEventListener('change', e => { kbShowDone = e.target.checked; renderKbCatView(); });
     el.querySelectorAll('.kbc-plus, .kbc-add-cat').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); kbAddInCategory(b.dataset.c); }));
 }

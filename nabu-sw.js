@@ -10,7 +10,7 @@
 //   straight to the network.
 //
 // Bump CACHE_VERSION to force every device to drop its old copy.
-const CACHE_VERSION = 'nabu-v4'; // #71
+const CACHE_VERSION = 'nabu-v5'; // #143
 
 const APP_SHELL = [
     'app.html',
@@ -40,8 +40,12 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
     event.waitUntil(
         caches.keys()
-            .then(keys => Promise.all(keys.filter(k => k.startsWith('nabu-') && k !== CACHE_VERSION).map(k => caches.delete(k))))
-            .then(() => self.clients.claim())
+            .then(keys => {
+                const old = keys.filter(k => k.startsWith('nabu-') && k !== CACHE_VERSION);
+                return Promise.all(old.map(k => caches.delete(k)))
+                    .then(() => self.clients.claim())
+                    .then(() => { if (old.length) return notifyUpdate(); }); // #143 tell open pages
+            })
     );
 });
 
@@ -78,16 +82,26 @@ self.addEventListener('fetch', (event) => {
         const fallback = async () => (await cache.match(req)) || (sameOrigin ? await cache.match(url.origin + url.pathname) : null);
 
         if (isPage) {
+            const before = await fallback();
+            const oldText = before ? await before.clone().text() : null;
+            const loading = fetchAndStore();
+            let servedSaved = false;
+            // #143 Slow connection: the saved page is shown first, but the
+            // new one keeps loading and the app says so when it's ready.
+            event.waitUntil(loading.then(async fresh => {
+                const text = await fresh.clone().text();
+                if (servedSaved && fresh.ok && text !== oldText) await notifyUpdate();
+            }).catch(() => {}));
             try {
                 const fresh = await Promise.race([
-                    fetchAndStore(),
+                    loading.then(r => r.clone()),
                     new Promise((_, rej) => setTimeout(() => rej(new Error('slow')), 4000))
                 ]);
                 if (fresh) return fresh;
             } catch (_) {}
             const saved = await fallback();
-            if (saved) return saved;
-            return fetch(req);
+            if (saved) { servedSaved = true; return saved; }
+            return loading.then(r => r.clone());
         }
 
         const exact = await cache.match(req);
@@ -105,10 +119,7 @@ self.addEventListener('fetch', (event) => {
     })());
 });
 
-let updateNoticeSent = false;
 async function notifyUpdate() {
-    if (updateNoticeSent) return;
-    updateNoticeSent = true;
     const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     all.forEach(c => c.postMessage({ type: 'nabu-update-ready' }));
 }
