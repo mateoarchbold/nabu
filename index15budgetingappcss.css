@@ -7818,3 +7818,27 @@ html.beta-rail .kb-view-switch { display: inline-flex; border: 1px solid var(--h
 .kbc-chip:not(.on) .kbc-dot { background: transparent; box-shadow: inset 0 0 0 2px var(--kc); }
 .kbc-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kbc-pick-all { color: var(--ink, var(--text)); }
+
+/* #144 category picker as a tidy panel: equal tiles on a grid */
+.kbc-panel { background: var(--card-bg); border: 1px solid var(--hair, var(--border-color)); border-radius: 14px; padding: 12px 14px 14px; margin: 0 0 14px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+.kbc-panel-head { display: flex; align-items: center; gap: 10px; }
+.kbc-fold { all: unset; display: inline-flex; align-items: baseline; gap: 10px; cursor: pointer; min-width: 0; }
+.kbc-panel-title { font-weight: 700; font-size: .95rem; color: var(--ink, var(--text)); }
+.kbc-panel-sub { font-size: .8rem; color: var(--ink-3, var(--text-muted)); white-space: nowrap; }
+.kbc-fold-arrow { font-size: .75rem; color: var(--ink-3, var(--text-muted)); transition: transform .15s; }
+.kbc-panel.folded .kbc-fold-arrow { transform: rotate(-90deg); }
+.kbc-seg { margin-left: auto; display: inline-flex; background: var(--hover, rgba(0,0,0,.05)); border-radius: 8px; padding: 2px; flex: none; }
+.kbc-seg button { border: none; background: none; font: inherit; font-size: .78rem; font-weight: 600; padding: 5px 12px; border-radius: 6px; color: var(--ink-2, var(--text-muted)); cursor: pointer; }
+.kbc-seg button.active { background: var(--card-bg); color: var(--ink, var(--text)); box-shadow: 0 1px 2px rgba(0,0,0,.1); }
+.kbc-panel .kbc-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin: 12px 0 0; }
+.kbc-panel.folded .kbc-chips { display: none; }
+.kbc-panel .kbc-chip { display: flex; align-items: center; gap: 10px; width: 100%; height: 40px; min-height: 0; padding: 0 12px 0 0; margin: 0; border-radius: 9px; border: 1px solid transparent; background: var(--hover, rgba(0,0,0,.035)); color: var(--ink-3, var(--text-muted)); font-weight: 500; overflow: hidden; text-align: left; }
+.kbc-panel .kbc-bar { width: 4px; align-self: stretch; background: var(--kc); opacity: .35; flex: none; }
+.kbc-panel .kbc-chip-name { flex: 1; text-transform: capitalize; }
+.kbc-panel .kbc-chip .kbc-count { background: none; padding: 0; color: var(--ink-3, var(--text-muted)); font-weight: 500; font-variant-numeric: tabular-nums; }
+.kbc-panel .kbc-chip.on { background: color-mix(in srgb, var(--kc) 10%, var(--card-bg)); border-color: color-mix(in srgb, var(--kc) 45%, transparent); color: var(--ink, var(--text)); font-weight: 650; }
+.kbc-panel .kbc-chip.on .kbc-bar { opacity: 1; }
+.kbc-panel .kbc-chip.on .kbc-count { color: var(--kc); font-weight: 700; }
+@media (max-width: 768px) { .kbc-panel .kbc-chips { grid-template-columns: 1fr 1fr; } }
+.kbc-fold { flex: 1; }
+@media (max-width: 768px) { .kbc-sub-word { display: none; } .kbc-seg button { padding: 5px 10px; } }

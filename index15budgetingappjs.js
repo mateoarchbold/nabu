@@ -15212,6 +15212,7 @@ function kbPickState() {
     return { hidden: !!(v && v.hidden), ex: v && Array.isArray(v.ex) ? v.ex : [] };
 }
 function kbSavePick(p) { try { localStorage.setItem('nabuKbPick', JSON.stringify(p)); } catch (_) {} renderKbCatView(); }
+function kbPanelFolded() { try { const v = localStorage.getItem('nabuKbPanelFolded'); return v === null ? window.innerWidth <= 768 : v === '1'; } catch (_) { return false; } }
 function kbIsShown(p, k) { return p.hidden === p.ex.includes(k); }
 function kbTogglePick(k) {
     const p = kbPickState();
@@ -15238,7 +15239,7 @@ function renderKbCatView() {
     const ae = document.activeElement, keepFocus = ae && el.contains(ae) && ae.classList.contains('kbc-chip') ? ae.dataset.k : null;
     const chips = list.map(g => {
         const k = g.c.toLowerCase(), on = shown.includes(g);
-        return `<button type="button" class="kbc-chip${on ? ' on' : ''}" data-k="${kbEsc(k)}" aria-pressed="${on}" style="--kc:${getCategoryColor(g.c)}"><span class="kbc-dot"></span><span class="kbc-chip-name">${kbEsc(g.c)}</span><span class="kbc-count">${g.items.filter(x => x.st !== 'done').length}</span></button>`;
+        return `<button type="button" class="kbc-chip${on ? ' on' : ''}" data-k="${kbEsc(k)}" aria-pressed="${on}" title="${kbEsc(g.c)}" style="--kc:${getCategoryColor(g.c)}"><span class="kbc-bar"></span><span class="kbc-chip-name">${kbEsc(g.c)}</span><span class="kbc-count">${g.items.filter(x => x.st !== 'done').length}</span></button>`;
     }).join('');
     const emptyMsg = !list.length ? (es ? 'No hay tareas pendientes. Agrega una con el botón de arriba.' : 'No tasks yet. Add one with the button above.')
         : !shown.length ? (es ? 'Toca los títulos que quieras ver.' : 'Tap the titles you want to see.') : '';
@@ -15246,7 +15247,13 @@ function renderKbCatView() {
             <button type="button" class="kbc-add-cat" data-c="">+ ${es ? 'Agregar tarea' : 'Add task'}</button>
             <label class="kbc-done-toggle"><input type="checkbox" ${kbShowDone ? 'checked' : ''}> ${es ? 'Mostrar hechas' : 'Show done'} (${doneCount})</label>
         </div>
-        ${list.length ? `<div class="kbc-chips"><button type="button" class="kbc-pick-all">${allShown ? (es ? 'Ocultar todas' : 'Hide all') : (es ? 'Ver todas' : 'Show all')}</button>${chips}</div>` : ''}
+        ${list.length ? `<div class="kbc-panel${kbPanelFolded() ? ' folded' : ''}">
+            <div class="kbc-panel-head">
+                <button type="button" class="kbc-fold" aria-expanded="${!kbPanelFolded()}"><span class="kbc-panel-title">${es ? 'Categorías' : 'Categories'}</span><span class="kbc-panel-sub">${shown.length} ${es ? 'de' : 'of'} ${list.length}<span class="kbc-sub-word"> ${es ? 'visibles' : 'visible'}</span></span><span class="kbc-fold-arrow">▾</span></button>
+                <div class="kbc-seg"><button type="button" data-all="1" class="${allShown ? 'active' : ''}">${es ? 'Todas' : 'All'}</button><button type="button" data-all="0" class="${!shown.length ? 'active' : ''}">${es ? 'Ninguna' : 'None'}</button></div>
+            </div>
+            <div class="kbc-chips">${chips}</div>
+        </div>` : ''}
         <div class="kbc-cols">${emptyMsg ? `<div class="kbc-empty">${emptyMsg}</div>` : ''}</div>`;
     const colsEl = el.querySelector('.kbc-cols');
     shown.forEach(g => {
@@ -15269,8 +15276,10 @@ function renderKbCatView() {
         b.addEventListener('click', () => kbTogglePick(b.dataset.k));
         if (b.dataset.k === keepFocus) b.focus({ preventScroll: true });
     });
-    const pickAll = el.querySelector('.kbc-pick-all');
-    if (pickAll) pickAll.addEventListener('click', () => kbSavePick({ hidden: allShown, ex: [] }));
+    // #144 Todas / Ninguna, and fold the panel to one line
+    el.querySelectorAll('.kbc-seg button').forEach(b => b.addEventListener('click', () => kbSavePick({ hidden: b.dataset.all !== '1', ex: [] })));
+    const fold = el.querySelector('.kbc-fold');
+    if (fold) fold.addEventListener('click', () => { try { localStorage.setItem('nabuKbPanelFolded', kbPanelFolded() ? '0' : '1'); } catch (_) {} renderKbCatView(); });
     el.querySelector('.kbc-done-toggle input').addEventListener('change', e => { kbShowDone = e.target.checked; renderKbCatView(); });
     el.querySelectorAll('.kbc-plus, .kbc-add-cat').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); kbAddInCategory(b.dataset.c); }));
 }
