@@ -7851,3 +7851,11 @@ html.beta-rail .kb-view-switch { display: inline-flex; border: 1px solid var(--h
 .kbc-panel .kbc-handle { flex: none; width: 18px; margin-right: -4px; text-align: center; font-size: .95rem; line-height: 40px; color: var(--ink-3, var(--text-muted)); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .kbc-chips.sorting, .kbc-chips.sorting * { cursor: grabbing !important; user-select: none; }
 .kbc-panel .kbc-chip.dragging { opacity: .55; outline: 2px dashed var(--kc); outline-offset: -2px; }
+
+/* #146 summary category pills: equal tiles on a grid (name on top, hours below) */
+.dj-pills { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; }
+.dj-pill { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 8px; row-gap: 2px; align-items: center; width: 100%; min-width: 0; height: 52px; box-sizing: border-box; padding: 7px 10px; border-radius: 8px; text-align: left; }
+.dj-pill .pm-sq { grid-row: 1; grid-column: 1; }
+.dj-pill-name { grid-row: 1; grid-column: 2; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.dj-pill-nums { grid-row: 2; grid-column: 2; display: flex; gap: 8px; min-width: 0; overflow: hidden; white-space: nowrap; font-size: .72rem; }
+@media (max-width: 768px) { .dj-pills { grid-template-columns: 1fr 1fr; } }
