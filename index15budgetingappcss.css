@@ -7897,3 +7897,68 @@ html.beta-rail .live-timer-active-elapsed { font-family: -apple-system, "SF Pro 
 html.beta-rail .live-timer-start-btn { border-radius: 999px !important; }
 html.light-theme.beta-rail .stopwatch .btn-start, html.light-theme.beta-rail .live-timer-active .live-timer-finish-btn { color: #30d158 !important; }
 html.light-theme.beta-rail .stopwatch .btn-stop { color: #ff453a !important; }
+
+/* =====================================================================
+   #148 Mac style for every page (look B only): system font, gray
+   "segmented" switches with a white selected pill, soft gray buttons,
+   rounder cards with light shadows, filled inputs with a focus ring.
+   ===================================================================== */
+html.beta-rail body, html.beta-rail button, html.beta-rail input, html.beta-rail select, html.beta-rail textarea {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+html.beta-rail { --mac-fill: rgba(120,120,128,.12); --mac-fill-2: rgba(120,120,128,.2); --mac-shadow: 0 1px 2px rgba(0,0,0,.05), 0 6px 20px rgba(0,0,0,.04); }
+html.beta-rail.light-theme { --mac-fill: rgba(120,120,128,.22); --mac-fill-2: rgba(120,120,128,.32); --mac-shadow: 0 1px 2px rgba(0,0,0,.4); }
+
+/* segmented switches: Semana/Mes/Año, Estado/Por categoría/Proyectos, Día/Semana/Mes/Año, Todo/Con descripción… */
+html.beta-rail .planner-view-switch, html.beta-rail .kb-view-switch, html.beta-rail .dj-seg, html.beta-rail .kbc-seg {
+    background: var(--mac-fill) !important; border: none !important; border-radius: 9px !important; padding: 2px !important; gap: 0; overflow: visible !important;
+}
+html.beta-rail .planner-view-switch button, html.beta-rail .kb-view-switch button, html.beta-rail .dj-seg button, html.beta-rail .kbc-seg button {
+    border: none !important; border-radius: 7px !important; background: transparent !important; color: var(--ink-2, var(--text)) !important; font-weight: 500 !important; padding: 5px 14px !important;
+}
+html.beta-rail .planner-view-switch button.active, html.beta-rail .kb-view-switch button.active, html.beta-rail .dj-seg button.active, html.beta-rail .kbc-seg button.active {
+    background: var(--card-bg) !important; color: var(--ink, var(--text)) !important; font-weight: 600 !important; box-shadow: 0 1px 3px rgba(0,0,0,.12), 0 0 0 .5px rgba(0,0,0,.04) !important;
+}
+html.beta-rail.light-theme .planner-view-switch button.active, html.beta-rail.light-theme .kb-view-switch button.active, html.beta-rail.light-theme .dj-seg button.active, html.beta-rail.light-theme .kbc-seg button.active { background: rgba(120,120,128,.45) !important; }
+
+/* soft gray toolbar buttons */
+html.beta-rail .planner-chrono-btn, html.beta-rail .planner-width-btn, html.beta-rail .backlog-toggle-btn, html.beta-rail .kbc-add-cat,
+html.beta-rail .category-manager-trigger, html.beta-rail .stats-nav-btn, html.beta-rail .dj-arrow {
+    background: var(--mac-fill) !important; border: 1px solid transparent !important; border-radius: 8px !important; box-shadow: none !important; color: var(--ink, var(--text)) !important; font-weight: 500 !important;
+}
+html.beta-rail .planner-chrono-btn:hover, html.beta-rail .planner-width-btn:hover, html.beta-rail .backlog-toggle-btn:hover, html.beta-rail .kbc-add-cat:hover,
+html.beta-rail .category-manager-trigger:hover, html.beta-rail .stats-nav-btn:hover, html.beta-rail .dj-arrow:hover { background: var(--mac-fill-2) !important; }
+html.beta-rail .prio-sort-btn { border-radius: 8px !important; border: none !important; box-shadow: none !important; font-weight: 500 !important; }
+
+/* cards and sections: rounder, hairline, light shadow */
+html.beta-rail .details-section, html.beta-rail .card, html.beta-rail .live-timer-bar, html.beta-rail .sp-card, html.beta-rail .kbc-panel, html.beta-rail .dj-pills-wrap {
+    border-radius: 14px !important; box-shadow: var(--mac-shadow) !important;
+}
+html.beta-rail .details-section > summary { border-radius: 14px 14px 0 0; }
+html.beta-rail .board-card, html.beta-rail .dj-item { border-radius: 10px !important; }
+html.beta-rail .live-timer-active .live-timer-ctrl-btn, html.beta-rail .live-timer-start-btn { border-radius: 8px !important; }
+html.beta-rail .live-timer-active .live-timer-pause-btn { background: var(--mac-fill) !important; color: var(--ink, var(--text)) !important; border: none !important; }
+
+/* inputs: gray fill, no border, blue-ish focus ring */
+html.beta-rail .details-content :is(input[type="text"], input[type="search"], input[type="date"], input[type="number"], input:not([type]), select):not(.sp-note) {
+    background: var(--mac-fill) !important; border: 1px solid transparent !important; border-radius: 8px !important; box-shadow: none !important;
+}
+html.beta-rail .details-content :is(input[type="text"], input[type="search"], input[type="date"], input[type="number"], input:not([type]), select):focus {
+    background: var(--card-bg) !important; border-color: color-mix(in srgb, var(--accent) 55%, transparent) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent) !important; outline: none;
+}
+
+/* calendar blocks: a little rounder */
+html.beta-rail .visual-block { border-radius: 7px !important; }
+html.beta-rail .month-cell, html.beta-rail .mx-sum-pill { border-radius: 8px; }
+/* #148 Stats: period / range / metric buttons and "Establecer meta" */
+html.beta-rail .range-btn, html.beta-rail .ins-metric-btn {
+    background: var(--mac-fill) !important; border: 1px solid transparent !important; border-radius: 8px !important; color: var(--ink-2, var(--text)) !important; font-weight: 500 !important; box-shadow: none !important; text-transform: none !important;
+}
+html.beta-rail .range-btn:hover, html.beta-rail .ins-metric-btn:hover { background: var(--mac-fill-2) !important; }
+html.beta-rail .range-btn.active, html.beta-rail .ins-metric-btn.active {
+    background: var(--card-bg) !important; color: var(--ink, var(--text)) !important; font-weight: 600 !important; border-color: var(--hair, var(--border-color)) !important; box-shadow: 0 1px 3px rgba(0,0,0,.1) !important;
+}
+html.beta-rail.light-theme .range-btn.active, html.beta-rail.light-theme .ins-metric-btn.active { background: rgba(120,120,128,.45) !important; }
+html.beta-rail .btn-add { text-transform: none !important; letter-spacing: 0 !important; border-radius: 8px !important; font-weight: 600 !important; box-shadow: none !important; }
+html.beta-rail .insights-search { border-radius: 8px !important; }
