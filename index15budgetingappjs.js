@@ -2244,6 +2244,19 @@ function shiftSumPeriod(dir) {
     selectedDateStr = formatDateKey(d); currentDate = new Date(d);
     refreshApp();
 }
+// #147 summary categories: fold the tile panel, and search to see only what you need
+let djPillQuery = '';
+function djPillsFolded() { try { return localStorage.getItem('nabuSumPillsFolded') === '1'; } catch (_) { return false; } }
+function toggleDjPillsFold() { try { localStorage.setItem('nabuSumPillsFolded', djPillsFolded() ? '0' : '1'); } catch (_) {} renderDayJournal(); }
+function filterDjPills(v, root) {
+    djPillQuery = v || '';
+    const box = root || document.getElementById('day-journal-head'); if (!box) return;
+    const q = djPillQuery.trim().toLowerCase(); let n = 0;
+    box.querySelectorAll('.dj-pill').forEach(b => { const ok = !q || b.dataset.n.includes(q); b.style.display = ok ? '' : 'none'; if (ok) n++; });
+    const none = box.querySelector('.dj-pills-none'); if (none) none.style.display = n ? 'none' : '';
+    const wrap = box.querySelector('.dj-pills-wrap');
+    if (q && wrap && wrap.classList.contains('folded')) wrap.classList.remove('folded'); // typing opens the panel
+}
 function setSumSort(v) { try { localStorage.setItem('nabuSumSort', v); } catch (_) {} renderDayJournal(); }
 function setSumCategory(cat) {
     const f = document.getElementById('day-category-filter');
@@ -2303,12 +2316,16 @@ function renderDayJournal() {
     const M = es ? { all: 'Todo', text: 'Con descripción', topic: 'Por tema' } : { all: 'All', text: 'With description', topic: 'By topic' };
     const seg = (obj, cur, fn) => `<div class="dj-seg">${Object.keys(obj).map(v => `<button type="button" class="${v === cur ? 'active' : ''}" onclick="${fn}('${v}')">${obj[v]}</button>`).join('')}</div>`;
     const pillList = Object.values(totals).sort((a, b) => sortMode === 'hours' ? (b.h - a.h) || (b.ph - a.ph) : a.c.localeCompare(b.c, loc, { sensitivity: 'base' }));
-    const pills = pillList.map(t => `<button type="button" class="dj-pill${q && t.c.toLowerCase() === q ? ' on' : ''}${!t.h && t.ph ? ' dj-pill-plan' : ''}" onclick="setSumCategory(${esc(JSON.stringify(t.c))})"><span class="pm-sq" style="--pc:${getCategoryColor(t.c)}"></span><span class="dj-pill-name" title="${esc(t.c)}">${esc(t.c)}</span><span class="dj-pill-nums">${t.h ? `<b>${fmtSumHours(t.h)}</b>` : ''}${t.ph ? `<i>${fmtSumHours(t.ph)} plan</i>` : ''}${!t.h && !t.ph ? '<b>–</b>' : ''}</span></button>`).join('');
+    const pills = pillList.map(t => `<button type="button" data-n="${esc(t.c.toLowerCase())}" class="dj-pill${q && t.c.toLowerCase() === q ? ' on' : ''}${!t.h && t.ph ? ' dj-pill-plan' : ''}" onclick="setSumCategory(${esc(JSON.stringify(t.c))})"><span class="pm-sq" style="--pc:${getCategoryColor(t.c)}"></span><span class="dj-pill-name" title="${esc(t.c)}">${esc(t.c)}</span><span class="dj-pill-nums">${t.h ? `<b>${fmtSumHours(t.h)}</b>` : ''}${t.ph ? `<i>${fmtSumHours(t.ph)} plan</i>` : ''}${!t.h && !t.ph ? '<b>–</b>' : ''}</span></button>`).join('');
     const sortBtns = `<div class="dj-sort"><span>${es ? 'Ordenar' : 'Sort'}</span><button type="button" class="${sortMode === 'az' ? 'active' : ''}" onclick="setSumSort('az')">A–Z</button><button type="button" class="${sortMode === 'hours' ? 'active' : ''}" onclick="setSumSort('hours')">${es ? 'Horas' : 'Hours'}</button></div>`;
     head.innerHTML = `<div class="dj-bar">${seg(P, per, 'setSumPeriod')}${seg(M, mode, 'setSumMode')}</div>
         <div class="dj-head"><div class="dj-title"><button type="button" class="dj-arrow" onclick="shiftSumPeriod(-1)">‹</button><span class="dj-day">${esc(title)}</span><button type="button" class="dj-arrow" onclick="shiftSumPeriod(1)">›</button></div>
         <div class="dj-total">${total ? fmtSumHours(total) : '0h'} <span>${q ? esc(q) : (es ? 'registradas' : 'logged')}</span></div></div>
-        ${pills ? `<div class="dj-pills-wrap">${sortBtns}<div class="dj-pills">${pills}</div></div>` : ''}`;
+        ${pills ? `<div class="dj-pills-wrap${djPillsFolded() ? ' folded' : ''}"><div class="dj-pills-head">
+            <button type="button" class="dj-pills-fold" onclick="toggleDjPillsFold()" aria-expanded="${!djPillsFolded()}"><span class="dj-pills-title">${es ? 'Categorías' : 'Categories'}</span><span class="dj-pills-n">${pillList.length}</span><span class="dj-pills-arrow">▾</span></button>
+            <label class="dj-pills-search"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" placeholder="${es ? 'Buscar categoría' : 'Search category'}" value="${esc(djPillQuery)}" oninput="filterDjPills(this.value)"></label>
+            ${sortBtns}</div><div class="dj-pills">${pills}</div><div class="dj-pills-none">${es ? 'Ninguna categoría coincide.' : 'No category matches.'}</div></div>` : ''}`;
+    filterDjPills(djPillQuery, head);
 
     const editBtn = x => `<button type="button" class="dj-edit" title="${es ? 'Editar o eliminar' : 'Edit or delete'}" data-k="${x.k}" data-i="${x.i}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>`;
     const linkCache = {}; const linksFor = k => linkCache[k] || (linkCache[k] = planLinksForDay(k));
