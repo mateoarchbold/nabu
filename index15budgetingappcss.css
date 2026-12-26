@@ -7804,3 +7804,9 @@ html.beta-rail .kb-view-switch { display: inline-flex; border: 1px solid var(--h
 .sp-actions { display: flex; gap: 12px; margin-top: 6px; }
 .sp-actions button { border: none; background: none; font: inherit; font-size: .76rem; color: var(--ink-3, var(--text-muted)); cursor: pointer; padding: 0; }
 .sp-actions .sp-remove:hover { color: #c0392b; }
+/* #140 all category columns the same width (long names / links no longer widen a column) */
+.kbc-col { flex: 0 0 280px; width: 280px; min-width: 280px; max-width: 280px; box-sizing: border-box; }
+.kbc-name { min-width: 0; }
+.kbc-list, .kbc-list .board-card { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.kbc-list .board-card-name { overflow-wrap: anywhere; word-break: break-word; }
+@media (max-width: 768px) { .kbc-col { flex-basis: 78vw; width: 78vw; min-width: 78vw; max-width: 78vw; } }
