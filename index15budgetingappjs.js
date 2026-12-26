@@ -15213,6 +15213,41 @@ function kbPickState() {
 }
 function kbSavePick(p) { try { localStorage.setItem('nabuKbPick', JSON.stringify(p)); } catch (_) {} renderKbCatView(); }
 function kbPanelFolded() { try { const v = localStorage.getItem('nabuKbPanelFolded'); return v === null ? window.innerWidth <= 768 : v === '1'; } catch (_) { return false; } }
+// #145 order of the category tiles/columns: A–Z (default) or the user's own (drag ⠿)
+function kbSortMode() { try { return localStorage.getItem('nabuKbSort') === 'custom' ? 'custom' : 'alpha'; } catch (_) { return 'alpha'; } }
+function kbOrder() { try { const v = JSON.parse(localStorage.getItem('nabuKbOrder')); return Array.isArray(v) ? v : []; } catch (_) { return []; } }
+function kbSortGroups(list) {
+    const byName = (a, b) => a.c.localeCompare(b.c, undefined, { sensitivity: 'base' });
+    if (kbSortMode() !== 'custom') return list.sort(byName);
+    const ord = kbOrder(), idx = k => { const i = ord.indexOf(k); return i < 0 ? Infinity : i; };
+    return list.sort((a, b) => (idx(a.c.toLowerCase()) - idx(b.c.toLowerCase())) || byName(a, b));
+}
+let kbDragSuppressClick = false;
+function kbSetupChipDrag(el) {
+    el.querySelectorAll('.kbc-handle').forEach(h => h.addEventListener('pointerdown', e => {
+        e.preventDefault(); e.stopPropagation();
+        const chip = h.closest('.kbc-chip'), grid = chip.parentElement;
+        chip.classList.add('dragging'); grid.classList.add('sorting');
+        try { h.setPointerCapture(e.pointerId); } catch (_) {}
+        const move = ev => {
+            const t = document.elementFromPoint(ev.clientX, ev.clientY);
+            const over = t && t.closest && t.closest('.kbc-chip');
+            if (!over || over === chip || over.parentElement !== grid) return;
+            const all = [...grid.children];
+            grid.insertBefore(chip, all.indexOf(over) > all.indexOf(chip) ? over.nextSibling : over);
+        };
+        const up = () => {
+            h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up);
+            chip.classList.remove('dragging'); grid.classList.remove('sorting');
+            kbDragSuppressClick = true; setTimeout(() => { kbDragSuppressClick = false; }, 0);
+            const keys = [...grid.querySelectorAll('.kbc-chip')].map(c => c.dataset.k);
+            const rest = kbOrder().filter(k => !keys.includes(k)); // categories not on screen keep their place at the end
+            try { localStorage.setItem('nabuKbOrder', JSON.stringify([...keys, ...rest])); } catch (_) {}
+            renderKbCatView();
+        };
+        h.addEventListener('pointermove', move); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+    }));
+}
 function kbIsShown(p, k) { return p.hidden === p.ex.includes(k); }
 function kbTogglePick(k) {
     const p = kbPickState();
@@ -15231,7 +15266,8 @@ function renderKbCatView() {
         groups.get(k).items.push({ it, st });
     }));
     const doneCount = boardItemsByStatus('done').length;
-    const list = [...groups.values()].sort((a, b) => b.items.length - a.items.length || a.c.localeCompare(b.c));
+    const list = kbSortGroups([...groups.values()]);
+    const sortMode = kbSortMode();
     const pick = kbPickState();
     const shown = list.filter(g => kbIsShown(pick, g.c.toLowerCase()));
     const allShown = shown.length === list.length;
@@ -15239,7 +15275,7 @@ function renderKbCatView() {
     const ae = document.activeElement, keepFocus = ae && el.contains(ae) && ae.classList.contains('kbc-chip') ? ae.dataset.k : null;
     const chips = list.map(g => {
         const k = g.c.toLowerCase(), on = shown.includes(g);
-        return `<button type="button" class="kbc-chip${on ? ' on' : ''}" data-k="${kbEsc(k)}" aria-pressed="${on}" title="${kbEsc(g.c)}" style="--kc:${getCategoryColor(g.c)}"><span class="kbc-bar"></span><span class="kbc-chip-name">${kbEsc(g.c)}</span><span class="kbc-count">${g.items.filter(x => x.st !== 'done').length}</span></button>`;
+        return `<button type="button" class="kbc-chip${on ? ' on' : ''}" data-k="${kbEsc(k)}" aria-pressed="${on}" title="${kbEsc(g.c)}" style="--kc:${getCategoryColor(g.c)}"><span class="kbc-bar"></span>${sortMode === 'custom' ? `<span class="kbc-handle" title="${es ? 'Arrastra para mover' : 'Drag to move'}">⠿</span>` : ''}<span class="kbc-chip-name">${kbEsc(g.c)}</span><span class="kbc-count">${g.items.filter(x => x.st !== 'done').length}</span></button>`;
     }).join('');
     const emptyMsg = !list.length ? (es ? 'No hay tareas pendientes. Agrega una con el botón de arriba.' : 'No tasks yet. Add one with the button above.')
         : !shown.length ? (es ? 'Toca los títulos que quieras ver.' : 'Tap the titles you want to see.') : '';
@@ -15252,7 +15288,8 @@ function renderKbCatView() {
                 <button type="button" class="kbc-fold" aria-expanded="${!kbPanelFolded()}"><span class="kbc-panel-title">${es ? 'Categorías' : 'Categories'}</span><span class="kbc-panel-sub">${shown.length} ${es ? 'de' : 'of'} ${list.length}<span class="kbc-sub-word"> ${es ? 'visibles' : 'visible'}</span></span><span class="kbc-fold-arrow">▾</span></button>
                 <div class="kbc-seg"><button type="button" data-all="1" class="${allShown ? 'active' : ''}">${es ? 'Todas' : 'All'}</button><button type="button" data-all="0" class="${!shown.length ? 'active' : ''}">${es ? 'Ninguna' : 'None'}</button></div>
             </div>
-            <div class="kbc-chips">${chips}</div>
+            <div class="kbc-sortrow"><span>${es ? 'Orden' : 'Order'}</span><div class="kbc-seg kbc-sort"><button type="button" data-sort="alpha" class="${sortMode === 'alpha' ? 'active' : ''}">A–Z</button><button type="button" data-sort="custom" class="${sortMode === 'custom' ? 'active' : ''}">${es ? 'Mi orden' : 'My order'}</button></div>${sortMode === 'custom' ? `<span class="kbc-sort-hint">${es ? 'Arrastra ⠿ para mover' : 'Drag ⠿ to move'}</span>` : ''}</div>
+            <div class="kbc-chips${sortMode === 'custom' ? ' custom' : ''}">${chips}</div>
         </div>` : ''}
         <div class="kbc-cols">${emptyMsg ? `<div class="kbc-empty">${emptyMsg}</div>` : ''}</div>`;
     const colsEl = el.querySelector('.kbc-cols');
@@ -15273,11 +15310,19 @@ function renderKbCatView() {
     });
     colsEl.scrollLeft = keepScroll;
     el.querySelectorAll('.kbc-chip').forEach(b => {
-        b.addEventListener('click', () => kbTogglePick(b.dataset.k));
+        b.addEventListener('click', e => { if (kbDragSuppressClick || e.target.closest('.kbc-handle')) return; kbTogglePick(b.dataset.k); });
         if (b.dataset.k === keepFocus) b.focus({ preventScroll: true });
     });
     // #144 Todas / Ninguna, and fold the panel to one line
-    el.querySelectorAll('.kbc-seg button').forEach(b => b.addEventListener('click', () => kbSavePick({ hidden: b.dataset.all !== '1', ex: [] })));
+    el.querySelectorAll('.kbc-sort button').forEach(b => b.addEventListener('click', () => {
+        if (b.dataset.sort === 'custom' && !kbOrder().length) { // start "my order" from the current A–Z list
+            try { localStorage.setItem('nabuKbOrder', JSON.stringify([...el.querySelectorAll('.kbc-chip')].map(c => c.dataset.k))); } catch (_) {}
+        }
+        try { localStorage.setItem('nabuKbSort', b.dataset.sort); } catch (_) {}
+        renderKbCatView();
+    }));
+    if (sortMode === 'custom') kbSetupChipDrag(el);
+    el.querySelectorAll('.kbc-seg:not(.kbc-sort) button').forEach(b => b.addEventListener('click', () => kbSavePick({ hidden: b.dataset.all !== '1', ex: [] })));
     const fold = el.querySelector('.kbc-fold');
     if (fold) fold.addEventListener('click', () => { try { localStorage.setItem('nabuKbPanelFolded', kbPanelFolded() ? '0' : '1'); } catch (_) {} renderKbCatView(); });
     el.querySelector('.kbc-done-toggle input').addEventListener('change', e => { kbShowDone = e.target.checked; renderKbCatView(); });

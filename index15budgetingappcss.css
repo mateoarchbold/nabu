@@ -7842,3 +7842,12 @@ html.beta-rail .kb-view-switch { display: inline-flex; border: 1px solid var(--h
 @media (max-width: 768px) { .kbc-panel .kbc-chips { grid-template-columns: 1fr 1fr; } }
 .kbc-fold { flex: 1; }
 @media (max-width: 768px) { .kbc-sub-word { display: none; } .kbc-seg button { padding: 5px 10px; } }
+
+/* #145 tile order: A–Z or my own (drag ⠿) */
+.kbc-sortrow { display: flex; align-items: center; gap: 10px; margin: 12px 0 0; font-size: .78rem; color: var(--ink-3, var(--text-muted)); }
+.kbc-sortrow .kbc-seg { margin-left: 0; }
+.kbc-sort-hint { font-size: .74rem; }
+.kbc-panel.folded .kbc-sortrow { display: none; }
+.kbc-panel .kbc-handle { flex: none; width: 18px; margin-right: -4px; text-align: center; font-size: .95rem; line-height: 40px; color: var(--ink-3, var(--text-muted)); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.kbc-chips.sorting, .kbc-chips.sorting * { cursor: grabbing !important; user-select: none; }
+.kbc-panel .kbc-chip.dragging { opacity: .55; outline: 2px dashed var(--kc); outline-offset: -2px; }
