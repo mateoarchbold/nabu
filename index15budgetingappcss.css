@@ -8118,3 +8118,13 @@ body.calendar-locked .today-strip-grid .matrix-day-col * { pointer-events: none 
     html.beta-rail #today-sum-toggle { margin: 4px 0 0 !important; text-align: left; width: max-content; }
     html.beta-rail #timer-page-bottom .details-content { padding-bottom: 0 !important; }
 }
+
+/* #157 look B phone: folding floating buttons (swipe left = show, right = hide) */
+.mgu-handle { display: none; }
+@media (max-width: 768px) {
+    html.beta-rail .mobile-global-undo { right: 0 !important; transition: transform .25s ease; align-items: center; }
+    html.beta-rail .mgu-handle { display: flex; align-items: center; justify-content: center; width: 24px; height: 48px; margin-right: 4px; border: 1px solid var(--hair, var(--border-color)); border-right: none; border-radius: 12px 0 0 12px; background: var(--mac-fill, rgba(120,120,128,.12)); color: var(--ink-2, var(--text)); font-size: 1.3rem; line-height: 1; padding: 0; box-shadow: var(--mac-shadow, 0 2px 8px rgba(0,0,0,.08)); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+    html.beta-rail .mobile-global-undo:not(.mgu-collapsed) { padding-right: 10px; }
+    html.beta-rail .mobile-global-undo.mgu-collapsed { transform: translateX(calc(100% - 24px)); }
+    html.beta-rail .mobile-global-undo.mgu-collapsed > :not(.mgu-handle) { pointer-events: none; }
+}

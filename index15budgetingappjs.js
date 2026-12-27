@@ -12211,7 +12211,7 @@ function layoutTimerPageForMobile() {
         const sumEl = document.getElementById('today-strip-sum');
         const sumHeight = sumEl && sumEl.offsetParent ? sumEl.getBoundingClientRect().height + 12 : 0;
         const fab = document.getElementById('ghost-save-btn')?.parentElement;
-        const fabRect = fab && fab.getClientRects().length && getComputedStyle(fab).display !== 'none' ? fab.getBoundingClientRect() : null;
+        const fabRect = fab && !fab.classList.contains('mgu-collapsed') && fab.getClientRects().length && getComputedStyle(fab).display !== 'none' ? fab.getBoundingClientRect() : null; // #157 folded away = no room needed
         const fabOverlap = fabRect && fabRect.height ? Math.max(0, bottomRect.bottom - fabRect.top) : 0;
         const gridAvailable = Math.floor(bottomRect.height - summaryHeight - liveBarHeight - contentPadding - sumHeight - fabOverlap);
         // #156 look B: the calendar reaches down to just above the floating
@@ -15734,3 +15734,31 @@ function openGoalMenu(ev, cat) {
     });
     setTimeout(() => document.addEventListener('click', function close(e) { if (!m.contains(e.target)) { m.remove(); document.removeEventListener('click', close); } }), 0);
 }
+
+
+// #157 Look B phone: the floating 🔒 💾 ↺ ↻ buttons fold away to the
+// right edge, leaving only a small ‹ tab. Swipe left (or tap ‹) to show
+// them, swipe right (or tap ›) to hide. Remembered on this device.
+(function setupFoldingFab() {
+    const wrap = document.getElementById('mobile-global-undo');
+    if (!wrap || document.getElementById('mgu-handle')) return;
+    const h = document.createElement('button');
+    h.type = 'button'; h.id = 'mgu-handle'; h.className = 'mgu-handle'; h.setAttribute('aria-label', 'Show or hide options');
+    wrap.insertBefore(h, wrap.firstChild);
+    const isOpen = () => { try { return localStorage.getItem('nabuFabOpen') === '1'; } catch (_) { return false; } };
+    const apply = open => {
+        wrap.classList.toggle('mgu-collapsed', !open);
+        h.textContent = open ? '›' : '‹';
+        if (typeof currentMobileSection !== 'undefined' && currentMobileSection === 'timer' && typeof layoutTimerPageForMobile === 'function') layoutTimerPageForMobile();
+    };
+    const set = open => { try { localStorage.setItem('nabuFabOpen', open ? '1' : '0'); } catch (_) {} apply(open); };
+    h.addEventListener('click', e => { e.stopPropagation(); set(wrap.classList.contains('mgu-collapsed')); });
+    let x0 = null, y0 = 0;
+    wrap.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+    wrap.addEventListener('touchend', e => {
+        if (x0 === null) return;
+        const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
+        if (Math.abs(dx) > 30 && Math.abs(dx) > Math.abs(dy)) set(dx < 0);
+    }, { passive: true });
+    apply(isOpen());
+})();
