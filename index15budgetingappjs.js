@@ -499,6 +499,7 @@ function toggleLanguage() {
     applyTranslations();
     if (typeof groupMenuLabels === 'function') groupMenuLabels(); // #160
     if (typeof updateBetaRailLabels === 'function') updateBetaRailLabels(); // #165
+    document.body.classList.toggle('lang-flip'); document.body.classList.toggle('lang-flip'); // #176 refresh the Locked labels
     if (typeof updateChronoLabels === 'function') updateChronoLabels(); // #162
 }
 
@@ -16292,4 +16293,27 @@ function renderTimerSessions() {
     [startBtn, stopBtn].forEach(b => b && mo.observe(b, { attributes: true, attributeFilter: ['disabled'] }));
     const tg = document.getElementById('stopwatch-link-toggle'); if (tg) tg.addEventListener('change', go);
     renderTimerHead();
+})();
+
+// #176 When the calendar is locked, say so on the calendar itself - a small
+// "Locked" pill in the Today and Plan headers (tap it to unlock) and a lock
+// on the folded floating-buttons tab - so it's clear why nothing can be moved.
+(function setupLockedPills() {
+    const lockSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+    const targets = ['#today-strip-section > summary > span:first-child', '#planner-section > summary > span:first-child'];
+    const pills = [];
+    targets.forEach(sel => {
+        const host = document.querySelector(sel); if (!host) return;
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'cal-locked-pill';
+        b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); toggleCalendarLock(); });
+        host.appendChild(b); pills.push(b);
+    });
+    const sync = () => {
+        const es = typeof currentLang !== 'undefined' && currentLang === 'es';
+        const txt = lockSvg + '<span>' + (es ? 'Bloqueado' : 'Locked') + '</span>';
+        pills.forEach(b => { if (b.innerHTML !== txt) b.innerHTML = txt; b.title = es ? 'Toca para desbloquear' : 'Tap to unlock'; });
+    };
+    new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    sync();
 })();

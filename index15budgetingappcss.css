@@ -8481,3 +8481,12 @@ html.beta-rail #stopwatch-display .sw-cs, html.beta-rail #stopwatch-display .sw-
 .hb-weekly-l { font-size: .82rem; color: var(--ink-3, var(--text-muted)); }
 .hb-edit #hb-f-desc { box-sizing: border-box; padding: 9px 11px; border-radius: 9px; border: 1px solid var(--hair, var(--border-color)); background: var(--input-bg, transparent); color: inherit; font: inherit; font-size: .92rem; width: 100%; }
 .hb-desc { color: var(--ink-2, var(--text)) !important; font-size: .76rem; margin-top: 1px; }
+
+/* #176 visible "Locked" state on the calendars */
+.cal-locked-pill { display: none; }
+body.calendar-locked .cal-locked-pill { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; vertical-align: middle; border: none; cursor: pointer; background: rgba(255,149,0,.14); color: #b25000; border-radius: 999px; padding: 3px 9px 3px 7px; font: inherit; font-size: .72rem; font-weight: 600; line-height: 1.2; pointer-events: auto !important; }
+body.calendar-locked .cal-locked-pill svg { width: 12px; height: 12px; }
+html.light-theme body.calendar-locked .cal-locked-pill { background: rgba(255,159,10,.2); color: #ffb340; }
+body.calendar-locked #mobile-global-undo.mgu-collapsed #mgu-handle { color: transparent; position: relative; }
+body.calendar-locked #mobile-global-undo.mgu-collapsed #mgu-handle::after { content: ''; position: absolute; inset: 0; margin: auto; width: 14px; height: 14px; background: #b25000; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='11' width='14' height='10' rx='2'/%3E%3Cpath d='M8 11V7a4 4 0 0 1 8 0v4'/%3E%3C/svg%3E") center/contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='11' width='14' height='10' rx='2'/%3E%3Cpath d='M8 11V7a4 4 0 0 1 8 0v4'/%3E%3C/svg%3E") center/contain no-repeat; }
+@media (max-width: 768px) { body.calendar-locked .cal-locked-pill { font-size: .6rem; padding: 2px 7px 2px 6px; margin-left: 8px; } body.calendar-locked .cal-locked-pill svg { width: 10px; height: 10px; } }
