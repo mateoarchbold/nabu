@@ -8239,3 +8239,10 @@ html.beta-rail .header-actions > [data-mg="57"] { order: 57; }
     html.beta-rail #day-schedule-card .dj-cat { flex: 1 1 100%; min-width: 0; white-space: normal; }
     html.beta-rail #day-schedule-card .dj-meta { margin-left: 0; flex: 1; }
 }
+
+/* #162 look B: the activity bar only shows what is running; the chronometer's
+   buttons control it (Stop = pause, Start = resume, Reset → Finish) */
+html.beta-rail .live-timer-bar .live-timer-pause-btn, html.beta-rail .live-timer-bar .live-timer-finish-btn { display: none !important; }
+html.beta-rail .live-timer-bar .live-timer-active { flex-wrap: nowrap !important; align-items: center; gap: 8px; }
+html.beta-rail .live-timer-bar { padding: 8px 14px !important; }
+html.beta-rail #reset-btn.chrono-finish { background: rgba(52,199,89,.16) !important; color: #1f8f3c !important; }

@@ -498,6 +498,7 @@ function toggleLanguage() {
     localStorage.setItem('appLang', currentLang);
     applyTranslations();
     if (typeof groupMenuLabels === 'function') groupMenuLabels(); // #160
+    if (typeof updateChronoLabels === 'function') updateChronoLabels(); // #162
 }
 
 // --- ALWAYS START BLANK ---
@@ -1887,6 +1888,7 @@ let stopwatchLinkedToToday = false;
 
 function setStopwatchLinkedToToday(isChecked) {
     stopwatchLinkedToToday = isChecked;
+    setTimeout(() => { if (typeof updateChronoLabels === 'function') updateChronoLabels(); }, 0); // #162
     renderLiveTimerWidget();
     if (typeof layoutTimerPageForMobile === 'function') layoutTimerPageForMobile();
 }
@@ -1899,6 +1901,7 @@ function setStopwatchLinkedToToday(isChecked) {
 // display and button states always end up matching reality.
 function syncStopwatchWithLiveTimer() {
     if (!startBtn || !stopBtn || !splitBtn) return;
+    setTimeout(updateChronoLabels, 0); // #162
 
     if (!activeLiveTimerRef) {
         // No active session. If the toggle is on, reset back to a
@@ -1928,6 +1931,7 @@ function syncStopwatchWithLiveTimer() {
     // drift apart even by a fraction of a second.
     elapsedTime = block.liveTimer.accumulatedMs + (block.liveTimer.runningSince ? Date.now() - block.liveTimer.runningSince : 0);
     if (stopwatchDisplay) stopwatchDisplay.innerHTML = timeToString(elapsedTime);
+    updateChronoLabels();
 }
 
 // --- STOPWATCH LOGIC ---
@@ -15807,3 +15811,23 @@ function groupMenuLabels() {
     nh.className = 'mg-head'; nh.id = 'mg-head-notes'; nh.dataset.mg = '99'; box.appendChild(nh);
     groupMenuLabels();
 })();
+
+
+// #162 Look B: ONE set of buttons - the chronometer's. While a linked
+// activity is running/paused they do its job: Stop = pause, Start =
+// resume, Reset = Finish (saves it). The activity bar only shows what is
+// running (its own Pause/Finish are hidden).
+function updateChronoLabels() {
+    const sb = document.getElementById('start-btn'), pb = document.getElementById('stop-btn'), rb = document.getElementById('reset-btn');
+    if (!sb || !pb || !rb) return;
+    const es = typeof currentLang !== 'undefined' && currentLang === 'es';
+    const beta = document.documentElement.classList.contains('beta-rail');
+    const block = beta && stopwatchLinkedToToday && activeLiveTimerRef && timeData[activeLiveTimerRef.dateKey] ? timeData[activeLiveTimerRef.dateKey][activeLiveTimerRef.index] : null;
+    const live = block && block.liveTimer;
+    const paused = live && !block.liveTimer.runningSince;
+    const set = (b, key, txt) => { if (txt) { b.textContent = txt; b.dataset.chronoAlt = '1'; } else if (b.dataset.chronoAlt) { b.textContent = t(key); delete b.dataset.chronoAlt; } };
+    set(sb, 'timer.startBtn', paused ? (es ? 'Seguir' : 'Resume') : '');
+    set(pb, 'timer.stopBtn', live ? (es ? 'Pausar' : 'Pause') : '');
+    set(rb, 'timer.resetBtn', live ? (es ? 'Terminar' : 'Finish') : '');
+    rb.classList.toggle('chrono-finish', !!live);
+}
