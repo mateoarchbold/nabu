@@ -16258,10 +16258,5 @@ function renderTimerSessions() {
     if (stopwatchDisplay) mo.observe(stopwatchDisplay, { childList: true, characterData: true, subtree: true });
     [startBtn, stopBtn].forEach(b => b && mo.observe(b, { attributes: true, attributeFilter: ['disabled'] }));
     const tg = document.getElementById('stopwatch-link-toggle'); if (tg) tg.addEventListener('change', go);
-    const cat = document.getElementById('tm-cat');
-    if (cat) cat.addEventListener('focus', () => {
-        const set = new Set(); Object.values(timeData).forEach(d => (d || []).forEach(b => b.category && set.add(b.category)));
-        const dl = document.getElementById('tm-cat-list'); if (dl) dl.innerHTML = [...set].sort().map(c => `<option value="${hbEsc(c)}">`).join('');
-    });
     renderTimerHead();
 })();
