@@ -20,7 +20,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <!-- fonts load without blocking the first paint -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261228c">
+    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261228d">
     <!-- MP3 encoder for voice notes (smaller files). If it fails to load, voice notes are saved as WAV like before. -->
     <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js" defer></script>
     <!-- Paddle (payments) - loads in the background, never blocks the app -->
@@ -245,7 +245,14 @@
                 <span class="stopwatch-link-toggle-label" data-i18n="timer.linked">Linked</span> <span id="stopwatch-link-now-label" class="stopwatch-link-now-label"></span>
             </div>
 
-            <div class="display" id="stopwatch-display">00:00:00.00</div>
+            <!-- #171 look B (laptop): activity name + "since" above the big time -->
+            <div class="tm-head" id="tm-head">
+                <div class="tm-title" id="tm-title"></div>
+                <input type="text" class="tm-cat live-timer-category-input-el" id="tm-cat" list="tm-cat-list" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('start-btn').click();}">
+                <datalist id="tm-cat-list"></datalist>
+                <div class="tm-sub" id="tm-sub"></div>
+            </div>
+            <div class="display" id="stopwatch-display"><span class="sw-h sw-zero">00:</span>00:00<span class="sw-cs">.00</span></div>
             <div class="controls">
                 <button class="btn-start" id="start-btn" data-i18n="timer.startBtn">Start</button>
                 <button class="btn-split" id="split-btn" disabled data-i18n="timer.splitBtn">Split</button>
@@ -253,6 +260,7 @@
                 <button class="btn-reset" id="reset-btn" data-i18n="timer.resetBtn">Reset</button>
             </div>
             
+            <div class="tm-sessions" id="tm-sessions"></div><!-- #171 -->
             <div class="split-container" id="split-container" style="display: none;">
                 <table class="split-table">
                     <thead>
@@ -1528,6 +1536,6 @@
 
     <!-- account system: loaded here (not in <head>) so the page can paint first -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="index15budgetingappjs.js?v=20261228c"></script>
+    <script src="index15budgetingappjs.js?v=20261228d"></script>
 </body>
 </html>
