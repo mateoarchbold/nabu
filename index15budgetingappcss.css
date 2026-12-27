@@ -8246,3 +8246,29 @@ html.beta-rail .live-timer-bar .live-timer-pause-btn, html.beta-rail .live-timer
 html.beta-rail .live-timer-bar .live-timer-active { flex-wrap: nowrap !important; align-items: center; gap: 8px; }
 html.beta-rail .live-timer-bar { padding: 8px 14px !important; }
 html.beta-rail #reset-btn.chrono-finish { background: rgba(52,199,89,.16) !important; color: #1f8f3c !important; }
+
+/* #163 Stats: Day/Week/Month/Year/All are ONE segmented control; the date
+   (‹ date ›) sits on its own line with Hours | Times */
+.stats-period-seg, .stats-nav-row { display: contents; }
+html.beta-rail #analytics-details-section .range-bar { display: flex !important; flex-wrap: wrap; gap: 8px !important; align-items: center; }
+html.beta-rail .stats-period-seg { display: flex; flex: 1 1 100%; background: var(--mac-fill, rgba(120,120,128,.12)); border-radius: 9px; padding: 2px; gap: 0; }
+html.beta-rail .stats-period-seg .range-btn { flex: 1 1 0; min-width: 0; border: none !important; background: transparent !important; box-shadow: none !important; border-radius: 7px !important; padding: 6px 2px !important; font-size: .84rem !important; height: auto !important; color: var(--ink-2, var(--text)) !important; }
+html.beta-rail .stats-period-seg .range-btn.active { background: var(--canvas, #fff) !important; color: var(--ink, var(--text)) !important; box-shadow: 0 1px 3px rgba(0,0,0,.12) !important; font-weight: 600; }
+html.beta-rail .stats-nav-row { display: flex; align-items: center; gap: 4px; flex: 1 1 auto; }
+html.beta-rail .stats-nav-row .stats-nav-btn { border: none !important; background: transparent !important; box-shadow: none !important; font-size: 1.2rem; width: 30px; height: 32px; padding: 0 !important; color: var(--ink-2, var(--text)); }
+html.beta-rail .stats-nav-row .stats-period-picker, html.beta-rail .stats-nav-row .stats-year-label { border: none !important; background: transparent !important; box-shadow: none !important; font-weight: 600; font-size: .92rem; padding: 4px 2px !important; min-width: 0; }
+html.beta-rail #analytics-details-section .range-bar + .stats-tools { margin-top: -6px; }
+html.beta-rail .stats-period-seg .range-btn { flex: 1 1 0 !important; width: auto !important; min-width: 0 !important; max-width: none !important; margin: 0 !important; }
+@media (min-width: 769px) { html.beta-rail .stats-period-seg { flex: 0 1 440px; } html.beta-rail .stats-nav-row { flex: 1 1 300px; } }
+html.beta-rail #analytics-details-section .stats-nav-row input.stats-period-picker { background: transparent !important; border: none !important; box-shadow: none !important; width: auto; max-width: 150px; color: var(--ink, var(--text)); }
+html.beta-rail .stats-nav-row #stats-metric-seg { margin-left: auto; }
+html.beta-rail .stats-period-seg .range-btn { justify-content: center !important; text-align: center !important; }
+html.beta-rail #stats-metric-seg.stats-beta-only { display: flex !important; }
+html.beta-rail #analytics-details-section .stats-nav-row input.stats-period-picker:not(#x) { background: transparent !important; }
+@media (max-width: 768px) {
+    html.beta-rail #analytics-details-section .stats-nav-row { flex-wrap: nowrap; min-width: 0; width: 100%; }
+    html.beta-rail #analytics-details-section .stats-nav-row input.stats-period-picker { max-width: 128px; font-size: .86rem; flex: 0 1 auto; }
+    html.beta-rail #analytics-details-section .stats-nav-row .stats-nav-btn { width: 24px; flex: none; }
+    html.beta-rail #stats-metric-seg button { padding: 4px 9px !important; font-size: .8rem !important; }
+    html.beta-rail #stats-metric-seg { flex: none; }
+}
