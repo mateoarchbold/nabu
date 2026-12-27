@@ -8060,3 +8060,37 @@ html.beta-rail .category-stats-pct { justify-self: start; }
 html.beta-rail .category-stats-hrs { text-align: right; }
 @media (max-width: 768px) { html.beta-rail .category-stats-row { grid-template-columns: 58px 1fr auto; } }
 html.beta-rail .details-content .dj-pills-search input[type="search"], html.beta-rail .details-content .dj-pills-search input[type="search"]:focus { background: transparent !important; border: none !important; box-shadow: none !important; padding: 0 !important; height: auto !important; }
+
+/* #154 Phone Timer page (look B), iPhone-Clock style: the chronometer is a
+   compact strip (~30% of the screen) and Today gets the rest. Buttons sit
+   in ONE row and only the ones you can use right now show
+   (stopped: Reset · Start   running: Reset · Split · Stop). */
+@media (max-width: 768px) {
+    html.beta-rail #timer-page-top { flex: 0 0 auto !important; }
+    html.beta-rail #timer-page-bottom { flex: 1 1 0 !important; }
+    html.beta-rail #timer-page-top .card.stopwatch { flex: none !important; padding: 10px 14px 14px !important; justify-content: flex-start !important; gap: 0; }
+    html.beta-rail #timer-page-top .card.stopwatch h2 { font-size: .78rem !important; margin: 0 0 2px !important; padding: 0 !important; color: var(--ink-3, var(--text-muted)) !important; }
+    html.beta-rail #timer-page-top .stopwatch-link-toggle-row { margin: 0 0 2px !important; transform: scale(.9); }
+    html.beta-rail #timer-page-top #stopwatch-display { font-size: 2.6rem !important; font-weight: 200 !important; border: none !important; background: none !important; box-shadow: none !important; padding: 0 !important; margin: 0 0 8px !important; min-height: 0 !important; line-height: 1.1 !important; }
+    html.beta-rail #timer-page-top .controls { display: flex !important; flex-wrap: nowrap !important; justify-content: center; gap: 10px !important; }
+    html.beta-rail #timer-page-top .controls button { flex: 1 1 0; max-width: 140px; min-width: 0 !important; width: auto !important; height: 42px !important; padding: 0 10px !important; font-size: .92rem !important; }
+    html.beta-rail #timer-page-top .controls button:disabled { display: none !important; }
+    html.beta-rail #timer-page-top .controls .btn-reset { order: 0; }
+    html.beta-rail #timer-page-top .controls .btn-split { order: 1; }
+    html.beta-rail #timer-page-top .controls .btn-start, html.beta-rail #timer-page-top .controls .btn-stop { order: 2; }
+}
+@media (max-width: 768px) {
+    html.beta-rail #timer-page-bottom .details-summary { padding: 10px 16px !important; min-height: 0 !important; }
+    html.beta-rail #timer-page-bottom .details-summary span { font-size: .95rem !important; }
+    html.beta-rail #timer-page-bottom .details-content { padding-top: 10px !important; }
+    html.beta-rail #timer-page-flex-wrap { gap: 8px !important; }
+}
+/* #154 phone: Today totals in ONE slim row (pills scroll sideways, total on the right) */
+@media (max-width: 768px) {
+    html.beta-rail #today-strip-sum .mx-sum-today { flex-direction: row !important; align-items: center; gap: 10px; padding: 6px 0 2px !important; border: none !important; }
+    html.beta-rail #today-strip-sum .mx-sum-pills { display: flex !important; flex-wrap: nowrap !important; overflow-x: auto; gap: 6px; flex: 1; min-width: 0; scrollbar-width: none; }
+    html.beta-rail #today-strip-sum .mx-sum-pills::-webkit-scrollbar { display: none; }
+    html.beta-rail #today-strip-sum .mx-sum-pill { flex: none !important; width: auto !important; max-width: 62vw; height: 30px !important; font-size: .76rem !important; }
+    html.beta-rail #today-strip-sum .mx-sum-total { font-size: 1rem !important; margin: 0 !important; flex: none; white-space: nowrap; }
+    html.beta-rail #today-sum-toggle { font-size: .72rem !important; padding: 2px 8px !important; margin: 2px auto 0 !important; min-height: 0 !important; }
+}
