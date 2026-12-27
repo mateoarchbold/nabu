@@ -8162,3 +8162,52 @@ body.calendar-locked .today-strip-grid .matrix-day-col * { pointer-events: none 
 /* #159 "Sessions & export" list hidden (not deleted). It only appears when
    opened on purpose from Goals → See entries. Remove this rule to bring it back. */
 #all-sessions-details-section:not(.shown-on-demand) { display: none !important; }
+
+/* #160 look B: ☰ menu grouped like phone apps (Account · Settings · Your data · Help) */
+html.beta-rail .header-actions > * { order: 100; }
+html.beta-rail .header-actions > [data-mg="99"] { order: 99; }
+html.beta-rail .header-actions > [data-mg="hide"] { display: none !important; }
+.mg-head { display: none; }
+html.beta-rail .header-actions > .mg-head { display: block; padding: 10px 12px 3px; font-size: .7rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3, var(--text-muted)); }
+html.beta-rail .header-actions > .mg-head:first-of-type { padding-top: 4px; }
+html.beta-rail .header-actions > .mg-head:not([data-mg="10"]) { margin-top: 4px; border-top: 1px solid var(--hair, var(--border-color)); padding-top: 10px; }
+html.beta-rail .header-actions > [data-mg="10"] { order: 10; }
+html.beta-rail .header-actions > [data-mg="11"] { order: 11; }
+html.beta-rail .header-actions > [data-mg="12"] { order: 12; }
+html.beta-rail .header-actions > [data-mg="13"] { order: 13; }
+html.beta-rail .header-actions > [data-mg="14"] { order: 14; }
+html.beta-rail .header-actions > [data-mg="15"] { order: 15; }
+html.beta-rail .header-actions > [data-mg="16"] { order: 16; }
+html.beta-rail .header-actions > [data-mg="17"] { order: 17; }
+html.beta-rail .header-actions > [data-mg="20"] { order: 20; }
+html.beta-rail .header-actions > [data-mg="21"] { order: 21; }
+html.beta-rail .header-actions > [data-mg="22"] { order: 22; }
+html.beta-rail .header-actions > [data-mg="23"] { order: 23; }
+html.beta-rail .header-actions > [data-mg="24"] { order: 24; }
+html.beta-rail .header-actions > [data-mg="25"] { order: 25; }
+html.beta-rail .header-actions > [data-mg="26"] { order: 26; }
+html.beta-rail .header-actions > [data-mg="27"] { order: 27; }
+html.beta-rail .header-actions > [data-mg="30"] { order: 30; }
+html.beta-rail .header-actions > [data-mg="31"] { order: 31; }
+html.beta-rail .header-actions > [data-mg="32"] { order: 32; }
+html.beta-rail .header-actions > [data-mg="33"] { order: 33; }
+html.beta-rail .header-actions > [data-mg="34"] { order: 34; }
+html.beta-rail .header-actions > [data-mg="35"] { order: 35; }
+html.beta-rail .header-actions > [data-mg="36"] { order: 36; }
+html.beta-rail .header-actions > [data-mg="37"] { order: 37; }
+html.beta-rail .header-actions > [data-mg="40"] { order: 40; }
+html.beta-rail .header-actions > [data-mg="41"] { order: 41; }
+html.beta-rail .header-actions > [data-mg="42"] { order: 42; }
+html.beta-rail .header-actions > [data-mg="43"] { order: 43; }
+html.beta-rail .header-actions > [data-mg="44"] { order: 44; }
+html.beta-rail .header-actions > [data-mg="45"] { order: 45; }
+html.beta-rail .header-actions > [data-mg="46"] { order: 46; }
+html.beta-rail .header-actions > [data-mg="47"] { order: 47; }
+html.beta-rail .header-actions > [data-mg="50"] { order: 50; }
+html.beta-rail .header-actions > [data-mg="51"] { order: 51; }
+html.beta-rail .header-actions > [data-mg="52"] { order: 52; }
+html.beta-rail .header-actions > [data-mg="53"] { order: 53; }
+html.beta-rail .header-actions > [data-mg="54"] { order: 54; }
+html.beta-rail .header-actions > [data-mg="55"] { order: 55; }
+html.beta-rail .header-actions > [data-mg="56"] { order: 56; }
+html.beta-rail .header-actions > [data-mg="57"] { order: 57; }

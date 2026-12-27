@@ -497,6 +497,7 @@ function toggleLanguage() {
     currentLang = currentLang === 'es' ? 'en' : 'es';
     localStorage.setItem('appLang', currentLang);
     applyTranslations();
+    if (typeof groupMenuLabels === 'function') groupMenuLabels(); // #160
 }
 
 // --- ALWAYS START BLANK ---
@@ -15766,4 +15767,42 @@ function openGoalMenu(ev, cat) {
         if (Math.abs(dx) > 30 && Math.abs(dx) > Math.abs(dy)) set(dx < 0);
     }, { passive: true });
     apply(isOpen());
+})();
+
+
+// #160 Look B: the ☰ menu organized like phone apps - Account, Settings,
+// Your data, Help - each with a small title; note actions stay at the end.
+// Only the order on screen changes (CSS order), the classic look is untouched.
+var MENU_GROUPS = [
+    ['account', 'Account', 'Cuenta', ['auth-open-btn', 'upgrade-pro-btn']],
+    ['settings', 'Settings', 'Ajustes', ['theme-toggle', 'lang-toggle-btn', 'reminders-btn', 'shortcuts-btn', 'beta-looks-btn']],
+    ['data', 'Your data', 'Tus datos', ['manual-save-btn', '@exportData()', "@document.getElementById('import-file').click()", 'dropbox-header-link-btn', 'dropbox-header-status-btn', 'dropbox-unlink-btn']],
+    ['help', 'Help', 'Ayuda', ['walkthrough-help-btn', 'update-app-btn', '@home']],
+    ['about', 'About', 'Acerca de', ['@a:privacy.html', '@a:pricing.html', '@a:terms.html']]
+];
+function groupMenuLabels() {
+    const es = typeof currentLang !== 'undefined' && currentLang === 'es';
+    MENU_GROUPS.concat([['notes', 'Notes', 'Notas']]).forEach(([k, en, esl]) => { const h = document.getElementById('mg-head-' + k); if (h) h.textContent = es ? esl : en; });
+}
+(function setupMenuGroups() {
+    const box = document.getElementById('header-actions');
+    if (!box || box.dataset.grouped) return;
+    box.dataset.grouped = '1';
+    const kids = [...box.children];
+    const find = key => key === '@home' ? box.querySelector('a[href="index.html"]')
+        : key.startsWith('@a:') ? box.querySelector(`a[href="${key.slice(3)}"]`)
+        : key[0] === '@' ? kids.find(el => el.getAttribute('onclick') === key.slice(1)) : document.getElementById(key);
+    MENU_GROUPS.forEach(([k], gi) => {
+        const base = (gi + 1) * 10;
+        const h = document.createElement('div');
+        h.className = 'mg-head'; h.id = 'mg-head-' + k; h.dataset.mg = String(base);
+        box.appendChild(h);
+        MENU_GROUPS[gi][3].forEach((key, i) => { const el = find(key); if (el) el.dataset.mg = String(base + 1 + i); });
+    });
+    // the divider right before the note actions keeps them apart at the end
+    const divs = kids.filter(el => el.classList.contains('header-actions-divider'));
+    divs.forEach(d => { d.dataset.mg = 'hide'; });
+    const nh = document.createElement('div'); // note actions come last, under their own title
+    nh.className = 'mg-head'; nh.id = 'mg-head-notes'; nh.dataset.mg = '99'; box.appendChild(nh);
+    groupMenuLabels();
 })();
