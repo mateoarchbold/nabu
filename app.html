@@ -20,7 +20,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <!-- fonts load without blocking the first paint -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261227x">
+    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261227y">
     <!-- MP3 encoder for voice notes (smaller files). If it fails to load, voice notes are saved as WAV like before. -->
     <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js" defer></script>
     <!-- Paddle (payments) - loads in the background, never blocks the app -->
@@ -222,6 +222,20 @@
         <!-- STOPWATCH CARD -->
         <div class="card stopwatch">
             <h2 data-i18n="section.chronometer">Chronometer</h2>
+            <!-- #166 look B (laptop): one big time, two buttons, the rest in "···" -->
+            <div class="tm-hero" id="tm-hero">
+                <div class="tm-title" id="tm-title"></div>
+                <input type="text" class="tm-cat live-timer-category-input-el" id="tm-cat" list="tm-cat-list" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();tmPrimary();}">
+                <datalist id="tm-cat-list"></datalist>
+                <div class="tm-sub" id="tm-sub"></div>
+                <div class="tm-time" id="tm-time">00:00</div>
+                <div class="tm-btns">
+                    <button type="button" class="tm-btn tm-primary" id="tm-primary" onclick="tmPrimary()"></button>
+                    <button type="button" class="tm-btn tm-secondary" id="tm-secondary" onclick="tmSecondary()"></button>
+                    <div class="tm-more-wrap"><button type="button" class="tm-more" id="tm-more" onclick="tmToggleMenu(event)" aria-label="More">···</button><div class="tm-menu" id="tm-menu" hidden></div></div>
+                </div>
+                <div class="tm-sessions" id="tm-sessions"></div>
+            </div>
 
             <!-- Simple on/off switch, not a form to fill in - toggling
                  this determines what pressing the SAME Start button
@@ -1528,6 +1542,6 @@
 
     <!-- account system: loaded here (not in <head>) so the page can paint first -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="index15budgetingappjs.js?v=20261227x"></script>
+    <script src="index15budgetingappjs.js?v=20261227y"></script>
 </body>
 </html>

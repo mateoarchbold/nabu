@@ -1104,6 +1104,7 @@ function refreshApp() {
     renderBacklogList();
     renderGoals();
     if (typeof renderHabits === 'function') renderHabits(); // #164
+    if (typeof renderTimerHero === 'function') renderTimerHero(); // #166
     renderMobileCategoryOptions();
     renderCategoryStats();
     if (typeof renderActivityInsights === 'function') renderActivityInsights();
@@ -3946,7 +3947,10 @@ function renderTodayStrip() {
     if (dateLabel) {
         const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
         const monthNamesShort = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-        dateLabel.textContent = `${dayNames[now.getDay()]}, ${monthNamesShort[now.getMonth()]} ${now.getDate()}`;
+        const es166 = typeof currentLang !== 'undefined' && currentLang === 'es';
+        const dl = now.toLocaleDateString(es166 ? 'es-ES' : 'en-US', { weekday: 'long', day: 'numeric', month: 'long' }); // #166 in the app's language
+        dateLabel.textContent = dl.charAt(0).toUpperCase() + dl.slice(1);
+        void dayNames; void monthNamesShort;
     }
 
     if (timeCol.children.length !== 24) {
@@ -3978,6 +3982,7 @@ function renderTodayStrip() {
     // Insert before the now-line element (which is always the last
     // child of dayWrap) so the line visually sits on top of the column.
     dayWrap.insertBefore(dayColEl, nowLine);
+    dayColEl.querySelectorAll('.visual-block').forEach(v => { if (v.style.backgroundColor) v.style.setProperty('--bk', v.style.backgroundColor); }); // #166 pastel blocks (look B)
 
     // #102 the same daily totals under Today's calendar
     const sumBox = document.getElementById('today-strip-sum');
@@ -3999,7 +4004,7 @@ function updateTodayNowLine() {
     const now = new Date();
     const minutesSinceMidnight = (now.getHours() * 60) + now.getMinutes();
     const topPx = (minutesSinceMidnight / 60) * 40;
-    const timeLabel = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const timeLabel = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`; // #166 one format: 24 h
 
     const nowLine = document.getElementById('today-now-line');
     const label = document.getElementById('today-now-line-label');
@@ -14877,6 +14882,8 @@ function updateBetaRailLabels() {
 function betaRailGo(sec) {
     document.getElementById('all-sessions-details-section')?.classList.remove('shown-on-demand'); // #159
     betaRailSection = sec;
+    document.documentElement.classList.toggle('tm-page', sec === 'timer'); // #166
+    if (sec === 'timer') setTimeout(tmScrollToNow, 30);
     try { localStorage.setItem('nabuBetaRailSection', sec); } catch (e) {}
     if (!document.documentElement.classList.contains('beta-rail')) return;
     document.querySelectorAll('[data-mobile-section]').forEach(el => {
@@ -16136,3 +16143,150 @@ function habitDayClick(id, k, btn) {
     if (n && k < (h.start || tk)) { h.start = k; h.updatedAt = Date.now(); } // marking an earlier day starts the habit there
     saveHabits(); renderHabits();
 }
+
+
+// =====================================================================
+// #166 Timer (look B, laptop): one protagonist - the time. Activity name
+// on top, "Since 15:14" under it, big mm:ss, two buttons (Pause/Finish
+// or Start), Split / Discard / Linked in "···", today's sessions below.
+// The buttons just press the original chronometer buttons, so all the
+// existing logic (linked sessions, plans, cancel under 1 min) is reused.
+// =====================================================================
+function tmEs() { return typeof currentLang !== 'undefined' && currentLang === 'es'; }
+function tmP(n) { return String(n).padStart(2, '0'); }
+function tmFmt(ms) { const t = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), x = t % 60; return h ? `${h}:${tmP(m)}:${tmP(x)}` : `${tmP(m)}:${tmP(x)}`; }
+function tmLive() {
+    if (!activeLiveTimerRef || !stopwatchLinkedToToday) return null;
+    const b = timeData[activeLiveTimerRef.dateKey] && timeData[activeLiveTimerRef.dateKey][activeLiveTimerRef.index];
+    return b && b.liveTimer ? b : null;
+}
+function tmState() {
+    const live = tmLive();
+    const running = live ? !!live.liveTimer.runningSince : !!(startBtn && startBtn.disabled && stopBtn && !stopBtn.disabled);
+    const el = live ? live.liveTimer.accumulatedMs + (live.liveTimer.runningSince ? Date.now() - live.liveTimer.runningSince : 0) : elapsedTime;
+    return { live, running, elapsed: el };
+}
+function tmSet(id, prop, v) { const e = document.getElementById(id); if (e && e[prop] !== v) e[prop] = v; return e; }
+function renderTimerHero() {
+    const hero = document.getElementById('tm-hero'); if (!hero) return;
+    const es = tmEs(), st = tmState(), live = st.live;
+    const idleLinked = !live && stopwatchLinkedToToday && !st.running && !st.elapsed;
+    const cat = document.getElementById('tm-cat');
+    if (cat) { cat.style.display = idleLinked ? '' : 'none'; cat.placeholder = es ? '¿En qué vas a trabajar?' : 'What are you working on?'; }
+    const title = live ? (live.category || 'General') + (live.name ? ' · ' + live.name : '') : idleLinked ? '' : (es ? 'Cronómetro' : 'Stopwatch');
+    tmSet('tm-title', 'textContent', title).style.display = title ? '' : 'none';
+    let sub;
+    if (live) sub = (es ? 'Desde las ' : 'Since ') + tmP(live.liveTimer.startHour) + ':' + tmP(live.liveTimer.startMin) + (st.running ? '' : (es ? ' · En pausa' : ' · Paused'));
+    else sub = stopwatchLinkedToToday ? (es ? 'Se guardará en tu calendario' : 'Will be saved to your calendar') : (es ? 'Sin guardar en el calendario' : 'Not saved to the calendar');
+    tmSet('tm-sub', 'textContent', sub);
+    tmSet('tm-time', 'textContent', tmFmt(st.elapsed));
+    const started = live || st.elapsed > 0;
+    tmSet('tm-primary', 'textContent', st.running ? (es ? 'Pausar' : 'Pause') : started ? (es ? 'Seguir' : 'Resume') : (es ? 'Iniciar' : 'Start'));
+    const sec = tmSet('tm-secondary', 'textContent', live ? (es ? 'Terminar' : 'Finish') : (es ? 'Reiniciar' : 'Reset'));
+    if (sec) sec.style.display = started ? '' : 'none';
+    hero.classList.toggle('is-running', st.running);
+    renderTimerSessions(st);
+}
+function renderTimerSessions(st) {
+    const box = document.getElementById('tm-sessions'); if (!box) return;
+    const es = tmEs(), k = formatDateKey(new Date());
+    const rows = [];
+    (timeData[k] || []).forEach(b => {
+        if ((b.type || 'actual') !== 'actual') return;
+        if (b.liveTimer && !b.liveTimer.finished) {
+            const ms = b.liveTimer.accumulatedMs + (b.liveTimer.runningSince ? Date.now() - b.liveTimer.runningSince : 0);
+            rows.push({ s: b.liveTimer.startHour * 60 + b.liveTimer.startMin, a: tmP(b.liveTimer.startHour) + ':' + tmP(b.liveTimer.startMin), b: es ? 'ahora' : 'now', min: Math.floor(ms / 60000), cat: b.category });
+            return;
+        }
+        const m = /^(\d{1,2}):(\d{2})\s*to\s*(\d{1,2}):(\d{2})/.exec(b.timeRange || '');
+        if (!m) return;
+        const s = +m[1] * 60 + +m[2], e = +m[3] * 60 + +m[4];
+        rows.push({ s, a: tmP(m[1]) + ':' + m[2], b: tmP(m[3]) + ':' + m[4], min: Math.max(0, e - s), cat: b.category });
+    });
+    rows.sort((x, y) => x.s - y.s);
+    const dur = n => n >= 60 ? `${Math.floor(n / 60)} h` + (n % 60 ? ` ${n % 60} min` : '') : `${n} min`;
+    const html = rows.length ? `<div class="tm-s-head"><b>${es ? 'Sesiones de hoy' : 'Today\'s sessions'}</b><span>${dur(rows.reduce((t, r) => t + r.min, 0))}</span></div>` +
+        rows.map(r => `<div class="tm-s-row"><span>${r.a} – ${r.b}</span><span class="tm-s-cat">${hbEsc(r.cat || '')}</span><span>${dur(r.min)}</span></div>`).join('') : '';
+    if (box.innerHTML !== html) box.innerHTML = html;
+}
+function tmPrimary() {
+    const st = tmState();
+    if (st.running) stopBtn.click(); else startBtn.click();
+    setTimeout(renderTimerHero, 0);
+}
+function tmSecondary() { document.getElementById('reset-btn').click(); setTimeout(renderTimerHero, 0); }
+function tmToggleMenu(e) {
+    if (e) e.stopPropagation();
+    const m = document.getElementById('tm-menu'); if (!m) return;
+    if (!m.hidden) { m.hidden = true; return; }
+    const es = tmEs(), st = tmState();
+    m.innerHTML = `<button type="button" data-a="split" ${st.running ? '' : 'disabled'}>${es ? 'Vuelta' : 'Split'}</button>` +
+        (st.live ? `<button type="button" data-a="discard" class="tm-danger">${es ? 'Descartar sesión' : 'Discard session'}</button>` : '') +
+        `<label class="tm-menu-sw"><span>${es ? 'Guardar en el calendario' : 'Save to calendar'}</span><input type="checkbox" ${stopwatchLinkedToToday ? 'checked' : ''} ${st.live ? 'disabled' : ''}></label>`;
+    m.hidden = false;
+    m.onclick = ev => {
+        ev.stopPropagation();
+        const b = ev.target.closest('button'); if (!b) return;
+        if (b.dataset.a === 'split') splitBtn.click();
+        if (b.dataset.a === 'discard' && confirm(es ? '¿Descartar esta sesión? No se guardará.' : 'Discard this session? It won\'t be saved.')) cancelLiveTimer();
+        m.hidden = true; renderTimerHero();
+    };
+    m.querySelector('input').onchange = ev => {
+        const on = ev.target.checked, t = document.getElementById('stopwatch-link-toggle');
+        if (t) t.checked = on;
+        setStopwatchLinkedToToday(on); renderTimerHero();
+    };
+}
+document.addEventListener('click', () => { const m = document.getElementById('tm-menu'); if (m && !m.hidden) m.hidden = true; });
+// Calendar opens at the current hour (only when you go to the Timer page)
+function tmScrollToNow() {
+    const grid = document.querySelector('#today-strip-section .today-strip-grid'), line = document.getElementById('today-now-line');
+    if (!grid || !line || grid.scrollHeight <= grid.clientHeight) return;
+    grid.scrollTop = Math.max(0, line.offsetTop - grid.clientHeight * 0.3);
+}
+// Undo / redo / lock in the Today header (they press the original buttons)
+(function setupTodayHeaderActions() {
+    const sum = document.querySelector('#today-strip-section > summary'); if (!sum || sum.querySelector('.tm-cal-actions')) return;
+    const ic = {
+        undo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>',
+        redo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg>',
+        lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+        unlock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>'
+    };
+    const box = document.createElement('span'); box.className = 'tm-cal-actions';
+    box.innerHTML = `<button type="button" data-t="mobile-global-undo-btn" title="Undo">${ic.undo}</button><button type="button" data-t="mobile-global-redo-btn" title="Redo">${ic.redo}</button><button type="button" data-t="lock" title="Lock">${ic.unlock}</button>`;
+    sum.appendChild(box);
+    box.addEventListener('click', e => {
+        e.preventDefault(); e.stopPropagation();
+        const b = e.target.closest('button'); if (!b || b.disabled) return;
+        if (b.dataset.t === 'lock') toggleCalendarLock(); else document.getElementById(b.dataset.t)?.click();
+        setTimeout(sync, 0);
+    });
+    const sync = () => {
+        ['mobile-global-undo-btn', 'mobile-global-redo-btn'].forEach(id => { const o = document.getElementById(id), b = box.querySelector(`[data-t="${id}"]`); if (o && b) b.disabled = o.disabled; });
+        const locked = document.body.classList.contains('calendar-locked'), lb = box.querySelector('[data-t="lock"]');
+        if (lb && lb.dataset.on !== String(locked)) { lb.dataset.on = String(locked); lb.innerHTML = locked ? ic.lock : ic.unlock; lb.classList.toggle('on', locked); }
+    };
+    const mo = new MutationObserver(sync);
+    ['mobile-global-undo-btn', 'mobile-global-redo-btn'].forEach(id => { const o = document.getElementById(id); if (o) mo.observe(o, { attributes: true, attributeFilter: ['disabled'] }); });
+    mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    sync();
+})();
+// Keep the hero in step with the original chronometer (its display and buttons)
+(function watchChrono() {
+    let q = false;
+    const go = () => { if (q) return; q = true; requestAnimationFrame(() => { q = false; renderTimerHero(); }); };
+    const mo = new MutationObserver(go);
+    if (stopwatchDisplay) mo.observe(stopwatchDisplay, { childList: true, characterData: true, subtree: true });
+    [startBtn, stopBtn, splitBtn].forEach(b => b && mo.observe(b, { attributes: true, attributeFilter: ['disabled'] }));
+    const tg = document.getElementById('stopwatch-link-toggle'); if (tg) tg.addEventListener('change', go);
+    const cat = document.getElementById('tm-cat');
+    if (cat) cat.addEventListener('focus', () => {
+        const set = new Set(); Object.values(timeData).forEach(d => (d || []).forEach(b => b.category && set.add(b.category)));
+        const dl = document.getElementById('tm-cat-list'); if (dl) dl.innerHTML = [...set].sort().map(c => `<option value="${hbEsc(c)}">`).join('');
+    });
+    setInterval(() => { if (tmLive() && document.documentElement.classList.contains('tm-page')) go(); }, 1000); // clock + "now" session minutes while a session runs
+    renderTimerHero();
+    if (typeof betaRailSection !== 'undefined' && betaRailSection === 'timer') document.documentElement.classList.add('tm-page');
+    setTimeout(tmScrollToNow, 600);
+})();
