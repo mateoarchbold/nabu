@@ -3578,6 +3578,7 @@ function buildDayColumnEl(dateKey) {
             vBlock.style.top = `${topPx}px`;
             vBlock.style.height = `${heightPx}px`;
             vBlock.style.backgroundColor = color;
+            vBlock.style.setProperty('--bk', color); // #174 pastel look (look B) on every calendar
             vBlock.style.setProperty('--block-color', color); // #66 used by the see-through Note style
             vBlock.style.cursor = isLiveTimer ? 'default' : 'grab';
             vBlock.draggable = !isLiveTimer;
@@ -4099,7 +4100,7 @@ function renderVisualMatrixInner() {
     // labels on the left scroll out of view first, so having them on
     // the right too means you're never without them.
     const timeHeaderRight = document.createElement('div');
-    timeHeaderRight.className = 'matrix-header';
+    timeHeaderRight.className = 'matrix-header matrix-header-right';
     timeHeaderRight.innerText = 'Time';
     matrixGrid.appendChild(timeHeaderRight);
 
@@ -4125,7 +4126,7 @@ function renderVisualMatrixInner() {
 
     // Right-edge mirror of the left time column (see the header mirror above).
     const timeColRight = document.createElement('div');
-    timeColRight.className = 'matrix-time-col';
+    timeColRight.className = 'matrix-time-col matrix-time-col-right';
     for (let h = 0; h < 24; h++) {
         const slot = document.createElement('div');
         slot.className = 'time-slot-label';
