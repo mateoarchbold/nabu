@@ -498,6 +498,7 @@ function toggleLanguage() {
     localStorage.setItem('appLang', currentLang);
     applyTranslations();
     if (typeof groupMenuLabels === 'function') groupMenuLabels(); // #160
+    if (typeof updateBetaRailLabels === 'function') updateBetaRailLabels(); // #165
     if (typeof updateChronoLabels === 'function') updateChronoLabels(); // #162
 }
 
@@ -14850,6 +14851,7 @@ var BETA_RAIL_ITEMS = [
     ['plan', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>', 'Plan'],
     ['log', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>', 'Summary'], // #121 was Log
     ['stats', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>', 'Stats'],
+    ['habits', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-4-1-6 1-9z"/></svg>', 'Habits'], // #165
     ['board', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/></svg>', 'Kanban'],
     ['notes', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg>', 'Notes']
 ];
@@ -14859,9 +14861,18 @@ function buildBetaRail() {
     const rail = document.createElement('nav');
     rail.id = 'beta-rail';
     rail.innerHTML = `<div class="beta-rail-logo"><img src="nabu-favicon.svg" alt="">Nabu</div><div class="beta-rail-label">Workspace</div>` +
-        BETA_RAIL_ITEMS.map(([id, ic, label]) => `<button type="button" class="beta-rail-item" data-sec="${id}" onclick="betaRailGo('${id}')"><span class="beta-rail-ic">${ic}</span><span>${label}</span></button>`).join('') +
-        `<div class="beta-rail-spacer"></div><button type="button" class="beta-rail-item" onclick="toggleHeaderMenu()"><span class="beta-rail-ic">${BETA_RAIL_MENU_ICON}</span><span>Settings & more</span></button>`;
+        BETA_RAIL_ITEMS.map(([id, ic, label]) => `<button type="button" class="beta-rail-item" data-sec="${id}" onclick="betaRailGo('${id}')"><span class="beta-rail-ic">${ic}</span><span class="brl">${label}</span></button>`).join('') +
+        `<div class="beta-rail-spacer"></div><button type="button" class="beta-rail-item" data-menu="1" onclick="toggleHeaderMenu()"><span class="beta-rail-ic">${BETA_RAIL_MENU_ICON}</span><span class="brl">Settings & more</span></button>`;
     document.body.appendChild(rail);
+    updateBetaRailLabels();
+}
+// #165 side menu in the app's language
+function updateBetaRailLabels() {
+    const es = typeof currentLang !== 'undefined' && currentLang === 'es';
+    const L = es ? { timer: 'Cronómetro', plan: 'Plan', log: 'Resumen', stats: 'Estadísticas', habits: 'Hábitos', board: 'Kanban', notes: 'Notas', menu: 'Ajustes' }
+                 : { timer: 'Timer', plan: 'Plan', log: 'Summary', stats: 'Stats', habits: 'Habits', board: 'Kanban', notes: 'Notes', menu: 'Settings' };
+    const hm = document.getElementById('habits-menu-lbl'); if (hm) hm.textContent = L.habits;
+    document.querySelectorAll('#beta-rail .beta-rail-item').forEach(b => { const s = b.querySelector('.brl'); if (s) s.textContent = L[b.dataset.menu ? 'menu' : b.dataset.sec] || s.textContent; });
 }
 function betaRailGo(sec) {
     document.getElementById('all-sessions-details-section')?.classList.remove('shown-on-demand'); // #159
@@ -15937,7 +15948,7 @@ function renderHabitsToday() {
     if (!habits.filter(h => !h.archived).length) {
         el.innerHTML = `<button type="button" class="hb-empty-line" onclick="openHabitEditor()"><span>🔥</span> ${es ? 'Hábitos' : 'Habits'} <b>+ ${es ? 'Nuevo hábito' : 'New habit'}</b></button>`;
     } else {
-        el.innerHTML = `<div class="hb-card"><div class="hb-head"><b>${es ? 'Hábitos de hoy' : 'Today\'s habits'}</b><span class="hb-xp">⚡ ${hbXPToday()} XP ${es ? 'hoy' : 'today'}</span><button type="button" class="hb-add" onclick="openHabitEditor()" title="${es ? 'Nuevo hábito' : 'New habit'}">+</button></div>
+        el.innerHTML = `<div class="hb-card"><div class="hb-head"><button type="button" class="hb-title-link" onclick="goHabitsPage()">${es ? 'Hábitos de hoy' : 'Today\'s habits'} <span>›</span></button><span class="hb-xp">⚡ ${hbXPToday()} XP ${es ? 'hoy' : 'today'}</span><button type="button" class="hb-add" onclick="openHabitEditor()" title="${es ? 'Nuevo hábito' : 'New habit'}">+</button></div>
             ${due.length ? due.map(h => {
                 const c = hbCount(h, k), per = hbPer(h), col = h.color || '#32ade6';
                 const dots = Array.from({ length: per }, (_, i) => `<button type="button" class="hb-dot${i < c ? ' on' : ''}" style="--hc:${col}" onclick="habitTap('${h.id}', ${i < c ? -1 : 1}, this)" aria-label="${hbEsc(h.name)}">${i < c ? '✓' : ''}</button>`).join('');
@@ -15955,22 +15966,30 @@ function renderHabitsBoard() {
     const xp = hbTotalXP(), lv = hbLevel(xp);
     const bestStreak = Math.max(0, ...list.map(h => hbStats(h).streak));
     let html = `<div class="hb-level"><div class="hb-badge-lv">${lv.level}</div><div class="hb-lv-txt"><b>${es ? 'Nivel' : 'Level'} ${lv.level} · ${xp.toLocaleString()} XP</b><span>${lv.to - xp} XP ${es ? 'para el nivel' : 'to level'} ${lv.level + 1}</span><div class="hb-bar"><i style="width:${Math.round((xp - lv.from) / (lv.to - lv.from) * 100)}%"></i></div></div><div class="hb-flame">🔥<b>${bestStreak}</b></div><button type="button" class="hb-new" onclick="openHabitEditor()">+ ${es ? 'Nuevo hábito' : 'New habit'}</button></div>`;
+    if (list.length) html += `<div class="hb-hint">${es ? 'Toca los círculos de hoy cuando lo hagas. ¿Se te olvidó marcar otro día? Toca su cuadro en el calendario del hábito.' : 'Tap today\'s circles when you do it. Forgot to mark another day? Tap its box in the habit\'s calendar.'}</div>`;
     if (!list.length) html += `<div class="hb-empty"><b>${es ? 'Crea tu primer hábito' : 'Create your first habit'}</b><p>${es ? 'Ej. "Gotas para los ojos, 3 veces al día". Lo marcas con un toque en la página Timer y aquí ves si ya se volvió costumbre.' : 'E.g. "Eye drops, 3 times a day". Tick it off with one tap on the Timer page and see here whether it has become a habit.'}</p></div>`;
     const today = new Date(); today.setHours(0, 0, 0, 0);
     list.forEach(h => {
         const st = hbStats(h), col = h.color || '#32ade6', pct = Math.round(st.strength * 100);
-        let cells = '';
-        for (let i = 29; i >= 0; i--) {
-            const d = new Date(today); d.setDate(d.getDate() - i);
-            const k = hbKey(d), due = hbDue(h, d), c = hbCount(h, k), per = hbPer(h);
-            const op = !due ? .0 : c >= per ? 1 : c > 0 ? .45 : 0;
-            cells += `<i title="${k}" class="${k < (h.start || '') ? 'pre' : due ? '' : 'off'}" style="${op ? `background:${col};opacity:${op}` : ''}"></i>`;
+        // #165 tappable month grid: last 5 weeks, Monday first, one box per day
+        const per = hbPer(h), tk = hbKey(today);
+        const wd = es ? ['L', 'M', 'M', 'J', 'V', 'S', 'D'] : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+        const first = new Date(today); first.setDate(first.getDate() - ((today.getDay() + 6) % 7) - 28);
+        let cells = wd.map(x => `<b>${x}</b>`).join('');
+        for (let i = 0; i < 35; i++) {
+            const d = new Date(first); d.setDate(first.getDate() + i);
+            const k = hbKey(d), fut = k > tk, c = hbCount(h, k), due = (!h.days || !h.days.length || h.days.includes(d.getDay()));
+            const cls = ['hbd', fut ? 'fut' : '', k === tk ? 'today' : '', !due ? 'rest' : '', c >= per ? 'full' : c ? 'part' : ''].join(' ');
+            cells += `<button type="button" class="${cls}" style="--hc:${col}" ${fut ? 'disabled' : `onclick="habitDayClick('${h.id}','${k}',this)"`} title="${k}${c ? ' · ' + c + '/' + per : ''}">${d.getDate()}</button>`;
         }
+        const tc = hbCount(h, tk);
+        const todayDots = hbDue(h, today) || tc ? Array.from({ length: per }, (_, i) => `<button type="button" class="hb-dot${i < tc ? ' on' : ''}" style="--hc:${col}" onclick="habitTap('${h.id}', ${i < tc ? -1 : 1}, this)">${i < tc ? '✓' : ''}</button>`).join('') : '';
         const mins = h.minutes ? st.totalTicks * h.minutes : 0;
         html += `<div class="hb-hcard"><div class="hb-hh"><div class="hb-ring" style="background:conic-gradient(${col} 0 ${pct}%, var(--mac-fill, #e5e5ea) 0)"><span>${pct}%</span></div>
             <div class="hb-hmeta"><b>${hbEsc(h.icon || '')} ${hbEsc(h.name)}</b><span>${hbStrengthLabel(st.strength)} · ${hbFreqText(h)}</span></div>
             <button type="button" class="hb-more" onclick="openHabitEditor('${h.id}')" title="${es ? 'Editar' : 'Edit'}">•••</button></div>
-            <div class="hb-grid">${cells}</div>
+            ${todayDots ? `<div class="hb-today-row"><span>${es ? 'Hoy' : 'Today'} · ${tc}/${per}</span><span class="hb-dots">${todayDots}</span></div>` : ''}
+            <div class="hb-month">${cells}</div>
             <div class="hb-stats"><div><b>🔥 ${st.streak}</b>${es ? 'días seguidos' : 'day streak'}</div><div><b>${st.pct30 == null ? '–' : st.pct30 + ' %'}</b>${es ? 'últimos 30 días' : 'last 30 days'}</div><div><b>${mins ? (mins >= 60 ? Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm' : mins + 'm') : (es ? 'mejor ' : 'best ') + st.best}</b>${mins ? (es ? 'en total' : 'in total') : (es ? 'racha' : 'streak')}</div></div>
             ${st.badges.length ? `<div class="hb-badges">${st.badges.map(b => `<span>🏅 ${hbBadgeName(b)}</span>`).join('')}</div>` : ''}</div>`;
     });
@@ -16096,4 +16115,24 @@ function openHabitEditor(id) {
         }
     });
     setTimeout(() => q('#hb-f-name').focus(), 50);
+}
+
+// #165 Habits page + tapping a day box (fills in a missed day; cycles 0 → 1 … → per → 0)
+function goHabitsPage() {
+    if (document.documentElement.classList.contains('beta-rail') && !(typeof isMobileNavViewport === 'function' && isMobileNavViewport())) betaRailGo('habits');
+    else setMobileSection('habits');
+}
+function habitDayClick(id, k, btn) {
+    const h = habits.find(x => x.id === id); if (!h) return;
+    const per = hbPer(h), c = hbCount(h, k), tk = hbKey(new Date());
+    if (k === tk) { // today: same as the circles (XP, confetti, calendar)
+        if (c < per) habitTap(id, 1, btn); else for (let i = 0; i < per; i++) habitTap(id, -1, null);
+        return;
+    }
+    const n = (c + 1) % (per + 1);
+    habitLog[k] = habitLog[k] || {};
+    if (n) habitLog[k][id] = n; else delete habitLog[k][id];
+    if (!Object.keys(habitLog[k]).length) delete habitLog[k];
+    if (n && k < (h.start || tk)) { h.start = k; h.updatedAt = Date.now(); } // marking an earlier day starts the habit there
+    saveHabits(); renderHabits();
 }
