@@ -14903,6 +14903,8 @@ function dayTotalsOn(which) { try { return localStorage.getItem('nabuDayTotals_'
 function toggleDayTotals(which) {
     try { localStorage.setItem('nabuDayTotals_' + which, dayTotalsOn(which) ? 'off' : 'on'); } catch (_) {}
     if (which === 'big') renderVisualMatrix(); else renderTodayStrip();
+    // #155 hiding/showing the Today totals gives that space back to the calendar
+    if (which !== 'big' && typeof layoutTimerPageForMobile === 'function') layoutTimerPageForMobile();
 }
 function updateDayTotalsToggles() {
     const es = typeof currentLang !== 'undefined' && currentLang === 'es';

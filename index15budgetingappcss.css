@@ -8074,10 +8074,6 @@ html.beta-rail .details-content .dj-pills-search input[type="search"], html.beta
     html.beta-rail #timer-page-top #stopwatch-display { font-size: 2.6rem !important; font-weight: 200 !important; border: none !important; background: none !important; box-shadow: none !important; padding: 0 !important; margin: 0 0 8px !important; min-height: 0 !important; line-height: 1.1 !important; }
     html.beta-rail #timer-page-top .controls { display: flex !important; flex-wrap: nowrap !important; justify-content: center; gap: 10px !important; }
     html.beta-rail #timer-page-top .controls button { flex: 1 1 0; max-width: 140px; min-width: 0 !important; width: auto !important; height: 42px !important; padding: 0 10px !important; font-size: .92rem !important; }
-    html.beta-rail #timer-page-top .controls button:disabled { display: none !important; }
-    html.beta-rail #timer-page-top .controls .btn-reset { order: 0; }
-    html.beta-rail #timer-page-top .controls .btn-split { order: 1; }
-    html.beta-rail #timer-page-top .controls .btn-start, html.beta-rail #timer-page-top .controls .btn-stop { order: 2; }
 }
 @media (max-width: 768px) {
     html.beta-rail #timer-page-bottom .details-summary { padding: 10px 16px !important; min-height: 0 !important; }
@@ -8093,4 +8089,23 @@ html.beta-rail .details-content .dj-pills-search input[type="search"], html.beta
     html.beta-rail #today-strip-sum .mx-sum-pill { flex: none !important; width: auto !important; max-width: 62vw; height: 30px !important; font-size: .76rem !important; }
     html.beta-rail #today-strip-sum .mx-sum-total { font-size: 1rem !important; margin: 0 !important; flex: none; white-space: nowrap; }
     html.beta-rail #today-sum-toggle { font-size: .72rem !important; padding: 2px 8px !important; margin: 2px auto 0 !important; min-height: 0 !important; }
+}
+
+/* #155 look B: all 4 chronometer buttons in ONE row (unusable ones dimmed);
+   one single Start (the chronometer's) - the Category/Description bar's own
+   ▶ Start is hidden, the chronometer Start uses what you typed there;
+   phone menu = the same clean list as on desktop */
+html.beta-rail .live-timer-start-btn { display: none !important; }
+@media (max-width: 768px) {
+    html.beta-rail #timer-page-top .controls { gap: 8px !important; }
+    html.beta-rail #timer-page-top .controls button { padding: 0 4px !important; font-size: .86rem !important; }
+    html.beta-rail #timer-page-top .controls button:disabled { display: inline-flex !important; opacity: .38 !important; }
+    html.beta-rail .header-actions-wrap { width: min(280px, calc(100vw - 24px)); padding: 6px; border-radius: 14px; border: 1px solid var(--hair, var(--border-color)); background: var(--canvas, var(--card-bg)); box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 16px 40px rgba(0,0,0,.16); }
+    html.beta-rail .header-actions { display: flex; flex-direction: column; flex-wrap: nowrap; gap: 1px; width: auto; padding: 0; }
+    html.beta-rail .header-actions .theme-toggle-btn { width: 100%; height: auto; min-height: 44px; display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; padding: 8px 12px; border: none; border-radius: 9px; background: transparent; box-shadow: none; color: var(--ink-2, var(--text)); text-align: left; transform: none; }
+    html.beta-rail .header-actions .theme-toggle-btn:active { background: var(--hover, rgba(0,0,0,.06)); }
+    html.beta-rail .header-actions .theme-toggle-btn span:last-child { display: block; font-size: .95rem; font-weight: 450; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    html.beta-rail .header-actions .icon-badge { width: 20px; height: 20px; background: none !important; box-shadow: none; border-radius: 0; color: var(--ink-3, var(--text-muted)); font-size: 1rem; flex: none; }
+    html.beta-rail .header-actions .icon-badge svg { width: 20px; height: 20px; }
+    html.beta-rail .header-actions-divider { flex-basis: auto; height: 1px; margin: 5px 10px; background: var(--hair, var(--border-color)); }
 }
