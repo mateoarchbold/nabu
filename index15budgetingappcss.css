@@ -8448,10 +8448,6 @@ html.beta-rail #stopwatch-display .sw-cs, html.beta-rail #stopwatch-display .sw-
   html.beta-rail #today-strip-day-wrap { border: none !important; }
   html.beta-rail .today-now-line-label { left: auto !important; right: calc(100% + 2px); top: -8px !important; width: 52px; text-align: right; background: var(--card-bg, #fff) !important; color: #ff3b30 !important; padding: 0 8px 0 0 !important; border-radius: 0 !important; font-size: .68rem !important; font-weight: 700 !important; }
   html.beta-rail .today-now-line::before { content: ''; position: absolute; left: -4px; top: -3.5px; width: 7px; height: 7px; border-radius: 50%; background: #ff3b30; }
-  html.beta-rail #today-strip-day-wrap .visual-block { background: color-mix(in srgb, var(--bk, #8e8e93) 17%, var(--card-bg, #fff)) !important; color: color-mix(in srgb, var(--bk, #8e8e93) 62%, #000) !important; border: none !important; border-left: 3px solid var(--bk, #8e8e93) !important; box-shadow: none !important; text-shadow: none !important; }
-  html.beta-rail #today-strip-day-wrap .visual-block * { color: inherit !important; text-shadow: none !important; }
-  html.beta-rail #today-strip-day-wrap .visual-block.planned { border-left-style: dashed !important; opacity: .85; }
-  html.light-theme.beta-rail #today-strip-day-wrap .visual-block { background: color-mix(in srgb, var(--bk, #8e8e93) 28%, var(--card-bg, #1c1c1e)) !important; color: color-mix(in srgb, var(--bk, #8e8e93) 45%, #fff) !important; }
 }
 
 /* #171 Chronometer Mac style (look B, laptop) with the usual four buttons */
@@ -8485,19 +8481,3 @@ html.beta-rail #stopwatch-display .sw-cs, html.beta-rail #stopwatch-display .sw-
 .hb-weekly-l { font-size: .82rem; color: var(--ink-3, var(--text-muted)); }
 .hb-edit #hb-f-desc { box-sizing: border-box; padding: 9px 11px; border-radius: 9px; border: 1px solid var(--hair, var(--border-color)); background: var(--input-bg, transparent); color: inherit; font: inherit; font-size: .92rem; width: 100%; }
 .hb-desc { color: var(--ink-2, var(--text)) !important; font-size: .76rem; margin-top: 1px; }
-
-/* #174 the big calendar uses the same Mac style as Today (look B, laptop):
-   pastel blocks with a color strip, hours only on the left, red time without the pill */
-@media (min-width: 769px) {
-  html.beta-rail #matrix-grid { grid-template-columns: 56px repeat(7, 1fr); }
-  html.beta-rail #matrix-grid .matrix-header-right, html.beta-rail #matrix-grid .matrix-time-col-right { display: none !important; }
-  html.beta-rail #matrix-grid .matrix-time-col .time-slot-label { text-align: right; padding-right: 10px; box-sizing: border-box; font-family: inherit !important; font-size: .68rem; color: var(--ink-3, var(--text-muted)); border: none !important; }
-  html.beta-rail #today-strip-time-col .time-slot-label { font-family: inherit !important; }
-  html.beta-rail #matrix-grid .matrix-slot { border-color: color-mix(in srgb, var(--hair, #e5e5ea) 70%, transparent) !important; }
-  html.beta-rail #matrix-grid .visual-block { background: color-mix(in srgb, var(--bk, #8e8e93) 17%, var(--card-bg, #fff)) !important; color: color-mix(in srgb, var(--bk, #8e8e93) 62%, #000) !important; border: none !important; border-left: 3px solid var(--bk, #8e8e93) !important; box-shadow: none !important; text-shadow: none !important; }
-  html.beta-rail #matrix-grid .visual-block * { color: inherit !important; text-shadow: none !important; }
-  html.beta-rail #matrix-grid .visual-block.planned { border-left-style: dashed !important; opacity: .85; }
-  html.light-theme.beta-rail #matrix-grid .visual-block { background: color-mix(in srgb, var(--bk, #8e8e93) 28%, var(--card-bg, #1c1c1e)) !important; color: color-mix(in srgb, var(--bk, #8e8e93) 45%, #fff) !important; }
-  html.beta-rail #matrix-grid .calendar-now-line-label { background: var(--card-bg, #fff) !important; color: #ff3b30 !important; padding: 0 4px !important; border-radius: 3px !important; font-size: .62rem !important; top: -7px !important; left: 6px !important; }
-  html.beta-rail #matrix-grid .calendar-now-line::before { content: ''; position: absolute; left: -4px; top: -3.5px; width: 7px; height: 7px; border-radius: 50%; background: #ff3b30; }
-}
