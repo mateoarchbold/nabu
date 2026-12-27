@@ -8109,3 +8109,12 @@ html.beta-rail .live-timer-start-btn { display: none !important; }
     html.beta-rail .header-actions .icon-badge svg { width: 20px; height: 20px; }
     html.beta-rail .header-actions-divider { flex-basis: auto; height: 1px; margin: 5px 10px; background: var(--hair, var(--border-color)); }
 }
+
+/* #156 lock also blocks the Today calendar (view and scroll only);
+   look B phone: totals toggle on the left, next to the floating buttons */
+body.calendar-locked .today-strip-grid .matrix-day-col,
+body.calendar-locked .today-strip-grid .matrix-day-col * { pointer-events: none !important; }
+@media (max-width: 768px) {
+    html.beta-rail #today-sum-toggle { margin: 4px 0 0 !important; text-align: left; width: max-content; }
+    html.beta-rail #timer-page-bottom .details-content { padding-bottom: 0 !important; }
+}

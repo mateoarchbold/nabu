@@ -12214,8 +12214,16 @@ function layoutTimerPageForMobile() {
         const fabRect = fab && fab.getClientRects().length && getComputedStyle(fab).display !== 'none' ? fab.getBoundingClientRect() : null;
         const fabOverlap = fabRect && fabRect.height ? Math.max(0, bottomRect.bottom - fabRect.top) : 0;
         const gridAvailable = Math.floor(bottomRect.height - summaryHeight - liveBarHeight - contentPadding - sumHeight - fabOverlap);
-        if (gridAvailable > 100) {
-            grid.style.height = `${gridAvailable}px`;
+        // #156 look B: the calendar reaches down to just above the floating
+        // buttons; "Show/Hide totals" sits on the left, beside them
+        let gridTarget = gridAvailable;
+        if (document.documentElement.classList.contains('beta-rail')) {
+            const gTop = grid.getBoundingClientRect().top;
+            const floor = Math.min(bottomRect.bottom - 14, fabRect && fabRect.height ? fabRect.top - 6 : Infinity);
+            gridTarget = Math.floor(floor - gTop - sumHeight);
+        }
+        if (gridTarget > 100) {
+            grid.style.height = `${gridTarget}px`;
         }
     }
 }
@@ -14065,7 +14073,7 @@ function updateCalendarLockBtn() {
     const btn = document.getElementById('calendar-lock-btn');
     if (!btn) return;
     const onPhone = typeof isMobileNavViewport === 'function' && isMobileNavViewport();
-    btn.style.display = (!onPhone || currentMobileSection === 'plan') ? '' : 'none';
+    btn.style.display = (!onPhone || currentMobileSection === 'plan' || currentMobileSection === 'timer') ? '' : 'none'; // #156 also on the phone Timer page
 }
 (function initCalendarLock() {
     let saved = false;
