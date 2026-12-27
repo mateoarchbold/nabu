@@ -20,7 +20,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <!-- fonts load without blocking the first paint -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261227i">
+    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261227j">
     <!-- MP3 encoder for voice notes (smaller files). If it fails to load, voice notes are saved as WAV like before. -->
     <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js" defer></script>
     <!-- Paddle (payments) - loads in the background, never blocks the app -->
@@ -672,6 +672,8 @@
                     <button class="range-btn" id="stats-period-day" onclick="setStatsPeriod('day')" data-i18n="stats.day">Day</button>
                     <button class="range-btn active" id="stats-period-week" onclick="setStatsPeriod('week')" data-i18n="stats.week">Week</button>
                     <button class="range-btn" id="stats-period-month" onclick="setStatsPeriod('month')" data-i18n="stats.month">Month</button>
+                    <button class="range-btn stats-beta-only" id="stats-period-year" onclick="setStatsPeriod('year')">Año</button>
+                    <button class="range-btn stats-beta-only" id="stats-period-all" onclick="setStatsPeriod('all')">Todo</button>
                     <!-- Only one of these shows at a time, matching whichever
                          button above is active - Day and Month used to
                          always mean "today"/"this month" specifically, with
@@ -682,7 +684,13 @@
                     <input type="date" id="stats-day-picker" class="stats-period-picker" style="display:none;" onchange="handleStatsDayPicked(this.value)">
                     <input type="date" id="stats-week-picker" class="stats-period-picker" style="display:none;" onchange="handleStatsWeekPicked(this.value)">
                     <input type="month" id="stats-month-picker" class="stats-period-picker" style="display:none;" onchange="handleStatsMonthPicked(this.value)">
+                    <span id="stats-year-label" class="stats-year-label" style="display:none;"></span>
                     <button type="button" class="stats-nav-btn" id="stats-next-btn" onclick="shiftStatsPeriod(1)" title="Siguiente (→)" aria-label="Siguiente">›</button>
+                </div>
+                <!-- #152 look B: search + Hours | Times (what Insights had) -->
+                <div class="stats-tools stats-beta-only">
+                    <label class="dj-pills-search stats-search"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="stats-search" placeholder="Buscar categoría o palabra (ej. examen)" oninput="setStatsQuery(this.value)"></label>
+                    <div class="kbc-seg" id="stats-metric-seg"><button type="button" data-m="hours" class="active" onclick="setStatsMetric('hours')">Horas</button><button type="button" data-m="times" onclick="setStatsMetric('times')">Veces</button></div>
                 </div>
                 <div class="category-stats-wrap">
                     <div class="category-stats-chart-col">
@@ -1511,6 +1519,6 @@
 
     <!-- account system: loaded here (not in <head>) so the page can paint first -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="index15budgetingappjs.js?v=20261227i"></script>
+    <script src="index15budgetingappjs.js?v=20261227j"></script>
 </body>
 </html>

@@ -8036,3 +8036,27 @@ html.light-theme .gl-go { color: color-mix(in srgb, var(--c) 75%, #fff); }
 .gl-menu .danger { color: #d70015; }
 @media (max-width: 768px) { .gl-grid { grid-template-columns: 1fr; } .gl-sub { flex-basis: 100%; order: 3; } }
 html.beta-rail #goals-grid { display: block !important; grid-template-columns: none !important; }
+
+/* #152 look B: one Stats view (circle + list with bars), Insights folded into it */
+.stats-beta-only { display: none !important; }
+html.beta-rail .range-btn.stats-beta-only { display: inline-flex !important; }
+html.beta-rail .stats-tools.stats-beta-only { display: flex !important; align-items: center; gap: 12px; margin: -4px 0 16px; flex-wrap: wrap; }
+html.beta-rail .stats-search { flex: 1 1 260px; max-width: 420px; }
+html.beta-rail #insights-section { display: none !important; }
+.stats-year-label { font-weight: 600; font-size: .9rem; padding: 0 8px; color: var(--ink, var(--text)); min-width: 64px; text-align: center; }
+.category-stats-bar { display: none; }
+html.beta-rail .category-stats-row { display: grid; grid-template-columns: auto minmax(90px, 1fr) minmax(80px, 2fr) auto; align-items: center; gap: 12px; cursor: pointer; border-radius: 10px; }
+html.beta-rail .category-stats-row:hover { background: var(--mac-fill, rgba(120,120,128,.1)); }
+html.beta-rail .category-stats-row.on { box-shadow: inset 0 0 0 1.5px var(--c); }
+html.beta-rail .category-stats-name { text-transform: capitalize; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.beta-rail .category-stats-bar { display: block; height: 8px; border-radius: 4px; background: var(--mac-fill, rgba(120,120,128,.14)); overflow: hidden; }
+html.beta-rail .category-stats-bar i { display: block; height: 100%; width: var(--w); background: var(--c); border-radius: 4px; }
+html.beta-rail .category-stats-hrs { font-family: inherit !important; font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+html.beta-rail .category-stats-legend { max-height: 420px; overflow-y: auto; }
+@media (max-width: 768px) { html.beta-rail .category-stats-row { grid-template-columns: auto 1fr auto; } html.beta-rail .category-stats-bar { grid-column: 1 / -1; grid-row: 2; } }
+html.beta-rail .dj-pills-search input { background: transparent !important; border: none !important; box-shadow: none !important; padding: 0 !important; height: auto !important; }
+html.beta-rail .category-stats-row { grid-template-columns: 64px minmax(90px, 1fr) minmax(80px, 2fr) 72px; }
+html.beta-rail .category-stats-pct { justify-self: start; }
+html.beta-rail .category-stats-hrs { text-align: right; }
+@media (max-width: 768px) { html.beta-rail .category-stats-row { grid-template-columns: 58px 1fr auto; } }
+html.beta-rail .details-content .dj-pills-search input[type="search"], html.beta-rail .details-content .dj-pills-search input[type="search"]:focus { background: transparent !important; border: none !important; box-shadow: none !important; padding: 0 !important; height: auto !important; }

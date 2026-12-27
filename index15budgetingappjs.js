@@ -1205,10 +1205,17 @@ function getCategoryTotalsForPeriod(rangeType) {
         const [y, m] = statsSelectedMonth.split('-').map(Number);
         start = new Date(y, m - 1, 1);
         end = new Date(y, m, 0, 23, 59, 59, 999);
+    } else if (rangeType === 'year') {
+        start = new Date(statsSelectedYear, 0, 1);
+        end = new Date(statsSelectedYear, 11, 31, 23, 59, 59, 999);
+    } else if (rangeType === 'all') {
+        start = new Date(1970, 0, 1); end = new Date(9999, 0, 1);
     } else {
         ({ start, end } = getCategoryStatsWeekRange());
     }
-    const totals = {};
+    const totals = {}, days = {};
+    const beta = document.documentElement.classList.contains('beta-rail');
+    const q = beta ? statsQuery : '';
 
     Object.keys(timeData).forEach(dateStr => {
         const parts = dateStr.split('-');
@@ -1219,9 +1226,14 @@ function getCategoryTotalsForPeriod(rangeType) {
             const type = item.type || 'actual';
             if (type !== 'actual') return;
             const cat = (item.category || 'general').toLowerCase();
+            if (q && !cat.includes(q) && !(item.name || '').toLowerCase().includes(q)) return;
             totals[cat] = (totals[cat] || 0) + countedHours(item);
+            (days[cat] = days[cat] || new Set()).add(dateStr);
         });
     });
+    if (beta && statsMetric === 'times') {
+        return Object.entries(days).map(([category, set]) => ({ category, hours: set.size, isCount: true })).sort((a, b) => b.hours - a.hours);
+    }
 
     return Object.entries(totals)
         .map(([category, hours]) => ({ category, hours }))
@@ -1229,12 +1241,20 @@ function getCategoryTotalsForPeriod(rangeType) {
 }
 
 let statsPeriod = 'week';
+// #152 look B: one Stats view - also Year / All time, a search box (category or
+// words in the description) and Hours | Times (days it happened)
+let statsSelectedYear = new Date().getFullYear(), statsQuery = '', statsMetric = 'hours';
+function setStatsMetric(m) { statsMetric = m; renderCategoryStats(); }
+function setStatsQuery(v) { statsQuery = (v || '').trim().toLowerCase(); renderCategoryStats(); }
+function statsPickCategory(c) { const i = document.getElementById('stats-search'); const v = statsQuery === c.toLowerCase() ? '' : c; if (i) i.value = v; setStatsQuery(v); }
 
 function setStatsPeriod(period) {
     statsPeriod = period;
     document.getElementById('stats-period-day')?.classList.toggle('active', period === 'day');
     document.getElementById('stats-period-week')?.classList.toggle('active', period === 'week');
     document.getElementById('stats-period-month')?.classList.toggle('active', period === 'month');
+    document.getElementById('stats-period-year')?.classList.toggle('active', period === 'year');
+    document.getElementById('stats-period-all')?.classList.toggle('active', period === 'all');
     renderCategoryStats();
 }
 
@@ -1258,6 +1278,8 @@ function handleStatsMonthPicked(value) {
 
 // #135 ‹ › (and ← / → keys) move Day / Week / Month back and forth
 function shiftStatsPeriod(dir) {
+    if (statsPeriod === 'all') return;
+    if (statsPeriod === 'year') { statsSelectedYear += dir; renderCategoryStats(); return; }
     if (statsPeriod === 'month') {
         const [y, m] = statsSelectedMonth.split('-').map(Number);
         const d = new Date(y, m - 1 + dir, 1);
@@ -1297,11 +1319,17 @@ function renderCategoryStats() {
         monthPicker.style.display = statsPeriod === 'month' ? '' : 'none';
         monthPicker.value = statsSelectedMonth;
     }
+    const yLab = document.getElementById('stats-year-label');
+    if (yLab) { yLab.style.display = statsPeriod === 'year' || statsPeriod === 'all' ? '' : 'none'; yLab.textContent = statsPeriod === 'all' ? (currentLang === 'es' ? 'Todo el tiempo' : 'All time') : String(statsSelectedYear); }
+    ['stats-prev-btn', 'stats-next-btn'].forEach(id => { const b = document.getElementById(id); if (b) b.style.visibility = statsPeriod === 'all' ? 'hidden' : ''; });
+    document.querySelectorAll('#stats-metric-seg button').forEach(b => b.classList.toggle('active', b.dataset.m === statsMetric));
 
     const data = getCategoryTotalsForPeriod(statsPeriod);
     const totalHours = data.reduce((sum, d) => sum + d.hours, 0);
     const periodLabel = statsPeriod === 'day'
         ? new Date(statsSelectedDate + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+        : statsPeriod === 'year' ? String(statsSelectedYear)
+        : statsPeriod === 'all' ? (currentLang === 'es' ? 'todo el tiempo' : 'all time')
         : statsPeriod === 'week'
         ? (() => {
             const { start, end } = getCategoryStatsWeekRange();
@@ -1329,16 +1357,21 @@ function renderCategoryStats() {
     });
 
     donut.style.background = `conic-gradient(${gradientStops.join(', ')})`;
-    donut.innerHTML = `<div class="category-stats-donut-center">${totalHours.toFixed(1)}h<br><small>${t('stats.total')}</small></div>`;
+    const isCount = data[0] && data[0].isCount, es = currentLang === 'es';
+    const fmtV = v => isCount ? `${v} ${es ? (v === 1 ? 'día' : 'días') : (v === 1 ? 'day' : 'days')}` : (document.documentElement.classList.contains('beta-rail') && typeof glFmt === 'function' ? glFmt(v) : `${v.toFixed(1)}h`);
+    donut.innerHTML = isCount ? `<div class="category-stats-donut-center">${totalHours}<br><small>${es ? 'días' : 'days'}</small></div>` : `<div class="category-stats-donut-center">${totalHours.toFixed(1)}h<br><small>${t('stats.total')}</small></div>`;
+    const maxV = data[0] ? data[0].hours : 1;
 
     legend.innerHTML = data.map(d => {
         const pct = ((d.hours / totalHours) * 100).toFixed(1);
         const color = getCategoryColor(d.category);
+        const on = statsQuery && statsQuery === d.category.toLowerCase();
         return `
-            <div class="category-stats-row">
+            <div class="category-stats-row${on ? ' on' : ''}" data-cat="${escapeHtml(d.category)}" style="--c:${color}; --w:${Math.max(2, Math.round(d.hours / maxV * 100))}%;" onclick="if(document.documentElement.classList.contains('beta-rail')) statsPickCategory(this.dataset.cat)">
                 <div class="category-stats-pct" style="background:${color};">${pct}%</div>
                 <div class="category-stats-name">${d.category}</div>
-                <div class="category-stats-hrs">${d.hours.toFixed(1)}h</div>
+                <div class="category-stats-bar"><i></i></div>
+                <div class="category-stats-hrs">${fmtV(d.hours)}</div>
             </div>
         `;
     }).join('');
