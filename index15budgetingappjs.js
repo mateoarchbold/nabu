@@ -3221,6 +3221,7 @@ function setCategoryGoal() {
     catInput.value = '';
     weeklyInput.value = '';
     monthlyInput.value = '';
+    document.getElementById('goals-section')?.classList.remove('gl-form-open'); // #151
 
     renderGoals();
 }
@@ -3307,6 +3308,7 @@ function buildGoalMetricBlock(label, historyLabel, current, target, color, range
 function renderGoals() {
     const grid = document.getElementById('goals-grid');
     if (!grid) return;
+    if (document.documentElement.classList.contains('beta-rail')) { renderGoalsB(grid); return; } // #151
 
     grid.innerHTML = '';
 
@@ -15550,3 +15552,134 @@ document.addEventListener('click', e => {
     if (e.target.closest('button, input, select, textarea, a, label, [contenteditable="true"]')) return;
     e.preventDefault();
 }, true);
+
+
+// =====================================================================
+// #151 Goals, look B: each card answers "how am I doing?", "what do I do
+// today?" and "how do I start?" - pace vs where you should be by now,
+// what's left for today, a streak, and a one-tap Start.
+// =====================================================================
+function goalPeriod() { try { return localStorage.getItem('nabuGoalPeriod') === 'month' ? 'month' : 'week'; } catch (_) { return 'week'; } }
+function setGoalPeriod(v) { try { localStorage.setItem('nabuGoalPeriod', v); } catch (_) {} renderGoals(); }
+function glFmt(h) { const m = Math.round(Math.max(0, h) * 60); const hh = Math.floor(m / 60), mm = m % 60; return hh && mm ? `${hh}h ${String(mm).padStart(2, '0')}m` : hh ? `${hh}h` : `${mm}m`; }
+function glEsc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
+function glStats(cat, target, per) {
+    const rng = per === 'week' ? getWeekRangeOffset : getMonthRangeOffset;
+    const { start, end } = rng(0);
+    const now = new Date();
+    const cur = getCategoryHoursInDateRange(cat, start, end);
+    const frac = Math.min(1, Math.max(0, (now - start) / (end - start)));
+    const expected = target * frac;
+    const dayMs = 86400000;
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const daysLeft = Math.max(1, Math.round((end - todayStart) / dayMs)); // including today
+    const doneBeforeToday = getCategoryHoursInDateRange(cat, start, new Date(todayStart - 1));
+    const todayNeed = Math.max(0, (target - doneBeforeToday) / daysLeft);
+    const doneToday = cur - doneBeforeToday;
+    const hist = [];
+    for (let i = 5; i >= 0; i--) { const r = rng(i); const h = getCategoryHoursInDateRange(cat, r.start, r.end); hist.push({ i, met: h >= target, h }); }
+    let streak = hist[5].met ? 1 : 0;
+    for (let k = 4; k >= 0 && hist[k].met; k--) streak++;
+    if (!hist[5].met) { streak = 0; for (let k = 4; k >= 0 && hist[k].met; k--) streak++; }
+    return { cur, expected, frac, daysLeft, todayNeed, doneToday, hist, streak, pct: target > 0 ? Math.round(cur / target * 100) : 0 };
+}
+function glRing(pct, frac, col) {
+    const r = 34, C = 2 * Math.PI * r, off = C * (1 - Math.min(pct, 100) / 100);
+    const a = frac * 2 * Math.PI - Math.PI / 2, mx = 44 + r * Math.cos(a), my = 44 + r * Math.sin(a);
+    return `<svg class="gl-ring" viewBox="0 0 88 88" aria-hidden="true"><circle cx="44" cy="44" r="${r}" fill="none" stroke="var(--mac-fill, rgba(120,120,128,.16))" stroke-width="8"/>
+        <circle cx="44" cy="44" r="${r}" fill="none" stroke="${col}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" transform="rotate(-90 44 44)"/>
+        ${pct < 100 ? `<circle class="gl-pace" cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="4.5"/>` : ''}
+        <text x="44" y="50" text-anchor="middle" class="gl-ring-t">${pct}%</text></svg>`;
+}
+function renderGoalsB(grid) {
+    const es = typeof currentLang !== 'undefined' && currentLang === 'es';
+    const per = goalPeriod();
+    const all = Object.keys(categoryGoals).filter(c => categoryGoals[c].weekly || categoryGoals[c].monthly);
+    const withT = all.filter(c => per === 'week' ? categoryGoals[c].weekly : categoryGoals[c].monthly);
+    const without = all.filter(c => !withT.includes(c));
+    const now = new Date();
+    const loc = es ? 'es' : undefined;
+    const st0 = withT.length ? glStats(withT[0], 1, per) : glStats('', 1, per);
+    const dayName = now.toLocaleDateString(loc, { weekday: 'long' });
+    const left = st0.daysLeft;
+    const sub = `${dayName.charAt(0).toUpperCase() + dayName.slice(1)} · ${es ? (left === 1 ? 'último día' : `quedan ${left} días`) : (left === 1 ? 'last day' : `${left} days left`)} ${es ? (per === 'week' ? 'de la semana' : 'del mes') : (per === 'week' ? 'this week' : 'this month')}`;
+    const formOpen = document.getElementById('goals-section')?.classList.contains('gl-form-open');
+    let html = `<div class="gl-bar">
+        <div class="kbc-seg gl-seg"><button type="button" class="${per === 'week' ? 'active' : ''}" onclick="setGoalPeriod('week')">${es ? 'Semana' : 'Week'}</button><button type="button" class="${per === 'month' ? 'active' : ''}" onclick="setGoalPeriod('month')">${es ? 'Mes' : 'Month'}</button></div>
+        <span class="gl-sub">${sub}</span>
+        <button type="button" class="gl-new" onclick="toggleGoalForm()">${formOpen ? (es ? 'Cerrar' : 'Close') : (es ? '+ Nueva meta' : '+ New goal')}</button>
+    </div>`;
+    if (!all.length) {
+        html += `<div class="gl-empty"><b>${es ? 'Ponte tu primera meta' : 'Set your first goal'}</b><span>${es ? 'Ej.: “Matemáticas, 10 horas por semana”. Nabu te dirá cada día si vas al día y cuánto te falta.' : 'E.g. “Math, 10 hours a week”. Nabu will tell you every day if you are on track and what is left.'}</span><button type="button" class="gl-new" onclick="toggleGoalForm(true)">${es ? '+ Nueva meta' : '+ New goal'}</button></div>`;
+        grid.innerHTML = html; return;
+    }
+    html += '<div class="gl-grid">';
+    withT.forEach(cat => {
+        const target = per === 'week' ? categoryGoals[cat].weekly : categoryGoals[cat].monthly;
+        const col = getCategoryColor(cat), st = glStats(cat, target, per);
+        const diff = st.cur - st.expected;
+        let chip, cls;
+        if (st.cur >= target) { chip = es ? '¡Meta cumplida! 🎉' : 'Goal met! 🎉'; cls = 'ok'; }
+        else if (Math.abs(diff) < 0.25) { chip = es ? 'Vas al día' : 'On track'; cls = 'ok'; }
+        else if (diff > 0) { chip = es ? `Vas ${glFmt(diff)} adelantado` : `${glFmt(diff)} ahead`; cls = 'ok'; }
+        else { chip = es ? `Vas ${glFmt(-diff)} atrasado` : `${glFmt(-diff)} behind`; cls = 'late'; }
+        const todayTxt = st.cur >= target ? (es ? (per === 'week' ? 'Listo esta semana' : 'Listo este mes') : 'All done')
+            : st.doneToday >= st.todayNeed - 0.01 ? (es ? `✓ Hecho (${glFmt(st.doneToday)})` : `✓ Done (${glFmt(st.doneToday)})`)
+            : (st.doneToday > 0.01 ? `${glFmt(st.todayNeed - st.doneToday)} ${es ? 'más' : 'more'}` : glFmt(st.todayNeed));
+        const fmtD = i => { const r = (per === 'week' ? getWeekRangeOffset : getMonthRangeOffset)(i).start; return per === 'week' ? r.toLocaleDateString(loc, { day: 'numeric', month: 'short' }) : r.toLocaleDateString(loc, { month: 'long' }); };
+        const squares = st.hist.map(x => `<button type="button" class="gl-d${x.met ? ' met' : ''}${x.i === 0 ? ' now' : ''}" title="${glEsc(fmtD(x.i))}: ${glFmt(x.h)} ${es ? 'de' : 'of'} ${glFmt(target)}" onclick="openGoalBarEntries('${glEsc(cat)}', '${per}', ${x.i})">${x.met ? '✓' : ''}</button>`).join('');
+        html += `<div class="gl-card" style="--c:${col}">
+            <div class="gl-top"><span class="gl-dot"></span><b class="gl-name">${glEsc(cat)}</b><button type="button" class="gl-more" onclick="openGoalMenu(event, '${glEsc(cat)}')" title="${es ? 'Más opciones' : 'More'}">⋯</button></div>
+            <div class="gl-mid">${glRing(st.pct, st.frac, col)}<div class="gl-nums"><div class="gl-big">${glFmt(st.cur)} <span>${es ? 'de' : 'of'} ${glFmt(target)}</span></div><span class="gl-chip ${cls}">${chip}</span></div></div>
+            <div class="gl-today"><span>${es ? 'Para ir al día, hoy' : 'To stay on track, today'}</span><b>${todayTxt}</b></div>
+            <div class="gl-bot"><div><div class="gl-lbl">${es ? (per === 'week' ? 'Últimas 6 semanas' : 'Últimos 6 meses') : (per === 'week' ? 'Last 6 weeks' : 'Last 6 months')}</div><div class="gl-stk">${squares}</div></div>
+                ${st.streak >= 2 ? `<span class="gl-fire" title="${es ? 'Seguidas' : 'In a row'}">🔥 ${st.streak}</span>` : ''}
+                <button type="button" class="gl-go" onclick="startGoalTimer('${glEsc(cat)}')">▶ ${es ? 'Empezar' : 'Start'}</button></div>
+        </div>`;
+    });
+    without.forEach(cat => {
+        html += `<div class="gl-card gl-card-off" style="--c:${getCategoryColor(cat)}"><div class="gl-top"><span class="gl-dot"></span><b class="gl-name">${glEsc(cat)}</b><button type="button" class="gl-more" onclick="openGoalMenu(event, '${glEsc(cat)}')">⋯</button></div>
+            <div class="gl-off-txt">${es ? (per === 'week' ? 'Sin meta semanal' : 'Sin meta mensual') : (per === 'week' ? 'No weekly goal' : 'No monthly goal')}</div>
+            <button type="button" class="gl-add-per" onclick="editGoal('${glEsc(cat)}')">+ ${es ? (per === 'week' ? 'Agregar meta semanal' : 'Agregar meta mensual') : 'Add one'}</button></div>`;
+    });
+    html += '</div>';
+    if (withT.length) html += `<div class="gl-leg"><i></i> ${es ? '= dónde deberías ir hoy para cumplir a tiempo' : '= where you should be by now to make it in time'}</div>`;
+    grid.innerHTML = html;
+}
+function toggleGoalForm(force) {
+    const sec = document.getElementById('goals-section'); if (!sec) return;
+    const open = force === undefined ? !sec.classList.contains('gl-form-open') : !!force;
+    sec.classList.toggle('gl-form-open', open);
+    renderGoals();
+    if (open) setTimeout(() => document.getElementById('goal-category')?.focus(), 30);
+}
+function editGoal(cat) {
+    const g = categoryGoals[cat] || {};
+    toggleGoalForm(true);
+    const c = document.getElementById('goal-category'), w = document.getElementById('goal-weekly-hours'), m = document.getElementById('goal-monthly-hours');
+    if (c) c.value = cat; if (w) w.value = g.weekly || ''; if (m) m.value = g.monthly || '';
+    setTimeout(() => (goalPeriod() === 'week' ? w : m)?.focus(), 40);
+}
+function startGoalTimer(cat) {
+    const now = new Date();
+    const ok = beginLiveTimer(formatDateKey(now), now.getHours(), now.getMinutes(), cat, '');
+    if (ok) showSaveToast((currentLang === 'es' ? '▶ Cronómetro iniciado: ' : '▶ Timer started: ') + cat, false);
+}
+function openGoalMenu(ev, cat) {
+    ev.stopPropagation();
+    document.getElementById('gl-menu')?.remove();
+    const es = currentLang === 'es', per = goalPeriod();
+    const m = document.createElement('div'); m.id = 'gl-menu'; m.className = 'gl-menu';
+    m.innerHTML = `<button type="button" data-a="edit">✎ ${es ? 'Editar meta' : 'Edit goal'}</button><button type="button" data-a="see">☰ ${es ? (per === 'week' ? 'Ver registros de esta semana' : 'Ver registros de este mes') : 'See this period’s entries'}</button><button type="button" data-a="del" class="danger">🗑 ${es ? 'Eliminar meta' : 'Delete goal'}</button>`;
+    document.body.appendChild(m);
+    const r = ev.currentTarget.getBoundingClientRect();
+    m.style.top = (r.bottom + 4) + 'px'; m.style.left = Math.max(8, Math.min(innerWidth - m.offsetWidth - 8, r.right - m.offsetWidth)) + 'px';
+    m.addEventListener('click', e => {
+        const a = e.target.closest('button')?.dataset.a; if (!a) return;
+        m.remove();
+        if (a === 'edit') editGoal(cat);
+        if (a === 'see') openGoalBarEntries(cat, per, 0);
+        if (a === 'del' && confirm((es ? '¿Eliminar la meta de "' : 'Delete the goal for "') + cat + '"?')) deleteCategoryGoal(cat);
+    });
+    setTimeout(() => document.addEventListener('click', function close(e) { if (!m.contains(e.target)) { m.remove(); document.removeEventListener('click', close); } }), 0);
+}
