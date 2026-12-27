@@ -838,9 +838,39 @@ function resolveConfirmDialog(result) {
     }
 }
 
+// #150 Mac-style palette (look B): 12 balanced system colors, and each
+// category always gets the SAME one, picked from its name - so a color
+// never changes between days or devices. Colors chosen by hand win.
+const MAC_PALETTE = ['#FF3B30', '#FF9500', '#E8A600', '#34C759', '#00C7BE', '#30B0C7', '#32ADE6', '#007AFF', '#5856D6', '#AF52DE', '#FF2D55', '#A2845E'];
+function macHash(key) {
+    let h = 2166136261;
+    for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return (h >>> 0) % MAC_PALETTE.length;
+}
+// Spread colors so categories share one as little as possible: in A–Z order,
+// each takes its own preferred color unless it's already used more than
+// another one, then the next least-used color.
+let macColorCache = null, macColorCounts = null;
+function macPick(key) {
+    const start = macHash(key), min = Math.min(...macColorCounts);
+    for (let s = 0; s < MAC_PALETTE.length; s++) {
+        const i = (start + s) % MAC_PALETTE.length;
+        if (macColorCounts[i] === min) { macColorCounts[i]++; return MAC_PALETTE[i]; }
+    }
+    return MAC_PALETTE[start];
+}
+function macCategoryColor(key) {
+    if (!macColorCache) {
+        macColorCache = {}; macColorCounts = MAC_PALETTE.map(() => 0);
+        let cats = []; try { cats = getAllKnownCategories(); } catch (_) {}
+        cats.filter(c => !customCategoryColors[c]).forEach(c => { macColorCache[c] = macPick(c); });
+    }
+    return macColorCache[key] || (macColorCache[key] = macPick(key));
+}
 function getCategoryColor(cat) {
     const key = (cat || 'general').toLowerCase();
     if (customCategoryColors[key]) return customCategoryColors[key];
+    if (document.documentElement.classList.contains('beta-rail')) return macCategoryColor(key);
     if (!categoryColorMap[key]) {
         const index = Object.keys(categoryColorMap).length % colorPalette.length;
         categoryColorMap[key] = colorPalette[index];
@@ -1051,6 +1081,7 @@ function renderCategoryManagerDropdown() {
 }
 
 function refreshApp() {
+    macColorCache = null; // #150 recompute the color spread with the current categories
     if (typeof migrateNoteType === 'function') migrateNoteType(); // #67
     // remove duplicate copies of a chronometer session before drawing anything
     const copiesRemoved = typeof dedupeOverlappingCopies === 'function' && dedupeOverlappingCopies();
