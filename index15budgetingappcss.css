@@ -8405,3 +8405,12 @@ html.beta-rail #stopwatch-display .sw-cs, html.beta-rail #stopwatch-display .sw-
 @media (min-width: 769px) {
   html.beta-rail #timer-page-top #stopwatch-display { font-size: clamp(4.5rem, 7.5vw, 6.5rem) !important; font-weight: 200 !important; letter-spacing: -.03em; line-height: 1.05; margin: 10px 0 18px !important; padding: 0 !important; }
 }
+
+/* #169 per-habit level + XP bar */
+.hb-topbar { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: .8rem; color: var(--ink-3, var(--text-muted)); }
+.hb-hlv { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.hb-hlv-b { width: 30px; height: 30px; border-radius: 9px; color: #fff; display: grid; place-items: center; font-weight: 800; font-size: .85rem; flex: none; }
+.hb-hlv-t { flex: 1; min-width: 0; font-size: .76rem; color: var(--ink-3, var(--text-muted)); }
+.hb-hlv-t b { color: var(--ink, var(--text)); }
+.hb-hlv-t span { float: right; }
+.hb-hlv .hb-bar { margin-top: 4px; height: 6px; }

@@ -15969,10 +15969,8 @@ function renderHabitsBoard() {
     const es = hbEs();
     const t = document.getElementById('habits-title'); if (t) t.textContent = es ? 'Hábitos' : 'Habits';
     const list = habits.filter(h => !h.archived);
-    const xp = hbTotalXP(), lv = hbLevel(xp);
-    const bestStreak = Math.max(0, ...list.map(h => hbStats(h).streak));
-    let html = `<div class="hb-level"><div class="hb-badge-lv">${lv.level}</div><div class="hb-lv-txt"><b>${es ? 'Nivel' : 'Level'} ${lv.level} · ${xp.toLocaleString()} XP</b><span>${lv.to - xp} XP ${es ? 'para el nivel' : 'to level'} ${lv.level + 1}</span><div class="hb-bar"><i style="width:${Math.round((xp - lv.from) / (lv.to - lv.from) * 100)}%"></i></div></div><div class="hb-flame">🔥<b>${bestStreak}</b></div><button type="button" class="hb-new" onclick="openHabitEditor()">+ ${es ? 'Nuevo hábito' : 'New habit'}</button></div>`;
-    if (list.length) html += `<div class="hb-hint">${es ? 'Toca los círculos de hoy cuando lo hagas. ¿Se te olvidó marcar otro día? Toca su cuadro en el calendario del hábito.' : 'Tap today\'s circles when you do it. Forgot to mark another day? Tap its box in the habit\'s calendar.'}</div>`;
+    // #169 each habit has its own level/XP (they're unrelated, so no shared total)
+    let html = `<div class="hb-topbar"><span>${es ? 'Toca los círculos de hoy cuando lo hagas. ¿Se te olvidó marcar otro día? Toca su cuadro. Cada hábito sube de nivel por su cuenta.' : 'Tap today\'s circles when you do it. Forgot another day? Tap its box. Each habit levels up on its own.'}</span><button type="button" class="hb-new" onclick="openHabitEditor()">+ ${es ? 'Nuevo hábito' : 'New habit'}</button></div>`;
     if (!list.length) html += `<div class="hb-empty"><b>${es ? 'Crea tu primer hábito' : 'Create your first habit'}</b><p>${es ? 'Ej. "Gotas para los ojos, 3 veces al día". Lo marcas con un toque en la página Timer y aquí ves si ya se volvió costumbre.' : 'E.g. "Eye drops, 3 times a day". Tick it off with one tap on the Timer page and see here whether it has become a habit.'}</p></div>`;
     const today = new Date(); today.setHours(0, 0, 0, 0);
     list.forEach(h => {
@@ -16002,6 +16000,7 @@ function renderHabitsBoard() {
         html += `<div class="hb-hcard"><div class="hb-hh"><div class="hb-ring" style="background:conic-gradient(${col} 0 ${pct}%, var(--mac-fill, #e5e5ea) 0)"><span>${pct}%</span></div>
             <div class="hb-hmeta"><b>${hbEsc(h.icon || '')} ${hbEsc(h.name)}</b><span>${hbStrengthLabel(st.strength)} · ${hbFreqText(h)}</span></div>
             <button type="button" class="hb-more" onclick="openHabitEditor('${h.id}')" title="${es ? 'Editar' : 'Edit'}">•••</button></div>
+            ${(() => { const L = hbLevel(st.xp); return `<div class="hb-hlv"><span class="hb-hlv-b" style="background:${col}">${L.level}</span><div class="hb-hlv-t"><div><b>${es ? 'Nivel' : 'Level'} ${L.level}</b> · ${st.xp} XP<span>${L.to - st.xp} XP ${es ? 'para el' : 'to'} ${L.level + 1}</span></div><div class="hb-bar"><i style="width:${Math.round((st.xp - L.from) / (L.to - L.from) * 100)}%;background:${col}"></i></div></div></div>`; })()}
             ${todayDots ? `<div class="hb-today-row"><span>${es ? 'Hoy' : 'Today'} · ${tc}/${per}</span><span class="hb-dots">${todayDots}</span></div>` : ''}
             <div class="hb-month">${cells}</div>
             <div class="hb-stats"><div><b>🔥 ${st.streak}</b>${es ? 'días seguidos' : 'day streak'}</div><div><b>${st.pct30 == null ? '–' : st.pct30 + ' %'}</b>${es ? 'últimos 30 días' : 'last 30 days'}</div><div><b>${mins ? (mins >= 60 ? Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm' : mins + 'm') : (es ? 'mejor ' : 'best ') + st.best}</b>${mins ? (es ? 'en total' : 'in total') : (es ? 'racha' : 'streak')}</div></div>
@@ -16076,7 +16075,7 @@ function hbCelebrate(o) {
     if (!hbReduced()) for (let i = 0; i < 70; i++) conf += `<i class="hb-rain" style="left:${Math.random() * 100}%;background:${HB_CONF[i % HB_CONF.length]};animation-delay:${(Math.random() * .6).toFixed(2)}s;animation-duration:${(1.6 + Math.random() * 1.4).toFixed(2)}s;--r:${Math.round(Math.random() * 720)}deg"></i>`;
     let body;
     if (o.allDone) {
-        body = `<div class="hb-cel-emoji">🎉</div><h3>${es ? '¡Día completo!' : 'Day complete!'}</h3><p>${es ? 'Cumpliste todos tus hábitos de hoy.' : 'You kept all of today\'s habits.'}</p><div class="hb-cel-chips"><span class="hb-xp">⚡ +20 XP bonus</span></div>`;
+        body = `<div class="hb-cel-emoji">🎉</div><h3>${es ? '¡Día completo!' : 'Day complete!'}</h3><p>${es ? 'Cumpliste todos tus hábitos de hoy.' : 'You kept all of today\'s habits.'}</p>`;
     } else {
         const wk = Array.from({ length: 7 }, (_, i) => `<i class="${i < Math.min(7, o.streak) ? 'on' : ''}"></i>`).join('');
         body = `<div class="hb-cel-emoji">🔥</div><div class="hb-cel-num">${o.streak}</div><h3>${es ? `¡${o.streak} días seguidos!` : `${o.streak}-day streak!`}</h3><p>${hbEsc(o.habit.icon || '')} ${hbEsc(o.habit.name)} · ${es ? 'tu hábito está al' : 'your habit is at'} ${Math.round(o.strength * 100)} %</p><div class="hb-cel-week">${wk}</div><div class="hb-cel-chips"><span class="hb-xp">⚡ +50 XP bonus</span><span class="hb-xp hb-xp-b">🏅 ${es ? 'Insignia' : 'Badge'}: ${hbBadgeName(o.streak)}</span></div>`;
