@@ -8211,3 +8211,31 @@ html.beta-rail .header-actions > [data-mg="54"] { order: 54; }
 html.beta-rail .header-actions > [data-mg="55"] { order: 55; }
 html.beta-rail .header-actions > [data-mg="56"] { order: 56; }
 html.beta-rail .header-actions > [data-mg="57"] { order: 57; }
+
+/* #161 Summary on the phone (look B) = the laptop layout stacked: a compact
+   month calendar on top, the day panel (Day/Week/Month/Year, categories,
+   entries) right below. Tapping a day updates the panel, no pop-up. */
+@media (max-width: 768px) {
+    html.beta-rail #summary-section .grid-3col { display: flex !important; flex-direction: column; gap: 12px; }
+    html.beta-rail #log-time-card { display: none !important; }
+    html.beta-rail #day-schedule-card { display: block !important; margin: 0 !important; }
+    html.beta-rail #day-schedule-card > h2, html.beta-rail #day-schedule-card #hours-summary, html.beta-rail #day-schedule-card #timeline-container, html.beta-rail #day-schedule-card #category-day-totals { display: none !important; }
+    html.beta-rail .day-journal { display: block; }
+    html.beta-rail .day-journal.dj-headwrap { display: block; margin-bottom: 6px; }
+    html.beta-rail #calendar-card { margin: 0 !important; width: auto !important; border-radius: 14px !important; border: 1px solid var(--hair, var(--border-color)) !important; padding: 10px 8px 8px !important; }
+    html.beta-rail #calendar-card .calendar-header { margin-bottom: 6px; }
+    html.beta-rail #calendar-card .calendar-header b { font-size: 1rem; }
+    html.beta-rail #calendar-card .calendar-header button { padding: 3px 12px; font-size: .85rem; }
+    html.beta-rail #calendar-grid { grid-auto-rows: auto !important; gap: 2px !important; }
+    html.beta-rail #calendar-grid .weekday { font-size: .66rem; padding-bottom: 4px; }
+    html.beta-rail #calendar-grid .day { min-height: 44px !important; padding: 5px 4px !important; border-bottom: none !important; border-radius: 8px !important; gap: 2px !important; align-items: center; }
+    html.beta-rail #calendar-grid .day-number { font-size: .9rem; }
+    html.beta-rail #calendar-grid .day-total { font-size: .68rem; }
+    html.beta-rail #calendar-grid .day.selected { background: var(--mac-fill, rgba(120,120,128,.12)) !important; border: none !important; }
+    html.beta-rail #day-schedule-card .dj-head { flex-wrap: wrap; }
+}
+@media (max-width: 768px) {
+    html.beta-rail #day-schedule-card .dj-top { flex-wrap: wrap; gap: 4px 10px; }
+    html.beta-rail #day-schedule-card .dj-cat { flex: 1 1 100%; min-width: 0; white-space: normal; }
+    html.beta-rail #day-schedule-card .dj-meta { margin-left: 0; flex: 1; }
+}

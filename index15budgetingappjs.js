@@ -2248,7 +2248,8 @@ function renderCalendar() {
             refreshApp();
             
             // On mobile devices, open the full-screen daily drawer
-            if (window.innerWidth < 900) {
+            // #161 look B on the phone shows the day panel right under the calendar (like the laptop) instead of the pop-up
+            if (window.innerWidth < 900 && !(document.documentElement.classList.contains('beta-rail') && window.innerWidth <= 768)) {
                 openMobileDailyModal(dateKey);
             }
         };
