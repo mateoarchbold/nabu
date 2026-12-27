@@ -8475,3 +8475,13 @@ html.beta-rail #stopwatch-display .sw-cs, html.beta-rail #stopwatch-display .sw-
   .tm-s-row span:first-child { font-variant-numeric: tabular-nums; }
   .tm-s-cat { flex: 1; color: var(--ink-3, var(--text-muted)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
+
+/* #173 habit editor: set days or N days a week; description instead of duration */
+.hb-mode { display: flex; background: var(--mac-fill, rgba(120,120,128,.12)); border-radius: 9px; padding: 2px; margin-bottom: 8px; }
+.hb-mode button { flex: 1; border: none; background: transparent; border-radius: 7px; padding: 7px 0; font: inherit; font-size: .84rem; color: var(--ink-2, var(--text)); cursor: pointer; }
+.hb-mode button.on { background: var(--card-bg, #fff); box-shadow: 0 1px 3px rgba(0,0,0,.12); font-weight: 600; color: var(--ink, var(--text)); }
+.hb-weekly { display: flex; align-items: center; gap: 10px; }
+.hb-weekly[hidden], .hb-days[hidden] { display: none; }
+.hb-weekly-l { font-size: .82rem; color: var(--ink-3, var(--text-muted)); }
+.hb-edit #hb-f-desc { box-sizing: border-box; padding: 9px 11px; border-radius: 9px; border: 1px solid var(--hair, var(--border-color)); background: var(--input-bg, transparent); color: inherit; font: inherit; font-size: .92rem; width: 100%; }
+.hb-desc { color: var(--ink-2, var(--text)) !important; font-size: .76rem; margin-top: 1px; }

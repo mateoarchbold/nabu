@@ -15894,15 +15894,42 @@ function saveHabits() {
     if (typeof queueCloudSync === 'function') queueCloudSync();
 }
 function hbPer(h) { return Math.max(1, Math.min(12, +h.perDay || 1)); }
-function hbDue(h, d) { return (!h.days || !h.days.length || h.days.includes(d.getDay())) && hbKey(d) >= (h.start || '0'); }
+function hbDue(h, d) { return (h.weekly || !h.days || !h.days.length || h.days.includes(d.getDay())) && hbKey(d) >= (h.start || '0'); }
 function hbCount(h, k) { return Math.min(hbPer(h), ((habitLog[k] || {})[h.id]) || 0); }
 function hbBadgeName(n) {
     const es = hbEs();
+    if (typeof n === 'string' && n[0] === 'w') { const w = +n.slice(1); return es ? `${w} semanas` : `${w} weeks`; }
     const m = { 3: es ? '3 días' : '3 days', 7: es ? '1 semana' : '1 week', 14: es ? '2 semanas' : '2 weeks', 30: es ? '1 mes' : '1 month', 60: es ? '2 meses' : '2 months', 100: es ? '100 días' : '100 days', 200: es ? '200 días' : '200 days', 365: es ? '1 año' : '1 year' };
     return m[n] || n;
 }
 // Walks a habit day by day from its start to today.
+// #173 "N days a week" habits (any days): a week counts when you reach N days
+const HB_WEEK_MS = [2, 4, 8, 12, 26, 52];
+function hbMon(d0) { const d = new Date(d0); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; }
+function hbStatsWeekly(h) {
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const start = hbDateOf(h.start || hbKey(today)), per = hbPer(h), target = Math.max(1, Math.min(7, +h.weekly || 1));
+    let strength = 0, streak = 0, best = 0, xp = 0, badges = [], totalTicks = 0, thisWeek = 0, last4 = [];
+    for (let w = hbMon(start); w <= today; w.setDate(w.getDate() + 7)) {
+        let days = 0, avail = 0;
+        for (let i = 0; i < 7; i++) {
+            const d = new Date(w); d.setDate(w.getDate() + i);
+            if (d < start || d > today) { if (d >= start) avail++; continue; }
+            avail++;
+            const c = hbCount(h, hbKey(d)); totalTicks += c; xp += c * 10; if (c >= per) days++;
+        }
+        const need = Math.min(target, avail), cur = +hbMon(today) === +w, done = days >= need;
+        if (cur) thisWeek = days;
+        if (cur && !done) continue; // this week is still open: no penalty yet
+        strength = strength * (1 - 0.2) + 0.2 * Math.min(1, days / need);
+        last4.push(done); if (last4.length > 4) last4.shift();
+        if (done) { streak++; best = Math.max(best, streak); if (HB_WEEK_MS.includes(streak)) { xp += 50; if (!badges.includes('w' + streak)) badges.push('w' + streak); } }
+        else streak = 0;
+    }
+    return { weekly: target, strength, streak, best, xp, badges, thisWeek, pct30: last4.length ? Math.round(last4.filter(Boolean).length / last4.length * 100) : null, totalTicks };
+}
 function hbStats(h) {
+    if (h.weekly) return hbStatsWeekly(h);
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const start = hbDateOf(h.start || hbKey(today));
     let strength = 0, streak = 0, best = 0, xp = 0, badges = [], due30 = 0, done30 = 0, totalTicks = 0;
@@ -15947,8 +15974,8 @@ function hbStrengthLabel(s) {
 function hbFreqText(h) {
     const es = hbEs(), per = hbPer(h);
     let t = per === 1 ? (es ? '1 vez' : 'once') : (es ? `${per} veces` : `${per} times`);
+    if (h.weekly) return (per > 1 ? t + (es ? ' al día · ' : ' a day · ') : '') + (es ? `${h.weekly} ${h.weekly === 1 ? 'día' : 'días'} por semana` : `${h.weekly} ${h.weekly === 1 ? 'day' : 'days'} a week`);
     t += (!h.days || h.days.length === 7 || !h.days.length) ? (es ? ' al día' : ' a day') : (' · ' + h.days.map(i => (es ? 'DLMMJVS' : 'SMTWTFS')[i]).join(''));
-    if (h.minutes) t += ` · ~${h.minutes} min`;
     return t;
 }
 
@@ -16005,12 +16032,12 @@ function renderHabitsBoard() {
         const todayDots = hbDue(h, today) || tc ? Array.from({ length: per }, (_, i) => `<button type="button" class="hb-dot${i < tc ? ' on' : ''}" style="--hc:${col}" onclick="habitTap('${h.id}', ${i < tc ? -1 : 1}, this)">${i < tc ? '✓' : ''}</button>`).join('') : '';
         const mins = h.minutes ? st.totalTicks * h.minutes : 0;
         html += `<div class="hb-hcard"><div class="hb-hh"><div class="hb-ring" style="background:conic-gradient(${col} 0 ${pct}%, var(--mac-fill, #e5e5ea) 0)"><span>${pct}%</span></div>
-            <div class="hb-hmeta"><b>${hbEsc(h.icon || '')} ${hbEsc(h.name)}</b><span>${hbStrengthLabel(st.strength)} · ${hbFreqText(h)}</span></div>
+            <div class="hb-hmeta"><b>${hbEsc(h.icon || '')} ${hbEsc(h.name)}</b><span>${hbStrengthLabel(st.strength)} · ${hbFreqText(h)}</span>${h.desc ? `<span class="hb-desc">${hbEsc(h.desc)}</span>` : ''}</div>
             <button type="button" class="hb-more" onclick="openHabitEditor('${h.id}')" title="${es ? 'Editar' : 'Edit'}">•••</button></div>
             ${(() => { const L = hbLevel(st.xp); return `<div class="hb-hlv"><span class="hb-hlv-b" style="background:${col}">${L.level}</span><div class="hb-hlv-t"><div><b>${es ? 'Nivel' : 'Level'} ${L.level}</b> · ${st.xp} XP<span>${L.to - st.xp} XP ${es ? 'para el' : 'to'} ${L.level + 1}</span></div><div class="hb-bar"><i style="width:${Math.round((st.xp - L.from) / (L.to - L.from) * 100)}%;background:${col}"></i></div></div></div>`; })()}
             ${todayDots ? `<div class="hb-today-row"><span>${es ? 'Hoy' : 'Today'} · ${tc}/${per}</span><span class="hb-dots">${todayDots}</span></div>` : ''}
             <div class="hb-month">${cells}</div>
-            <div class="hb-stats"><div><b>🔥 ${st.streak}</b>${es ? 'días seguidos' : 'day streak'}</div><div><b>${st.pct30 == null ? '–' : st.pct30 + ' %'}</b>${es ? 'últimos 30 días' : 'last 30 days'}</div><div><b>${mins ? (mins >= 60 ? Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm' : mins + 'm') : (es ? 'mejor ' : 'best ') + st.best}</b>${mins ? (es ? 'en total' : 'in total') : (es ? 'racha' : 'streak')}</div></div>
+            ${st.weekly ? `<div class="hb-stats"><div><b>🔥 ${st.streak}</b>${es ? 'semanas seguidas' : 'week streak'}</div><div><b>${st.thisWeek}/${st.weekly}</b>${es ? 'esta semana' : 'this week'}</div><div><b>${st.pct30 == null ? '–' : st.pct30 + ' %'}</b>${es ? 'últimas 4 semanas' : 'last 4 weeks'}</div></div>` : `<div class="hb-stats"><div><b>🔥 ${st.streak}</b>${es ? 'días seguidos' : 'day streak'}</div><div><b>${st.pct30 == null ? '–' : st.pct30 + ' %'}</b>${es ? 'últimos 30 días' : 'last 30 days'}</div><div><b>${mins ? (mins >= 60 ? Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm' : mins + 'm') : (es ? 'mejor ' : 'best ') + st.best}</b>${mins ? (es ? 'en total' : 'in total') : (es ? 'racha' : 'streak')}</div></div>`}
             ${st.badges.length ? `<div class="hb-badges">${st.badges.map(b => `<span>🏅 ${hbBadgeName(b)}</span>`).join('')}</div>` : ''}</div>`;
     });
     el.innerHTML = html;
@@ -16031,7 +16058,8 @@ function habitTap(id, delta, btn) {
     if (delta > 0) {
         if (rect) { hbFloat('+10 XP', rect); hbBurst(rect, h.color || '#32ade6'); }
         const after = hbStats(h);
-        const hitMilestone = after.streak > before.streak && HB_MILESTONES.includes(after.streak);
+        const hitMilestone = after.streak > before.streak && (after.weekly ? HB_WEEK_MS : HB_MILESTONES).includes(after.streak);
+        if (!hitMilestone && after.weekly && after.thisWeek >= after.weekly && before.thisWeek < before.weekly) { hbCelebrate({ habit: h, weekGoal: after.weekly }); return; }
         const nowAll = hbAllDoneOn(k);
         const seenKey = 'nabuHbCel_' + k;
         if (hitMilestone) hbCelebrate({ habit: h, streak: after.streak, strength: after.strength });
@@ -16085,7 +16113,9 @@ function hbCelebrate(o) {
         body = `<div class="hb-cel-emoji">🎉</div><h3>${es ? '¡Día completo!' : 'Day complete!'}</h3><p>${es ? 'Cumpliste todos tus hábitos de hoy.' : 'You kept all of today\'s habits.'}</p>`;
     } else {
         const wk = Array.from({ length: 7 }, (_, i) => `<i class="${i < Math.min(7, o.streak) ? 'on' : ''}"></i>`).join('');
-        body = `<div class="hb-cel-emoji">🔥</div><div class="hb-cel-num">${o.streak}</div><h3>${es ? `¡${o.streak} días seguidos!` : `${o.streak}-day streak!`}</h3><p>${hbEsc(o.habit.icon || '')} ${hbEsc(o.habit.name)} · ${es ? 'tu hábito está al' : 'your habit is at'} ${Math.round(o.strength * 100)} %</p><div class="hb-cel-week">${wk}</div><div class="hb-cel-chips"><span class="hb-xp">⚡ +50 XP bonus</span><span class="hb-xp hb-xp-b">🏅 ${es ? 'Insignia' : 'Badge'}: ${hbBadgeName(o.streak)}</span></div>`;
+        const wkly = !!o.habit.weekly;
+        if (o.weekGoal) body = `<div class="hb-cel-emoji">🎯</div><h3>${es ? '¡Meta de la semana!' : 'Weekly goal done!'}</h3><p>${hbEsc(o.habit.icon || '')} ${hbEsc(o.habit.name)} · ${o.weekGoal} ${es ? 'de' : 'of'} ${o.weekGoal}</p>`;
+        else body = `<div class="hb-cel-emoji">🔥</div><div class="hb-cel-num">${o.streak}</div><h3>${wkly ? (es ? `¡${o.streak} semanas seguidas!` : `${o.streak}-week streak!`) : (es ? `¡${o.streak} días seguidos!` : `${o.streak}-day streak!`)}</h3><p>${hbEsc(o.habit.icon || '')} ${hbEsc(o.habit.name)} · ${es ? 'tu hábito está al' : 'your habit is at'} ${Math.round(o.strength * 100)} %</p><div class="hb-cel-week">${wk}</div><div class="hb-cel-chips"><span class="hb-xp">⚡ +50 XP bonus</span><span class="hb-xp hb-xp-b">🏅 ${es ? 'Insignia' : 'Badge'}: ${hbBadgeName(wkly ? 'w' + o.streak : o.streak)}</span></div>`;
     }
     wrap.innerHTML = `<div class="hb-cel-confetti">${conf}</div><div class="hb-cel-card">${body}<button type="button" class="hb-cel-btn">${es ? '¡Seguir así!' : 'Keep it up!'}</button></div>`;
     wrap.addEventListener('click', e => { if (e.target === wrap || e.target.classList.contains('hb-cel-btn')) wrap.remove(); });
@@ -16105,10 +16135,11 @@ function openHabitEditor(id) {
         <label class="hb-f-l">${es ? '¿Cuántas veces al día?' : 'How many times a day?'}</label>
         <div class="hb-stepper"><button type="button" data-act="minus">−</button><span id="hb-f-per">${h ? hbPer(h) : 1}</span><button type="button" data-act="plus">+</button></div>
         <label class="hb-f-l">${es ? '¿Qué días?' : 'Which days?'}</label>
-        <div class="hb-days">${(es ? ['D', 'L', 'M', 'M', 'J', 'V', 'S'] : ['S', 'M', 'T', 'W', 'T', 'F', 'S']).map((n, i) => `<button type="button" class="${days.includes(i) ? 'on' : ''}" data-day="${i}">${n}</button>`).join('')}</div>
-        <label class="hb-f-l">${es ? 'Duración (opcional, minutos)' : 'Duration (optional, minutes)'}</label>
-        <input id="hb-f-min" type="number" min="0" max="600" inputmode="numeric" placeholder="${es ? 'Ej. 10' : 'E.g. 10'}" value="${h && h.minutes ? h.minutes : ''}">
-        <label class="hb-f-check"><input type="checkbox" id="hb-f-cal" ${!h || h.toCalendar !== false ? 'checked' : ''}> ${es ? 'Al marcarlo, guardar ese tiempo en el calendario' : 'When ticked, save that time in the calendar'}</label>
+        <div class="hb-mode"><button type="button" data-mode="days" class="${h && h.weekly ? '' : 'on'}">${es ? 'Días fijos' : 'Set days'}</button><button type="button" data-mode="weekly" class="${h && h.weekly ? 'on' : ''}">${es ? 'Días por semana' : 'Days a week'}</button></div>
+        <div class="hb-weekly" ${h && h.weekly ? '' : 'hidden'}><div class="hb-stepper"><button type="button" data-act="wminus">−</button><span id="hb-f-wk">${(h && h.weekly) || 3}</span><button type="button" data-act="wplus">+</button></div><span class="hb-weekly-l">${es ? 'días por semana, los que quieras' : 'days a week, any days'}</span></div>
+        <div class="hb-days" ${h && h.weekly ? 'hidden' : ''}>${(es ? ['D', 'L', 'M', 'M', 'J', 'V', 'S'] : ['S', 'M', 'T', 'W', 'T', 'F', 'S']).map((n, i) => `<button type="button" class="${days.includes(i) ? 'on' : ''}" data-day="${i}">${n}</button>`).join('')}</div>
+        <label class="hb-f-l">${es ? 'Descripción o meta (opcional)' : 'Description or goal (optional)'}</label>
+        <input id="hb-f-desc" maxlength="120" placeholder="${es ? 'Ej. 5 km cada vez' : 'E.g. 5 km each time'}" value="${hbEsc((h && h.desc) || '')}">
         <label class="hb-f-l">${es ? 'Color' : 'Color'}</label>
         <div class="hb-colors">${MAC_PALETTE.map(c => `<button type="button" class="${c === col ? 'on' : ''}" data-col="${c}" style="background:${c}"></button>`).join('')}</div>
         <div class="hb-edit-foot">${h ? `<button type="button" class="hb-del" data-act="del">${es ? 'Eliminar' : 'Delete'}</button>` : ''}<button type="button" class="hb-save" data-act="save">${es ? 'Guardar' : 'Save'}</button></div>
@@ -16120,6 +16151,8 @@ function openHabitEditor(id) {
         const act = b.dataset.act;
         if (b.dataset.day) b.classList.toggle('on');
         if (b.dataset.col) { wrap.querySelectorAll('.hb-colors button').forEach(x => x.classList.remove('on')); b.classList.add('on'); }
+        if (b.dataset.mode) { const wk = b.dataset.mode === 'weekly'; wrap.querySelectorAll('.hb-mode button').forEach(x => x.classList.toggle('on', x === b)); q('.hb-weekly').hidden = !wk; q('.hb-days').hidden = wk; }
+        if (act === 'wminus' || act === 'wplus') { const s2 = q('#hb-f-wk'); s2.textContent = Math.max(1, Math.min(7, +s2.textContent + (act === 'wplus' ? 1 : -1))); }
         if (act === 'minus' || act === 'plus') { const s = q('#hb-f-per'); s.textContent = Math.max(1, Math.min(12, +s.textContent + (act === 'plus' ? 1 : -1))); }
         if (act === 'close') wrap.remove();
         if (act === 'del' && h && confirm((es ? '¿Eliminar el hábito "' : 'Delete habit "') + h.name + '"?')) {
@@ -16127,8 +16160,8 @@ function openHabitEditor(id) {
         }
         if (act === 'save') {
             const name = q('#hb-f-name').value.trim(); if (!name) { q('#hb-f-name').focus(); return; }
-            const data = { name, icon: q('#hb-f-icon').value.trim() || '✓', perDay: +q('#hb-f-per').textContent, days: [...wrap.querySelectorAll('.hb-days button.on')].map(x => +x.dataset.day), minutes: Math.max(0, Math.round(+q('#hb-f-min').value || 0)), toCalendar: q('#hb-f-cal').checked, color: (wrap.querySelector('.hb-colors .on') || {}).dataset?.col || col, updatedAt: Date.now() };
-            if (!data.days.length) data.days = [0, 1, 2, 3, 4, 5, 6];
+            const data = { name, icon: q('#hb-f-icon').value.trim() || '✓', perDay: +q('#hb-f-per').textContent, days: [...wrap.querySelectorAll('.hb-days button.on')].map(x => +x.dataset.day), minutes: 0, toCalendar: false, desc: q('#hb-f-desc').value.trim(), weekly: q('.hb-mode .on').dataset.mode === 'weekly' ? +q('#hb-f-wk').textContent : 0, color: (wrap.querySelector('.hb-colors .on') || {}).dataset?.col || col, updatedAt: Date.now() };
+            if (!data.days.length || data.weekly) data.days = [0, 1, 2, 3, 4, 5, 6];
             if (h) Object.assign(h, data);
             else habits.push(Object.assign({ id: 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), start: hbKey(new Date()), createdAt: Date.now() }, data));
             saveHabits(); renderHabits(); wrap.remove();
