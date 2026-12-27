@@ -12205,7 +12205,15 @@ function layoutTimerPageForMobile() {
         const summaryHeight = summary ? summary.getBoundingClientRect().height : 0;
         const liveBarHeight = visibleLiveBar ? visibleLiveBar.getBoundingClientRect().height + 10 : 0; // +10 for its own margin-bottom
         const contentPadding = 40; // .details-content's own top+bottom padding
-        const gridAvailable = Math.floor(bottomRect.height - summaryHeight - liveBarHeight - contentPadding);
+        // #153 also leave room for the totals row under the calendar
+        // ("engineering math · 1h 46m") and the floating 💾 ↺ ↻ buttons,
+        // so neither ends up hidden behind the bottom bar
+        const sumEl = document.getElementById('today-strip-sum');
+        const sumHeight = sumEl && sumEl.offsetParent ? sumEl.getBoundingClientRect().height + 12 : 0;
+        const fab = document.getElementById('ghost-save-btn')?.parentElement;
+        const fabRect = fab && fab.getClientRects().length && getComputedStyle(fab).display !== 'none' ? fab.getBoundingClientRect() : null;
+        const fabOverlap = fabRect && fabRect.height ? Math.max(0, bottomRect.bottom - fabRect.top) : 0;
+        const gridAvailable = Math.floor(bottomRect.height - summaryHeight - liveBarHeight - contentPadding - sumHeight - fabOverlap);
         if (gridAvailable > 100) {
             grid.style.height = `${gridAvailable}px`;
         }
