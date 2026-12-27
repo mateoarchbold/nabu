@@ -3952,7 +3952,10 @@ function renderTodayStrip() {
     if (dateLabel) {
         const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
         const monthNamesShort = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-        dateLabel.textContent = `${dayNames[now.getDay()]}, ${monthNamesShort[now.getMonth()]} ${now.getDate()}`;
+        const es166 = typeof currentLang !== 'undefined' && currentLang === 'es';
+        const dl = now.toLocaleDateString(es166 ? 'es-ES' : 'en-US', { weekday: 'long', day: 'numeric', month: 'long' }); // #166 in the app's language
+        dateLabel.textContent = dl.charAt(0).toUpperCase() + dl.slice(1);
+        void dayNames; void monthNamesShort;
     }
 
     if (timeCol.children.length !== 24) {
@@ -3984,6 +3987,7 @@ function renderTodayStrip() {
     // Insert before the now-line element (which is always the last
     // child of dayWrap) so the line visually sits on top of the column.
     dayWrap.insertBefore(dayColEl, nowLine);
+    dayColEl.querySelectorAll('.visual-block').forEach(v => { if (v.style.backgroundColor) v.style.setProperty('--bk', v.style.backgroundColor); }); // #166 pastel blocks (look B)
 
     // #102 the same daily totals under Today's calendar
     const sumBox = document.getElementById('today-strip-sum');
@@ -4005,7 +4009,7 @@ function updateTodayNowLine() {
     const now = new Date();
     const minutesSinceMidnight = (now.getHours() * 60) + now.getMinutes();
     const topPx = (minutesSinceMidnight / 60) * 40;
-    const timeLabel = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const timeLabel = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`; // #166 one format: 24 h
 
     const nowLine = document.getElementById('today-now-line');
     const label = document.getElementById('today-now-line-label');
@@ -14883,6 +14887,8 @@ function updateBetaRailLabels() {
 function betaRailGo(sec) {
     document.getElementById('all-sessions-details-section')?.classList.remove('shown-on-demand'); // #159
     betaRailSection = sec;
+    document.documentElement.classList.toggle('tm-page', sec === 'timer'); // #166
+    if (sec === 'timer') setTimeout(tmScrollToNow, 30);
     try { localStorage.setItem('nabuBetaRailSection', sec); } catch (e) {}
     if (!document.documentElement.classList.contains('beta-rail')) return;
     document.querySelectorAll('[data-mobile-section]').forEach(el => {
@@ -16149,3 +16155,50 @@ function habitDayClick(id, k, btn) {
     if (n && k < (h.start || tk)) { h.start = k; h.updatedAt = Date.now(); } // marking an earlier day starts the habit there
     saveHabits(); renderHabits();
 }
+
+
+// =====================================================================
+// #170 (from #166) Today calendar, Mac style - the chronometer itself keeps its own buttons. Activity name
+// on top, "Since 15:14" under it, big mm:ss, two buttons (Pause/Finish
+// or Start), Split / Discard / Linked in "···", today's sessions below.
+// The buttons just press the original chronometer buttons, so all the
+// existing logic (linked sessions, plans, cancel under 1 min) is reused.
+// =====================================================================
+// Calendar opens at the current hour (only when you go to the Timer page)
+function tmScrollToNow() {
+    const grid = document.querySelector('#today-strip-section .today-strip-grid'), line = document.getElementById('today-now-line');
+    if (!grid || !line || grid.scrollHeight <= grid.clientHeight) return;
+    grid.scrollTop = Math.max(0, line.offsetTop - grid.clientHeight * 0.3);
+}
+// Undo / redo / lock in the Today header (they press the original buttons)
+(function setupTodayHeaderActions() {
+    const sum = document.querySelector('#today-strip-section > summary'); if (!sum || sum.querySelector('.tm-cal-actions')) return;
+    const ic = {
+        undo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>',
+        redo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg>',
+        lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+        unlock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>'
+    };
+    const box = document.createElement('span'); box.className = 'tm-cal-actions';
+    box.innerHTML = `<button type="button" data-t="mobile-global-undo-btn" title="Undo">${ic.undo}</button><button type="button" data-t="mobile-global-redo-btn" title="Redo">${ic.redo}</button><button type="button" data-t="lock" title="Lock">${ic.unlock}</button>`;
+    sum.appendChild(box);
+    box.addEventListener('click', e => {
+        e.preventDefault(); e.stopPropagation();
+        const b = e.target.closest('button'); if (!b || b.disabled) return;
+        if (b.dataset.t === 'lock') toggleCalendarLock(); else document.getElementById(b.dataset.t)?.click();
+        setTimeout(sync, 0);
+    });
+    const sync = () => {
+        ['mobile-global-undo-btn', 'mobile-global-redo-btn'].forEach(id => { const o = document.getElementById(id), b = box.querySelector(`[data-t="${id}"]`); if (o && b) b.disabled = o.disabled; });
+        const locked = document.body.classList.contains('calendar-locked'), lb = box.querySelector('[data-t="lock"]');
+        if (lb && lb.dataset.on !== String(locked)) { lb.dataset.on = String(locked); lb.innerHTML = locked ? ic.lock : ic.unlock; lb.classList.toggle('on', locked); }
+    };
+    const mo = new MutationObserver(sync);
+    ['mobile-global-undo-btn', 'mobile-global-redo-btn'].forEach(id => { const o = document.getElementById(id); if (o) mo.observe(o, { attributes: true, attributeFilter: ['disabled'] }); });
+    mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    sync();
+})();
+(function initTodayScroll() {
+    if (typeof betaRailSection !== 'undefined' && betaRailSection === 'timer') document.documentElement.classList.add('tm-page');
+    setTimeout(tmScrollToNow, 600);
+})();
