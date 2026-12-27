@@ -3078,7 +3078,7 @@ function openGoalBarEntries(category, rangeType, offsetIndex) {
     const analyticsSection = document.getElementById('analytics-details-section');
     const sessionsSection = document.getElementById('all-sessions-details-section');
     if (analyticsSection) analyticsSection.open = true;
-    if (sessionsSection) sessionsSection.open = true;
+    if (sessionsSection) { sessionsSection.open = true; sessionsSection.classList.add('shown-on-demand'); } // #159 hidden list, shown only when asked for from Goals
 
     showTableFilterIndicator(category, start, end);
     renderAnalytics();
@@ -12120,6 +12120,7 @@ function isMobileNavViewport() {
 }
 
 function setMobileSection(section) {
+    document.getElementById('all-sessions-details-section')?.classList.remove('shown-on-demand'); // #159
     const isTabSwitch = !!section && section !== currentMobileSection;
     // Leaving Notes for a different tab means genuinely done recording
     // for now - release the mic right away instead of waiting out the
@@ -14839,6 +14840,7 @@ function buildBetaRail() {
     document.body.appendChild(rail);
 }
 function betaRailGo(sec) {
+    document.getElementById('all-sessions-details-section')?.classList.remove('shown-on-demand'); // #159
     betaRailSection = sec;
     try { localStorage.setItem('nabuBetaRailSection', sec); } catch (e) {}
     if (!document.documentElement.classList.contains('beta-rail')) return;

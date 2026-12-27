@@ -8158,3 +8158,7 @@ body.calendar-locked .today-strip-grid .matrix-day-col * { pointer-events: none 
     html.beta-rail #kb-cat-view .kbc-empty { font-size: .9rem; line-height: 1.6; }
     html.beta-rail #kanban-section .board-card { padding: 8px 10px !important; }
 }
+
+/* #159 "Sessions & export" list hidden (not deleted). It only appears when
+   opened on purpose from Goals → See entries. Remove this rule to bring it back. */
+#all-sessions-details-section:not(.shown-on-demand) { display: none !important; }
