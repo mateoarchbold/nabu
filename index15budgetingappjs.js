@@ -15314,7 +15314,7 @@ function kbPickState() {
     return { hidden: !!(v && v.hidden), ex: v && Array.isArray(v.ex) ? v.ex : [] };
 }
 function kbSavePick(p) { try { localStorage.setItem('nabuKbPick', JSON.stringify(p)); } catch (_) {} renderKbCatView(); }
-function kbPanelFolded() { try { const v = localStorage.getItem('nabuKbPanelFolded'); return v === null ? window.innerWidth <= 768 : v === '1'; } catch (_) { return false; } }
+function kbPanelFolded() { try { return localStorage.getItem('nabuKbPanelFolded') === '1'; } catch (_) { return false; } } // #158 open by default (phone shows a slim color strip)
 // #145 order of the category tiles/columns: A–Z (default) or the user's own (drag ⠿)
 function kbSortMode() { try { return localStorage.getItem('nabuKbSort') === 'custom' ? 'custom' : 'alpha'; } catch (_) { return 'alpha'; } }
 function kbOrder() { try { const v = JSON.parse(localStorage.getItem('nabuKbOrder')); return Array.isArray(v) ? v : []; } catch (_) { return []; } }
@@ -15379,7 +15379,10 @@ function renderKbCatView() {
         const k = g.c.toLowerCase(), on = shown.includes(g);
         return `<button type="button" class="kbc-chip${on ? ' on' : ''}" data-k="${kbEsc(k)}" aria-pressed="${on}" title="${kbEsc(g.c)}" style="--kc:${getCategoryColor(g.c)}"><span class="kbc-bar"></span>${sortMode === 'custom' ? `<span class="kbc-handle" title="${es ? 'Arrastra para mover' : 'Drag to move'}">⠿</span>` : ''}<span class="kbc-chip-name">${kbEsc(g.c)}</span><span class="kbc-count">${g.items.filter(x => x.st !== 'done').length}</span></button>`;
     }).join('');
-    const emptyMsg = !list.length ? (es ? 'No hay tareas pendientes. Agrega una con el botón de arriba.' : 'No tasks yet. Add one with the button above.')
+    // #158 a project filter hiding everything: say so and offer "show all"
+    const hiddenByProject = !list.length && activeBoardProject && backlogItems.some(i => (i.status || 'todo') !== 'done');
+    const emptyMsg = hiddenByProject ? `${es ? 'No hay tareas pendientes en el proyecto' : 'No open tasks in project'} <b>${kbEsc(activeBoardProject)}</b>. <button type="button" class="kbc-showall" onclick="setActiveBoardProject('')">${es ? 'Ver todos los proyectos' : 'Show all projects'}</button>`
+        : !list.length ? (es ? 'No hay tareas pendientes. Agrega una con el botón de arriba.' : 'No tasks yet. Add one with the button above.')
         : !shown.length ? (es ? 'Toca los títulos que quieras ver.' : 'Tap the titles you want to see.') : '';
     el.innerHTML = `<div class="kbc-bar">
             <button type="button" class="kbc-add-cat" data-c="">+ ${es ? 'Agregar tarea' : 'Add task'}</button>

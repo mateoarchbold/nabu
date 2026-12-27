@@ -8128,3 +8128,33 @@ body.calendar-locked .today-strip-grid .matrix-day-col * { pointer-events: none 
     html.beta-rail .mobile-global-undo.mgu-collapsed { transform: translateX(calc(100% - 24px)); }
     html.beta-rail .mobile-global-undo.mgu-collapsed > :not(.mgu-handle) { pointer-events: none; }
 }
+
+/* #158 Kanban on the phone (look B): compact toolbar, a swipeable strip of
+   colored category chips, one column per screen with snap, project list
+   as a sheet that is never cut off */
+.kbc-showall { margin-left: 6px; border: none; background: var(--mac-fill, rgba(120,120,128,.12)); color: var(--accent, #2f5d50); font: inherit; font-weight: 600; padding: 4px 10px; border-radius: 8px; cursor: pointer; }
+@media (max-width: 768px) {
+    html.beta-rail #kanban-section > summary { padding: 8px 14px !important; min-height: 0 !important; }
+    html.beta-rail #kanban-section > summary span { font-size: 1rem !important; }
+    html.beta-rail #kanban-section .details-content { padding: 10px 10px 90px !important; }
+    html.beta-rail #kb-view-switch { display: flex !important; width: 100%; box-sizing: border-box; margin-bottom: 8px !important; }
+    html.beta-rail #kb-view-switch button { flex: 1 1 0; padding: 7px 4px !important; font-size: .86rem !important; }
+    html.beta-rail #kanban-section .board-projects-row { display: flex !important; flex-wrap: nowrap !important; gap: 8px !important; margin-bottom: 8px !important; align-items: center; }
+    html.beta-rail #kanban-section .board-projects-row > * { flex: 1 1 0; min-width: 0; }
+    html.beta-rail #board-sort-btn, html.beta-rail #board-project-manager-trigger { width: 100%; height: 36px !important; min-height: 0 !important; padding: 0 10px !important; font-size: .84rem !important; justify-content: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-sizing: border-box; }
+    html.beta-rail #board-project-manager-panel { position: fixed !important; left: 12px !important; right: 12px !important; top: auto !important; bottom: 96px !important; width: auto !important; max-width: none !important; z-index: 1003 !important; box-shadow: 0 12px 40px rgba(0,0,0,.22) !important; border-radius: 14px !important; }
+    html.beta-rail #kb-cat-view .kbc-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    html.beta-rail #kb-cat-view .kbc-add-cat { height: 36px; padding: 0 14px; font-size: .86rem; }
+    html.beta-rail #kb-cat-view .kbc-done-toggle { font-size: .82rem; }
+    html.beta-rail #kb-cat-view .kbc-panel { padding: 8px 10px !important; margin-bottom: 10px !important; }
+    html.beta-rail #kb-cat-view .kbc-panel-title { font-size: .9rem; }
+    html.beta-rail #kb-cat-view .kbc-sortrow { margin: 6px 0 !important; font-size: .78rem; }
+    html.beta-rail #kb-cat-view .kbc-panel .kbc-chips { display: flex !important; flex-wrap: nowrap !important; overflow-x: auto; gap: 6px !important; padding-bottom: 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    html.beta-rail #kb-cat-view .kbc-chips::-webkit-scrollbar { display: none; }
+    html.beta-rail #kb-cat-view .kbc-chip { flex: none !important; width: auto !important; min-height: 32px; padding: 4px 10px; }
+    html.beta-rail #kb-cat-view .kbc-chip-name { max-width: 40vw; }
+    html.beta-rail #kb-cat-view .kbc-cols { scroll-snap-type: x mandatory; gap: 10px !important; padding-bottom: 6px; }
+    html.beta-rail #kb-cat-view .kbc-col { flex-basis: 84vw !important; width: 84vw !important; min-width: 84vw !important; max-width: 84vw !important; scroll-snap-align: start; }
+    html.beta-rail #kb-cat-view .kbc-empty { font-size: .9rem; line-height: 1.6; }
+    html.beta-rail #kanban-section .board-card { padding: 8px 10px !important; }
+}
