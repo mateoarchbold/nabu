@@ -20,7 +20,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <!-- fonts load without blocking the first paint -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261227v">
+    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261227w">
     <!-- MP3 encoder for voice notes (smaller files). If it fails to load, voice notes are saved as WAV like before. -->
     <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js" defer></script>
     <!-- Paddle (payments) - loads in the background, never blocks the app -->
@@ -266,6 +266,7 @@
         </div>
 
         <div id="timer-page-bottom">
+        <div class="hb-today" id="habits-today"></div><!-- #164 today's habits (look B) -->
         <!-- Second copy of the exact same Live Timer bar (see the one
              above, near the Chronometer) - not a separate widget, just
              the same one shown here too since this is where it's most
@@ -729,6 +730,11 @@
         </details>
 
         <!-- SECTION: GOAL TRACKING (own collapsible section) -->
+        <!-- #164 Habits (look B) -->
+        <details class="details-section habits-section" open data-mobile-section="stats" id="habits-section">
+            <summary class="details-summary"><span><svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-4-1-6 1-9z"/></svg> <span id="habits-title">Habits</span></span></summary>
+            <div class="details-content"><div id="habits-board"></div></div>
+        </details>
         <details class="details-section" open data-mobile-section="stats" id="goals-section">
             <summary class="details-summary">
                 <span><svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg><span data-i18n="section.goals">Goal Tracking</span></span>
@@ -1519,6 +1525,6 @@
 
     <!-- account system: loaded here (not in <head>) so the page can paint first -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="index15budgetingappjs.js?v=20261227v"></script>
+    <script src="index15budgetingappjs.js?v=20261227w"></script>
 </body>
 </html>

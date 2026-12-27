@@ -1102,6 +1102,7 @@ function refreshApp() {
     renderTodayStrip();
     renderBacklogList();
     renderGoals();
+    if (typeof renderHabits === 'function') renderHabits(); // #164
     renderMobileCategoryOptions();
     renderCategoryStats();
     if (typeof renderActivityInsights === 'function') renderActivityInsights();
@@ -6783,6 +6784,8 @@ let notesNotebooks = [];
 // duplicated or separately kept in sync between the two views.
 let boardProjects = [];
 let stepProjects = []; // #139 projects with steps (Kanban → Proyectos)
+let habits = [];   // #164 habit definitions
+let habitLog = {}; // #164 { 'YYYY-MM-DD': { habitId: timesDone } }
 let activeBoardProject = localStorage.getItem('activeBoardProject') || '';
 let activeNotebookFilter = '';
 const NO_NOTEBOOK = '__none__'; // #111 the "No notebook" row: notes that aren't in any notebook
@@ -10505,7 +10508,7 @@ let realtimeChannel = null;
 
 // Bundles everything worth syncing into one payload for the `app_data` column.
 function buildSyncPayload() {
-    return { timeData, backlogItems, categoryGoals, customCategoryColors, notesData, notesNotebooks, boardProjects, trashedItems, manualCategories, hiddenCategories, stepProjects };
+    return { timeData, backlogItems, categoryGoals, customCategoryColors, notesData, notesNotebooks, boardProjects, trashedItems, manualCategories, hiddenCategories, stepProjects, habits, habitLog };
 }
 
 // Debounced cloud save — called from every existing local save function so
@@ -10933,6 +10936,7 @@ function applyCloudSnapshot(cloudData) {
     notesNotebooks = cloudData.notesNotebooks || [];
     boardProjects = cloudData.boardProjects || [];
     stepProjects = cloudData.stepProjects || []; // #139
+    habits = cloudData.habits || []; habitLog = cloudData.habitLog || {}; // #164
     trashedItems = cloudData.trashedItems || [];
     // manualCategories previously only lived in localStorage (this is
     // the first version that syncs it to the cloud too) - merge rather
@@ -10951,6 +10955,7 @@ function applyCloudSnapshot(cloudData) {
     localStorage.setItem('notesNotebooks', JSON.stringify(notesNotebooks));
     localStorage.setItem('boardProjects', JSON.stringify(boardProjects));
     localStorage.setItem('stepProjects', JSON.stringify(stepProjects));
+    localStorage.setItem('habits', JSON.stringify(habits)); localStorage.setItem('habitLog', JSON.stringify(habitLog));
     localStorage.setItem('trashedItems', JSON.stringify(trashedItems));
     localStorage.setItem('manualCategories', JSON.stringify(manualCategories));
     localStorage.setItem('hiddenCategories', JSON.stringify(hiddenCategories));
@@ -11304,6 +11309,7 @@ async function logOutUser() {
     notesNotebooks = [];
     boardProjects = [];
     stepProjects = [];
+    habits = []; habitLog = {};
     activeBoardProject = '';
     activeNotebookFilter = '';
     notesUndoStack = [];
@@ -11322,6 +11328,7 @@ async function logOutUser() {
     localStorage.removeItem('notesNotebooks');
     localStorage.removeItem('boardProjects');
     localStorage.removeItem('stepProjects');
+    localStorage.removeItem('habits'); localStorage.removeItem('habitLog');
     localStorage.removeItem('activeBoardProject');
     localStorage.removeItem('activeNotebookFilter');
 
@@ -11963,7 +11970,7 @@ function hasStoredLogin() {
 // (the account's data stays safe in the cloud).
 function clearScreenForGuest(forgetCache) {
     timeData = {}; backlogItems = []; categoryGoals = {}; customCategoryColors = {};
-    notesData = []; notesNotebooks = []; boardProjects = []; stepProjects = []; trashedItems = []; hiddenCategories = [];
+    notesData = []; notesNotebooks = []; boardProjects = []; stepProjects = []; habits = []; habitLog = {}; trashedItems = []; hiddenCategories = [];
     try { currentNoteId = null; } catch (_) {}
     if (forgetCache) {
         try {
@@ -11990,6 +11997,7 @@ function hydrateInstantlyFromLastKnownCache() {
         notesNotebooks = data.notesNotebooks || [];
         boardProjects = data.boardProjects || [];
         stepProjects = data.stepProjects || [];
+        habits = data.habits || []; habitLog = data.habitLog || {};
         trashedItems = data.trashedItems || [];
         hiddenCategories = data.hiddenCategories || [];
         refreshApp();
@@ -13920,6 +13928,14 @@ function mergeSyncPayload(base, local, cloud, includesNotes) {
     // lists of items with ids
     out.backlogItems = mergeById(base.backlogItems, local.backlogItems, cloud.backlogItems);
     out.stepProjects = mergeById(base.stepProjects, local.stepProjects, cloud.stepProjects); // #139
+    out.habits = mergeById(base.habits, local.habits, cloud.habits); // #164
+    const hl = Object.assign({}, cloud.habitLog || {}); // #164 day by day, like the calendar
+    new Set([...Object.keys(base.habitLog || {}), ...Object.keys(local.habitLog || {})]).forEach(d => {
+        const b = (base.habitLog || {})[d], l = (local.habitLog || {})[d];
+        if (sameJSON(l, b)) return;
+        if (l) hl[d] = l; else delete hl[d];
+    });
+    out.habitLog = hl;
     // simple values: this device's version only if it changed it
     ['categoryGoals', 'customCategoryColors', 'boardProjects', 'manualCategories', 'hiddenCategories'].forEach(k => {
         out[k] = !sameJSON(local[k], base[k]) ? local[k] : cloud[k];
@@ -13946,6 +13962,7 @@ function applyMergedStateLocally(merged, includesNotes) {
     customCategoryColors = merged.customCategoryColors || {};
     boardProjects = merged.boardProjects || [];
     stepProjects = merged.stepProjects || [];
+    habits = merged.habits || []; habitLog = merged.habitLog || {};
     manualCategories = merged.manualCategories || [];
     hiddenCategories = merged.hiddenCategories || [];
     let openNoteChanged = false;
@@ -13965,6 +13982,7 @@ function applyMergedStateLocally(merged, includesNotes) {
         localStorage.setItem('customCategoryColors', JSON.stringify(customCategoryColors));
         localStorage.setItem('boardProjects', JSON.stringify(boardProjects));
         localStorage.setItem('stepProjects', JSON.stringify(stepProjects));
+        localStorage.setItem('habits', JSON.stringify(habits)); localStorage.setItem('habitLog', JSON.stringify(habitLog));
         localStorage.setItem('manualCategories', JSON.stringify(manualCategories));
         localStorage.setItem('hiddenCategories', JSON.stringify(hiddenCategories));
         localStorage.setItem('notesData', JSON.stringify(notesData));
@@ -15830,4 +15848,252 @@ function updateChronoLabels() {
     set(pb, 'timer.stopBtn', live ? (es ? 'Pausar' : 'Pause') : '');
     set(rb, 'timer.resetBtn', live ? (es ? 'Terminar' : 'Finish') : '');
     rb.classList.toggle('chrono-finish', !!live);
+}
+
+
+// =====================================================================
+// #164 HABITS (look B). A habit is a promise ("Eye drops, 3 times a day")
+// you tick off in one tap - it measures repetition, not hours. Shows
+// streak, % of the last 30 days, and "habit strength" (0-100 %, rises a
+// little each day you keep it, drops a little - never to zero - when you
+// miss). XP + levels + badges and confetti make each tick feel rewarding.
+// Data: habits[] (synced, merged by id) and habitLog {day: {id: count}}.
+// =====================================================================
+const HB_MILESTONES = [3, 7, 14, 30, 60, 100, 200, 365];
+const HB_ALPHA = 0.06; // how fast strength moves per day
+function hbEs() { return typeof currentLang !== 'undefined' && currentLang === 'es'; }
+function hbEsc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function hbKey(d) { return formatDateKey(d); }
+function hbDateOf(k) { const p = k.split('-'); return new Date(+p[0], p[1] - 1, +p[2]); }
+function saveHabits() {
+    try { localStorage.setItem('habits', JSON.stringify(habits)); localStorage.setItem('habitLog', JSON.stringify(habitLog)); } catch (_) {}
+    if (typeof queueCloudSync === 'function') queueCloudSync();
+}
+function hbPer(h) { return Math.max(1, Math.min(12, +h.perDay || 1)); }
+function hbDue(h, d) { return (!h.days || !h.days.length || h.days.includes(d.getDay())) && hbKey(d) >= (h.start || '0'); }
+function hbCount(h, k) { return Math.min(hbPer(h), ((habitLog[k] || {})[h.id]) || 0); }
+function hbBadgeName(n) {
+    const es = hbEs();
+    const m = { 3: es ? '3 días' : '3 days', 7: es ? '1 semana' : '1 week', 14: es ? '2 semanas' : '2 weeks', 30: es ? '1 mes' : '1 month', 60: es ? '2 meses' : '2 months', 100: es ? '100 días' : '100 days', 200: es ? '200 días' : '200 days', 365: es ? '1 año' : '1 year' };
+    return m[n] || n;
+}
+// Walks a habit day by day from its start to today.
+function hbStats(h) {
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const start = hbDateOf(h.start || hbKey(today));
+    let strength = 0, streak = 0, best = 0, xp = 0, badges = [], due30 = 0, done30 = 0, totalTicks = 0;
+    const per = hbPer(h);
+    for (let d = new Date(start); d <= today; d.setDate(d.getDate() + 1)) {
+        const k = hbKey(d), isToday = +d === +today;
+        const c = hbCount(h, k); totalTicks += c; xp += c * 10;
+        if (!hbDue(h, d)) continue;
+        const full = c >= per;
+        const daysAgo = Math.round((today - d) / 86400000);
+        if (!(isToday && !full)) { // today still open: no penalty yet
+            strength = strength * (1 - HB_ALPHA) + HB_ALPHA * (c / per);
+            if (daysAgo < 30) { due30++; if (full) done30++; }
+        }
+        if (full) {
+            streak++; best = Math.max(best, streak);
+            if (HB_MILESTONES.includes(streak)) { xp += 50; if (!badges.includes(streak)) badges.push(streak); }
+        } else if (!isToday) streak = 0;
+    }
+    return { strength, streak, best, xp, badges, pct30: due30 ? Math.round(done30 / due30 * 100) : null, totalTicks };
+}
+function hbAllDoneOn(k) {
+    const d = hbDateOf(k); const due = habits.filter(h => !h.archived && hbDue(h, d));
+    return due.length > 0 && due.every(h => hbCount(h, k) >= hbPer(h));
+}
+function hbTotalXP() {
+    let xp = 0; habits.forEach(h => { xp += hbStats(h).xp; });
+    Object.keys(habitLog).forEach(k => { if (hbAllDoneOn(k)) xp += 20; });
+    return xp;
+}
+function hbLevel(xp) { let L = 1; while (xp >= 50 * L * (L + 1)) L++; return { level: L, from: 50 * (L - 1) * L, to: 50 * L * (L + 1) }; }
+function hbXPToday() {
+    const k = hbKey(new Date()); let xp = 0;
+    habits.forEach(h => { xp += hbCount(h, k) * 10; });
+    if (hbAllDoneOn(k)) xp += 20;
+    return xp;
+}
+function hbStrengthLabel(s) {
+    const es = hbEs();
+    return s >= .85 ? (es ? 'Ya es un hábito' : 'It\'s a habit') : s >= .6 ? (es ? 'Casi un hábito' : 'Almost a habit') : s >= .3 ? (es ? 'Formándose' : 'Forming') : (es ? 'Empezando' : 'Starting');
+}
+function hbFreqText(h) {
+    const es = hbEs(), per = hbPer(h);
+    let t = per === 1 ? (es ? '1 vez' : 'once') : (es ? `${per} veces` : `${per} times`);
+    t += (!h.days || h.days.length === 7 || !h.days.length) ? (es ? ' al día' : ' a day') : (' · ' + h.days.map(i => (es ? 'DLMMJVS' : 'SMTWTFS')[i]).join(''));
+    if (h.minutes) t += ` · ~${h.minutes} min`;
+    return t;
+}
+
+function renderHabits() { renderHabitsToday(); renderHabitsBoard(); }
+
+function renderHabitsToday() {
+    const el = document.getElementById('habits-today'); if (!el) return;
+    const es = hbEs(), now = new Date(), k = hbKey(now);
+    const due = habits.filter(h => !h.archived && hbDue(h, now));
+    if (!habits.filter(h => !h.archived).length) {
+        el.innerHTML = `<button type="button" class="hb-empty-line" onclick="openHabitEditor()"><span>🔥</span> ${es ? 'Hábitos' : 'Habits'} <b>+ ${es ? 'Nuevo hábito' : 'New habit'}</b></button>`;
+    } else {
+        el.innerHTML = `<div class="hb-card"><div class="hb-head"><b>${es ? 'Hábitos de hoy' : 'Today\'s habits'}</b><span class="hb-xp">⚡ ${hbXPToday()} XP ${es ? 'hoy' : 'today'}</span><button type="button" class="hb-add" onclick="openHabitEditor()" title="${es ? 'Nuevo hábito' : 'New habit'}">+</button></div>
+            ${due.length ? due.map(h => {
+                const c = hbCount(h, k), per = hbPer(h), col = h.color || '#32ade6';
+                const dots = Array.from({ length: per }, (_, i) => `<button type="button" class="hb-dot${i < c ? ' on' : ''}" style="--hc:${col}" onclick="habitTap('${h.id}', ${i < c ? -1 : 1}, this)" aria-label="${hbEsc(h.name)}">${i < c ? '✓' : ''}</button>`).join('');
+                return `<div class="hb-row"><span class="hb-ic" style="--hc:${col}">${hbEsc(h.icon || '✓')}</span><span class="hb-name">${hbEsc(h.name)}<small>${hbFreqText(h)} · ${c}/${per}</small></span><span class="hb-dots">${dots}</span></div>`;
+            }).join('') : `<div class="hb-none">${es ? 'Hoy no toca ningún hábito.' : 'No habits due today.'}</div>`}</div>`;
+    }
+    if (typeof currentMobileSection !== 'undefined' && currentMobileSection === 'timer' && typeof layoutTimerPageForMobile === 'function') layoutTimerPageForMobile();
+}
+
+function renderHabitsBoard() {
+    const el = document.getElementById('habits-board'); if (!el) return;
+    const es = hbEs();
+    const t = document.getElementById('habits-title'); if (t) t.textContent = es ? 'Hábitos' : 'Habits';
+    const list = habits.filter(h => !h.archived);
+    const xp = hbTotalXP(), lv = hbLevel(xp);
+    const bestStreak = Math.max(0, ...list.map(h => hbStats(h).streak));
+    let html = `<div class="hb-level"><div class="hb-badge-lv">${lv.level}</div><div class="hb-lv-txt"><b>${es ? 'Nivel' : 'Level'} ${lv.level} · ${xp.toLocaleString()} XP</b><span>${lv.to - xp} XP ${es ? 'para el nivel' : 'to level'} ${lv.level + 1}</span><div class="hb-bar"><i style="width:${Math.round((xp - lv.from) / (lv.to - lv.from) * 100)}%"></i></div></div><div class="hb-flame">🔥<b>${bestStreak}</b></div><button type="button" class="hb-new" onclick="openHabitEditor()">+ ${es ? 'Nuevo hábito' : 'New habit'}</button></div>`;
+    if (!list.length) html += `<div class="hb-empty"><b>${es ? 'Crea tu primer hábito' : 'Create your first habit'}</b><p>${es ? 'Ej. "Gotas para los ojos, 3 veces al día". Lo marcas con un toque en la página Timer y aquí ves si ya se volvió costumbre.' : 'E.g. "Eye drops, 3 times a day". Tick it off with one tap on the Timer page and see here whether it has become a habit.'}</p></div>`;
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    list.forEach(h => {
+        const st = hbStats(h), col = h.color || '#32ade6', pct = Math.round(st.strength * 100);
+        let cells = '';
+        for (let i = 29; i >= 0; i--) {
+            const d = new Date(today); d.setDate(d.getDate() - i);
+            const k = hbKey(d), due = hbDue(h, d), c = hbCount(h, k), per = hbPer(h);
+            const op = !due ? .0 : c >= per ? 1 : c > 0 ? .45 : 0;
+            cells += `<i title="${k}" class="${k < (h.start || '') ? 'pre' : due ? '' : 'off'}" style="${op ? `background:${col};opacity:${op}` : ''}"></i>`;
+        }
+        const mins = h.minutes ? st.totalTicks * h.minutes : 0;
+        html += `<div class="hb-hcard"><div class="hb-hh"><div class="hb-ring" style="background:conic-gradient(${col} 0 ${pct}%, var(--mac-fill, #e5e5ea) 0)"><span>${pct}%</span></div>
+            <div class="hb-hmeta"><b>${hbEsc(h.icon || '')} ${hbEsc(h.name)}</b><span>${hbStrengthLabel(st.strength)} · ${hbFreqText(h)}</span></div>
+            <button type="button" class="hb-more" onclick="openHabitEditor('${h.id}')" title="${es ? 'Editar' : 'Edit'}">•••</button></div>
+            <div class="hb-grid">${cells}</div>
+            <div class="hb-stats"><div><b>🔥 ${st.streak}</b>${es ? 'días seguidos' : 'day streak'}</div><div><b>${st.pct30 == null ? '–' : st.pct30 + ' %'}</b>${es ? 'últimos 30 días' : 'last 30 days'}</div><div><b>${mins ? (mins >= 60 ? Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm' : mins + 'm') : (es ? 'mejor ' : 'best ') + st.best}</b>${mins ? (es ? 'en total' : 'in total') : (es ? 'racha' : 'streak')}</div></div>
+            ${st.badges.length ? `<div class="hb-badges">${st.badges.map(b => `<span>🏅 ${hbBadgeName(b)}</span>`).join('')}</div>` : ''}</div>`;
+    });
+    el.innerHTML = html;
+}
+
+function habitTap(id, delta, btn) {
+    const h = habits.find(x => x.id === id); if (!h) return;
+    const k = hbKey(new Date()), per = hbPer(h);
+    const before = hbStats(h), wasAll = hbAllDoneOn(k);
+    habitLog[k] = habitLog[k] || {};
+    const c = Math.max(0, Math.min(per, (habitLog[k][id] || 0) + delta));
+    if (c) habitLog[k][id] = c; else delete habitLog[k][id];
+    if (!Object.keys(habitLog[k]).length) delete habitLog[k];
+    hbCalendarSync(h, k, delta);
+    saveHabits();
+    const rect = btn ? btn.getBoundingClientRect() : null;
+    renderHabits();
+    if (delta > 0) {
+        if (rect) { hbFloat('+10 XP', rect); hbBurst(rect, h.color || '#32ade6'); }
+        const after = hbStats(h);
+        const hitMilestone = after.streak > before.streak && HB_MILESTONES.includes(after.streak);
+        const nowAll = hbAllDoneOn(k);
+        const seenKey = 'nabuHbCel_' + k;
+        if (hitMilestone) hbCelebrate({ habit: h, streak: after.streak, strength: after.strength });
+        else if (nowAll && !wasAll && localStorage.getItem(seenKey) !== '1') { try { localStorage.setItem(seenKey, '1'); } catch (_) {} hbCelebrate({ allDone: true }); }
+    }
+}
+// Habits with a duration can drop a block in the calendar for each tick
+function hbCalendarSync(h, k, delta) {
+    if (!h.minutes || !h.toCalendar) return;
+    timeData[k] = timeData[k] || [];
+    if (delta > 0) {
+        const end = new Date(), st = new Date(end.getTime() - h.minutes * 60000);
+        const sameDay = hbKey(st) === k ? st : new Date(end.getFullYear(), end.getMonth(), end.getDate(), 0, 0);
+        const f = d => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+        timeData[k].push({ id: 'hb' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), category: h.name, name: '', hours: Math.round((end - sameDay) / 36000) / 100, timeRange: `${f(sameDay)} to ${f(end)}`, type: 'actual', habitId: h.id });
+    } else {
+        for (let i = timeData[k].length - 1; i >= 0; i--) if (timeData[k][i].habitId === h.id) { timeData[k].splice(i, 1); break; }
+        if (!timeData[k].length) delete timeData[k];
+    }
+    if (typeof saveData === 'function') saveData();
+    if (typeof refreshApp === 'function') refreshApp();
+}
+
+// ---- rewards: floating "+10 XP", a small confetti burst, the big card ----
+function hbReduced() { return window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; }
+const HB_CONF = ['#FF3B30', '#FF9500', '#FFCC00', '#34C759', '#32ADE6', '#5856D6', '#FF2D55', '#00C7BE'];
+function hbFloat(text, rect) {
+    const f = document.createElement('div'); f.className = 'hb-float'; f.textContent = text;
+    f.style.left = (rect.left + rect.width / 2) + 'px'; f.style.top = rect.top + 'px';
+    document.body.appendChild(f); setTimeout(() => f.remove(), 1000);
+}
+function hbBurst(rect, col) {
+    if (hbReduced()) return;
+    for (let i = 0; i < 16; i++) {
+        const p = document.createElement('i'); p.className = 'hb-conf';
+        const a = Math.random() * Math.PI * 2, d = 30 + Math.random() * 50;
+        p.style.left = (rect.left + rect.width / 2) + 'px'; p.style.top = (rect.top + rect.height / 2) + 'px';
+        p.style.background = i % 3 ? HB_CONF[i % HB_CONF.length] : col;
+        p.style.setProperty('--dx', Math.cos(a) * d + 'px'); p.style.setProperty('--dy', (Math.sin(a) * d - 20) + 'px'); p.style.setProperty('--r', (Math.random() * 360) + 'deg');
+        document.body.appendChild(p); setTimeout(() => p.remove(), 900);
+    }
+}
+function hbCelebrate(o) {
+    const es = hbEs();
+    document.getElementById('hb-cel')?.remove();
+    const wrap = document.createElement('div'); wrap.id = 'hb-cel'; wrap.className = 'hb-cel-wrap';
+    let conf = '';
+    if (!hbReduced()) for (let i = 0; i < 70; i++) conf += `<i class="hb-rain" style="left:${Math.random() * 100}%;background:${HB_CONF[i % HB_CONF.length]};animation-delay:${(Math.random() * .6).toFixed(2)}s;animation-duration:${(1.6 + Math.random() * 1.4).toFixed(2)}s;--r:${Math.round(Math.random() * 720)}deg"></i>`;
+    let body;
+    if (o.allDone) {
+        body = `<div class="hb-cel-emoji">🎉</div><h3>${es ? '¡Día completo!' : 'Day complete!'}</h3><p>${es ? 'Cumpliste todos tus hábitos de hoy.' : 'You kept all of today\'s habits.'}</p><div class="hb-cel-chips"><span class="hb-xp">⚡ +20 XP bonus</span></div>`;
+    } else {
+        const wk = Array.from({ length: 7 }, (_, i) => `<i class="${i < Math.min(7, o.streak) ? 'on' : ''}"></i>`).join('');
+        body = `<div class="hb-cel-emoji">🔥</div><div class="hb-cel-num">${o.streak}</div><h3>${es ? `¡${o.streak} días seguidos!` : `${o.streak}-day streak!`}</h3><p>${hbEsc(o.habit.icon || '')} ${hbEsc(o.habit.name)} · ${es ? 'tu hábito está al' : 'your habit is at'} ${Math.round(o.strength * 100)} %</p><div class="hb-cel-week">${wk}</div><div class="hb-cel-chips"><span class="hb-xp">⚡ +50 XP bonus</span><span class="hb-xp hb-xp-b">🏅 ${es ? 'Insignia' : 'Badge'}: ${hbBadgeName(o.streak)}</span></div>`;
+    }
+    wrap.innerHTML = `<div class="hb-cel-confetti">${conf}</div><div class="hb-cel-card">${body}<button type="button" class="hb-cel-btn">${es ? '¡Seguir así!' : 'Keep it up!'}</button></div>`;
+    wrap.addEventListener('click', e => { if (e.target === wrap || e.target.classList.contains('hb-cel-btn')) wrap.remove(); });
+    document.body.appendChild(wrap);
+}
+
+// ---- create / edit ----
+function openHabitEditor(id) {
+    const es = hbEs(), h = id ? habits.find(x => x.id === id) : null;
+    document.getElementById('hb-edit')?.remove();
+    const days = h && h.days && h.days.length ? h.days : [0, 1, 2, 3, 4, 5, 6];
+    const col = (h && h.color) || MAC_PALETTE[habits.length % MAC_PALETTE.length];
+    const wrap = document.createElement('div'); wrap.id = 'hb-edit'; wrap.className = 'hb-edit-wrap';
+    wrap.innerHTML = `<div class="hb-edit">
+        <div class="hb-edit-h"><b>${h ? (es ? 'Editar hábito' : 'Edit habit') : (es ? 'Nuevo hábito' : 'New habit')}</b><button type="button" class="hb-x" data-act="close">✕</button></div>
+        <div class="hb-f-row"><input id="hb-f-icon" maxlength="4" value="${hbEsc((h && h.icon) || '💧')}" aria-label="Icon"><input id="hb-f-name" placeholder="${es ? 'Ej. Gotas para los ojos' : 'E.g. Eye drops'}" value="${hbEsc((h && h.name) || '')}"></div>
+        <label class="hb-f-l">${es ? '¿Cuántas veces al día?' : 'How many times a day?'}</label>
+        <div class="hb-stepper"><button type="button" data-act="minus">−</button><span id="hb-f-per">${h ? hbPer(h) : 1}</span><button type="button" data-act="plus">+</button></div>
+        <label class="hb-f-l">${es ? '¿Qué días?' : 'Which days?'}</label>
+        <div class="hb-days">${(es ? ['D', 'L', 'M', 'M', 'J', 'V', 'S'] : ['S', 'M', 'T', 'W', 'T', 'F', 'S']).map((n, i) => `<button type="button" class="${days.includes(i) ? 'on' : ''}" data-day="${i}">${n}</button>`).join('')}</div>
+        <label class="hb-f-l">${es ? 'Duración (opcional, minutos)' : 'Duration (optional, minutes)'}</label>
+        <input id="hb-f-min" type="number" min="0" max="600" inputmode="numeric" placeholder="${es ? 'Ej. 10' : 'E.g. 10'}" value="${h && h.minutes ? h.minutes : ''}">
+        <label class="hb-f-check"><input type="checkbox" id="hb-f-cal" ${!h || h.toCalendar !== false ? 'checked' : ''}> ${es ? 'Al marcarlo, guardar ese tiempo en el calendario' : 'When ticked, save that time in the calendar'}</label>
+        <label class="hb-f-l">${es ? 'Color' : 'Color'}</label>
+        <div class="hb-colors">${MAC_PALETTE.map(c => `<button type="button" class="${c === col ? 'on' : ''}" data-col="${c}" style="background:${c}"></button>`).join('')}</div>
+        <div class="hb-edit-foot">${h ? `<button type="button" class="hb-del" data-act="del">${es ? 'Eliminar' : 'Delete'}</button>` : ''}<button type="button" class="hb-save" data-act="save">${es ? 'Guardar' : 'Save'}</button></div>
+    </div>`;
+    document.body.appendChild(wrap);
+    const q = s => wrap.querySelector(s);
+    wrap.addEventListener('click', e => {
+        const b = e.target.closest('button'); if (e.target === wrap) { wrap.remove(); return; } if (!b) return;
+        const act = b.dataset.act;
+        if (b.dataset.day) b.classList.toggle('on');
+        if (b.dataset.col) { wrap.querySelectorAll('.hb-colors button').forEach(x => x.classList.remove('on')); b.classList.add('on'); }
+        if (act === 'minus' || act === 'plus') { const s = q('#hb-f-per'); s.textContent = Math.max(1, Math.min(12, +s.textContent + (act === 'plus' ? 1 : -1))); }
+        if (act === 'close') wrap.remove();
+        if (act === 'del' && h && confirm((es ? '¿Eliminar el hábito "' : 'Delete habit "') + h.name + '"?')) {
+            habits = habits.filter(x => x !== h); saveHabits(); renderHabits(); wrap.remove();
+        }
+        if (act === 'save') {
+            const name = q('#hb-f-name').value.trim(); if (!name) { q('#hb-f-name').focus(); return; }
+            const data = { name, icon: q('#hb-f-icon').value.trim() || '✓', perDay: +q('#hb-f-per').textContent, days: [...wrap.querySelectorAll('.hb-days button.on')].map(x => +x.dataset.day), minutes: Math.max(0, Math.round(+q('#hb-f-min').value || 0)), toCalendar: q('#hb-f-cal').checked, color: (wrap.querySelector('.hb-colors .on') || {}).dataset?.col || col, updatedAt: Date.now() };
+            if (!data.days.length) data.days = [0, 1, 2, 3, 4, 5, 6];
+            if (h) Object.assign(h, data);
+            else habits.push(Object.assign({ id: 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), start: hbKey(new Date()), createdAt: Date.now() }, data));
+            saveHabits(); renderHabits(); wrap.remove();
+        }
+    });
+    setTimeout(() => q('#hb-f-name').focus(), 50);
 }
