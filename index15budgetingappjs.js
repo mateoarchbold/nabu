@@ -1913,7 +1913,7 @@ function syncStopwatchWithLiveTimer() {
         if (stopwatchLinkedToToday) {
             clearInterval(timerInterval);
             elapsedTime = 0;
-            if (stopwatchDisplay) stopwatchDisplay.innerHTML = "00:00:00.00";
+            if (stopwatchDisplay) stopwatchDisplay.innerHTML = swDisplayHTML(0);
             startBtn.disabled = false; stopBtn.disabled = true; splitBtn.disabled = true;
         }
         return;
@@ -1932,7 +1932,7 @@ function syncStopwatchWithLiveTimer() {
     // not the stopwatch's own independent counter, so the two can never
     // drift apart even by a fraction of a second.
     elapsedTime = block.liveTimer.accumulatedMs + (block.liveTimer.runningSince ? Date.now() - block.liveTimer.runningSince : 0);
-    if (stopwatchDisplay) stopwatchDisplay.innerHTML = timeToString(elapsedTime);
+    if (stopwatchDisplay) stopwatchDisplay.innerHTML = swDisplayHTML(elapsedTime);
     updateChronoLabels();
 }
 
@@ -1947,6 +1947,12 @@ const splitBtn = document.getElementById('split-btn');
 const splitContainer = document.getElementById('split-container');
 const splitLog = document.getElementById('split-log');
 
+// #168 the chronometer display: hours and hundredths in their own spans, so
+// look B can show it big and calm (31:46) while the classic look stays 00:31:46.93
+function swDisplayHTML(time) {
+    const full = timeToString(time), hh = Math.floor(time / 3600000);
+    return `<span class="sw-h${hh ? '' : ' sw-zero'}">${full.slice(0, 3)}</span>${full.slice(3, 8)}<span class="sw-cs">${full.slice(8)}</span>`;
+}
 function timeToString(time) {
     let hh = Math.floor(time / 3600000), mm = Math.floor((time % 3600000) / 60000), ss = Math.floor((time % 60000) / 1000), ms = Math.floor((time % 1000) / 10);
     return `${hh.toString().padStart(2,"0")}:${mm.toString().padStart(2,"0")}:${ss.toString().padStart(2,"0")}.${ms.toString().padStart(2,"0")}`;
@@ -1988,7 +1994,7 @@ if (startBtn) {
         startTime = Date.now() - elapsedTime;
         timerInterval = setInterval(() => { 
             elapsedTime = Date.now() - startTime; 
-            if (stopwatchDisplay) stopwatchDisplay.innerHTML = timeToString(elapsedTime); 
+            if (stopwatchDisplay) stopwatchDisplay.innerHTML = swDisplayHTML(elapsedTime); 
         }, 10);
         startBtn.disabled = true; stopBtn.disabled = false; splitBtn.disabled = false;
     });
@@ -2038,7 +2044,7 @@ const resetBtn = document.getElementById('reset-btn');
 if (resetBtn) {
     resetBtn.addEventListener('click', () => { 
         clearInterval(timerInterval); 
-        if (stopwatchDisplay) stopwatchDisplay.innerHTML = "00:00:00.00"; 
+        if (stopwatchDisplay) stopwatchDisplay.innerHTML = swDisplayHTML(0); 
         elapsedTime = 0; lastSplitTime = 0; splitCount = 0;
         if (splitLog) splitLog.innerHTML = '';
         if (splitContainer) splitContainer.style.display = 'none';

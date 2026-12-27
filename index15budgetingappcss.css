@@ -8399,3 +8399,9 @@ html.beta-rail .hb-today { display: none !important; }
 .hbd small { font-size: .52rem; opacity: .8; }
 .hbd.pre:not(.full):not(.part) { opacity: .4; border-style: dotted; }
 .hbd.fut { opacity: .55; background: transparent; }
+
+/* #168 Look B: big, calm chronometer time (31:46 - no hundredths, hours only when needed). Buttons and switch unchanged. */
+html.beta-rail #stopwatch-display .sw-cs, html.beta-rail #stopwatch-display .sw-h.sw-zero { display: none; }
+@media (min-width: 769px) {
+  html.beta-rail #timer-page-top #stopwatch-display { font-size: clamp(4.5rem, 7.5vw, 6.5rem) !important; font-weight: 200 !important; letter-spacing: -.03em; line-height: 1.05; margin: 10px 0 18px !important; padding: 0 !important; }
+}
