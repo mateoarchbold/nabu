@@ -14765,6 +14765,7 @@ function betaRailGo(sec) {
         el.classList.toggle('beta-rail-hidden', el.dataset.mobileSection !== sec);
     });
     document.querySelectorAll('#beta-rail .beta-rail-item[data-sec]').forEach(b => b.classList.toggle('on', b.dataset.sec === sec));
+    document.querySelectorAll('details.details-section').forEach(d => { if (!d.open) d.open = true; }); // #149 one page per thing: never folded
     window.scrollTo(0, 0);
     window.dispatchEvent(new Event('resize'));
 }
@@ -15479,3 +15480,42 @@ function buildStepProjectCard(p) {
     card.querySelector('.sp-remove').addEventListener('click', () => { if (!confirm((kbEs() ? '¿Eliminar el proyecto "' : 'Delete project "') + p.name + '"?')) return; stepProjects = stepProjects.filter(x => x !== p); saveStepProjects(); renderStepProjects(); });
     return card;
 }
+
+
+// #149 Notebooks list: drag the little bar under it to make it as tall as you want
+(function setupNotebooksResize() {
+    const KEY = 'nabuNotebooksH';
+    const list = () => document.getElementById('notes-notebooks-list');
+    const apply = h => { const l = list(); if (!l) return; if (h) l.style.setProperty('max-height', h + 'px', 'important'); else l.style.removeProperty('max-height'); };
+    const init = () => {
+        let saved = 0; try { saved = parseInt(localStorage.getItem(KEY), 10) || 0; } catch (_) {}
+        if (saved) apply(saved);
+        const bar = document.getElementById('notes-nb-resize'); if (!bar || bar.dataset.ready) return;
+        bar.dataset.ready = '1';
+        bar.addEventListener('pointerdown', e => {
+            const l = list(); if (!l) return;
+            e.preventDefault();
+            const y0 = e.clientY, h0 = l.getBoundingClientRect().height;
+            try { bar.setPointerCapture(e.pointerId); } catch (_) {}
+            bar.classList.add('dragging');
+            const move = ev => { const max = l.scrollHeight + 2; apply(Math.round(Math.max(60, Math.min(max, h0 + ev.clientY - y0)))); };
+            const up = () => {
+                bar.removeEventListener('pointermove', move); bar.removeEventListener('pointerup', up); bar.removeEventListener('pointercancel', up);
+                bar.classList.remove('dragging');
+                try { localStorage.setItem(KEY, String(Math.round(l.getBoundingClientRect().height))); } catch (_) {}
+            };
+            bar.addEventListener('pointermove', move); bar.addEventListener('pointerup', up); bar.addEventListener('pointercancel', up);
+        });
+        bar.addEventListener('dblclick', () => { const l = list(); if (!l) return; const h = l.scrollHeight + 2; apply(h); try { localStorage.setItem(KEY, String(h)); } catch (_) {} });
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+
+// #149 Look B: each page is one section, so clicking its title no longer folds it
+document.addEventListener('click', e => {
+    if (!document.documentElement.classList.contains('beta-rail')) return;
+    const sum = e.target.closest && e.target.closest('details.details-section > summary');
+    if (!sum) return;
+    if (e.target.closest('button, input, select, textarea, a, label, [contenteditable="true"]')) return;
+    e.preventDefault();
+}, true);

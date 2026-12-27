@@ -7962,3 +7962,11 @@ html.beta-rail .range-btn.active, html.beta-rail .ins-metric-btn.active {
 html.beta-rail.light-theme .range-btn.active, html.beta-rail.light-theme .ins-metric-btn.active { background: rgba(120,120,128,.45) !important; }
 html.beta-rail .btn-add { text-transform: none !important; letter-spacing: 0 !important; border-radius: 8px !important; font-weight: 600 !important; box-shadow: none !important; }
 html.beta-rail .insights-search { border-radius: 8px !important; }
+
+/* #149 drag bar under the notebooks list */
+.notes-nb-resize { height: 12px; margin: 2px 0 2px; display: flex; align-items: center; justify-content: center; cursor: ns-resize; touch-action: none; user-select: none; border-radius: 6px; }
+.notes-nb-resize span { width: 36px; height: 4px; border-radius: 3px; background: var(--hair, var(--border-color)); transition: background .15s, width .15s; }
+.notes-nb-resize:hover span, .notes-nb-resize.dragging span { background: var(--ink-3, var(--text-muted)); width: 48px; }
+/* #149 look B: section titles are plain titles (no fold) */
+html.beta-rail details.details-section > summary { cursor: default; }
+html.beta-rail details.details-section > summary [data-i18n="common.clickToExpand"] { display: none !important; }

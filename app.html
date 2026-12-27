@@ -20,7 +20,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <!-- fonts load without blocking the first paint -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261227e">
+    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261227g">
     <!-- MP3 encoder for voice notes (smaller files). If it fails to load, voice notes are saved as WAV like before. -->
     <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js" defer></script>
     <!-- Paddle (payments) - loads in the background, never blocks the app -->
@@ -875,6 +875,7 @@
                         <div class="notes-notebooks-block">
                             <div class="notes-block-label" data-i18n="notes.notebooksLabel">Notebooks</div>
                             <div class="notes-notebooks-list" id="notes-notebooks-list"></div>
+                            <div class="notes-nb-resize" id="notes-nb-resize" title="Arrastra para ver más o menos cuadernos (doble clic: ver todos)"><span></span></div>
                             <button type="button" class="notes-new-notebook-link" id="notes-new-notebook-btn" onclick="toggleNewNotebookInput()">+ <span data-i18n="notes.newNotebookHint">New notebook</span></button>
                             <div class="notes-combo-new-row" id="new-notebook-row" style="display:none;">
                                 <input type="text" id="new-notebook-input" class="notes-combo-input" placeholder="New notebook name..." data-i18n-placeholder="notes.newNotebookPlaceholder" onkeydown="if(event.key==='Enter') submitNewNotebook(); if(event.key==='Escape') toggleNewNotebookInput(false);">
@@ -1510,6 +1511,6 @@
 
     <!-- account system: loaded here (not in <head>) so the page can paint first -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="index15budgetingappjs.js?v=20261227e"></script>
+    <script src="index15budgetingappjs.js?v=20261227g"></script>
 </body>
 </html>
