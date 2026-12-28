@@ -1531,7 +1531,7 @@ function handleMobileCategorySelect(value) {
 // #129 Nabu's own category picker (replaces the browser's plain list):
 // colored squares, type to filter, ↑/↓ + Enter, "+ Create", delete or hide
 // a category with the trash icon, and "Manage categories" at the bottom.
-const CAT_PICKER_SEL = '.live-timer-category-input-el, #pcp-cat, #goal-category, .category-combo-input';
+const CAT_PICKER_SEL = '.live-timer-category-input-el, #pcp-cat, #pci-cat, #goal-category, .category-combo-input';
 const catPick = { input: null, el: null, idx: -1, items: [] };
 function hiddenPickerCats() { try { return JSON.parse(localStorage.getItem('nabuHiddenCats') || '[]'); } catch (_) { return []; } }
 function setHiddenPickerCats(a) { try { localStorage.setItem('nabuHiddenCats', JSON.stringify(a)); } catch (_) {} }
@@ -4215,6 +4215,9 @@ function updatePlannerChronoBtn() {
     const es = typeof currentLang !== 'undefined' && currentLang === 'es';
     const st = plannerChronoElapsed();
     const esc = v => String(v || '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+    const wrap = document.getElementById('planner-chrono-wrap'); if (wrap) wrap.classList.toggle('pcw-idle', !st); // #181
+    const pc = document.getElementById('pci-cat'), pd = document.getElementById('pci-desc'), ps = document.getElementById('pci-start');
+    if (pc) { pc.placeholder = es ? 'Categoría' : 'Category'; pd.placeholder = es ? 'Descripción (opcional)' : 'Description (optional)'; const t = '▶ ' + (es ? 'Empezar' : 'Start'); if (ps.textContent !== t) ps.textContent = t; }
     if (!st) { btn.classList.remove('on', 'paused'); btn.innerHTML = `<span class="pcb-play">▶</span>${es ? 'Cronómetro' : 'Chronometer'}`; return; }
     btn.classList.add('on'); btn.classList.toggle('paused', !st.running);
     btn.innerHTML = `<span class="pcb-dot"></span><span class="pcb-cat">${esc(st.b.category)}</span><span class="pcb-time">${timeToString(st.ms).slice(0, 8)}</span>`;
@@ -16322,4 +16325,21 @@ function renderTimerSessions() {
     };
     new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['class'] });
     sync();
+})();
+
+// #181 laptop: the always-visible Start form in the Plan header
+function startPlannerChronoInline() {
+    const c = document.getElementById('pci-cat'), d = document.getElementById('pci-desc');
+    const now = new Date();
+    if (beginLiveTimer(formatDateKey(now), now.getHours(), now.getMinutes(), (c.value || '').trim() || 'General', (d.value || '').trim())) { c.value = ''; d.value = ''; if (typeof closeCatPicker === 'function') closeCatPicker(); }
+    updatePlannerChronoBtn();
+}
+(function setupPlannerChronoInline() {
+    const f = document.getElementById('planner-chrono-inline'); if (!f) return;
+    const c = document.getElementById('pci-cat'), d = document.getElementById('pci-desc');
+    f.addEventListener('keydown', e => { if (e.key === ' ' && e.target.matches('input')) e.stopPropagation(); if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); startPlannerChronoInline(); } });
+    f.addEventListener('keyup', e => { if (e.key === ' ' && e.target.matches('input')) { e.preventDefault(); e.stopPropagation(); } });
+    c.addEventListener('change', () => setTimeout(() => d.focus(), 0));
+    d.addEventListener('focus', () => { if (typeof closeCatPicker === 'function') closeCatPicker(); });
+    updatePlannerChronoBtn();
 })();
