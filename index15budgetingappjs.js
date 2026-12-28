@@ -12160,6 +12160,7 @@ function setMobileSection(section) {
         currentMobileSection = section;
         localStorage.setItem(MOBILE_NAV_STORAGE_KEY, section);
     }
+    document.documentElement.dataset.msec = currentMobileSection; // #177
     if (!isMobileNavViewport()) return;
 
     document.querySelectorAll('[data-mobile-section]').forEach(el => {

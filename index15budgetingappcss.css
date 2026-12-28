@@ -8401,7 +8401,7 @@ html.beta-rail .hb-today { display: none !important; }
 .hbd.fut { opacity: .55; background: transparent; }
 
 /* #168 Look B: big, calm chronometer time (31:46 - no hundredths, hours only when needed). Buttons and switch unchanged. */
-html.beta-rail #stopwatch-display .sw-cs, html.beta-rail #stopwatch-display .sw-h.sw-zero { display: none; }
+@media (min-width: 769px) { html.beta-rail #stopwatch-display .sw-cs, html.beta-rail #stopwatch-display .sw-h.sw-zero { display: none; } } /* #177 phone keeps 00:00:00.00 */
 @media (min-width: 769px) {
   html.beta-rail #timer-page-top #stopwatch-display { font-size: clamp(4.5rem, 7.5vw, 6.5rem) !important; font-weight: 200 !important; letter-spacing: -.03em; line-height: 1.05; margin: 10px 0 18px !important; padding: 0 !important; }
 }
@@ -8490,3 +8490,24 @@ html.light-theme body.calendar-locked .cal-locked-pill { background: rgba(255,15
 body.calendar-locked #mobile-global-undo.mgu-collapsed #mgu-handle { color: transparent; position: relative; }
 body.calendar-locked #mobile-global-undo.mgu-collapsed #mgu-handle::after { content: ''; position: absolute; inset: 0; margin: auto; width: 14px; height: 14px; background: #b25000; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='11' width='14' height='10' rx='2'/%3E%3Cpath d='M8 11V7a4 4 0 0 1 8 0v4'/%3E%3C/svg%3E") center/contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='11' width='14' height='10' rx='2'/%3E%3Cpath d='M8 11V7a4 4 0 0 1 8 0v4'/%3E%3C/svg%3E") center/contain no-repeat; }
 @media (max-width: 768px) { body.calendar-locked .cal-locked-pill { font-size: .6rem; padding: 2px 7px 2px 6px; margin-left: 8px; } body.calendar-locked .cal-locked-pill svg { width: 10px; height: 10px; } }
+
+/* #177 phone polish */
+@media (max-width: 768px) {
+  /* Log: entries stack (date + hours on top, category + text under) so nothing is cut */
+  .dj-line { grid-template-columns: 1fr auto; grid-template-areas: "date h" "cat cat" "text text"; gap: 2px 10px; padding: 10px 2px; }
+  .dj-line-date { grid-area: date; }
+  .dj-line-h { grid-area: h; text-align: right; }
+  .dj-line .dj-cat { grid-area: cat; }
+  .dj-line-text { grid-area: text; overflow-wrap: anywhere; }
+  /* Timer page: smaller header and no repeated title, so the Today calendar shows more hours */
+  html.beta-rail[data-msec="timer"] .header-title { transform: scale(.62); transform-origin: center; margin-top: -12px !important; margin-bottom: -12px !important; }
+  html.beta-rail #timer-page-top .card.stopwatch > h2 { display: none !important; }
+  html.beta-rail #timer-page-top .stopwatch-link-toggle-row { margin-top: 2px !important; }
+  html.beta-rail #timer-page-flex-wrap { gap: 8px !important; }
+  /* Today calendar: one frame only, hours only on the left in the normal font */
+  html.beta-rail #today-strip-section .today-strip-grid { border: none !important; border-radius: 0 !important; margin: 0 !important; max-width: none !important; }
+  html.beta-rail #today-strip-time-col-right { display: none !important; }
+  html.beta-rail #today-strip-time-col { border: none !important; }
+  html.beta-rail #today-strip-time-col .time-slot-label { width: 44px; text-align: right; padding: 0 8px 0 0 !important; box-sizing: border-box; font-family: inherit !important; font-size: .66rem !important; color: var(--ink-3, var(--text-muted)); border: none !important; background: none !important; }
+  html.beta-rail #today-strip-section > .details-content { padding-left: 6px !important; padding-right: 10px !important; }
+}
