@@ -8565,3 +8565,14 @@ body.calendar-locked #mobile-global-undo.mgu-collapsed #mgu-handle::after { cont
 .dj-line .dj-text.dj-line-text { margin: 0; padding: 2px 6px; margin-left: -6px; border-radius: 5px; cursor: text; min-height: 0; line-height: 1.4; font-size: .86rem; }
 .dj-line .dj-text.dj-line-text:hover { background: var(--hover, rgba(127,127,127,.08)); }
 .dj-line .dj-text.dj-line-text.dj-editing { background: var(--card-bg); box-shadow: 0 0 0 1.5px var(--accent, #3d5a4c); }
+
+/* #184 laptop: all chronometer controls sit inside one gray group, like Week / Month / Year */
+@media (min-width: 769px) {
+  html.beta-rail #planner-chrono-wrap { background: var(--mac-fill, rgba(120,120,128,.12)); border-radius: 9px; padding: 2px; gap: 2px !important; display: inline-flex; align-items: center; }
+  html.beta-rail #planner-chrono-wrap .pci { gap: 2px !important; }
+  html.beta-rail #planner-chrono-wrap .pci-run { gap: 2px !important; }
+  html.beta-rail #planner-chrono-wrap .pci input { border: none !important; border-radius: 7px !important; height: 28px !important; background: var(--card-bg) !important; }
+  html.beta-rail #planner-chrono-wrap #planner-chrono-btn { background: transparent !important; border: none !important; box-shadow: none !important; height: 28px; padding: 0 10px !important; }
+  html.beta-rail #planner-chrono-wrap .pci-run button, html.beta-rail #planner-chrono-wrap .pci .pcp-start { height: 28px !important; border: none !important; border-radius: 7px !important; }
+  html.beta-rail #planner-chrono-wrap .pci-run .pcp-sec { background: var(--card-bg) !important; box-shadow: 0 1px 3px rgba(0,0,0,.12) !important; }
+}
