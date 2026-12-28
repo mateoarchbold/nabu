@@ -8551,3 +8551,12 @@ body.calendar-locked #mobile-global-undo.mgu-collapsed #mgu-handle::after { cont
   html.beta-rail #pci-cat { width: 140px; } html.beta-rail #pci-desc { width: 190px; }
   html.beta-rail .pci .pcp-start { height: 30px; border-radius: 6px; padding: 0 12px; font: inherit; font-size: .78rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
 }
+
+/* #182 laptop: Pause and Finish beside the running chip in the Plan header */
+.pci-run { display: none; }
+@media (min-width: 769px) {
+  html.beta-rail #planner-chrono-wrap:not(.pcw-idle) { display: flex; align-items: center; gap: 6px; }
+  html.beta-rail #planner-chrono-wrap:not(.pcw-idle) .pci-run { display: flex; gap: 6px; }
+  html.beta-rail .pci-run button { height: 30px; border-radius: 6px; padding: 0 12px; font: inherit; font-size: .78rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  html.beta-rail .pci-run .pcp-sec { background: var(--card-bg); border: 1px solid var(--hair, var(--border-color)); color: var(--ink, var(--text)); }
+}

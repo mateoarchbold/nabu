@@ -4218,6 +4218,8 @@ function updatePlannerChronoBtn() {
     const wrap = document.getElementById('planner-chrono-wrap'); if (wrap) wrap.classList.toggle('pcw-idle', !st); // #181
     const pc = document.getElementById('pci-cat'), pd = document.getElementById('pci-desc'), ps = document.getElementById('pci-start');
     if (pc) { pc.placeholder = es ? 'Categoría' : 'Category'; pd.placeholder = es ? 'Descripción (opcional)' : 'Description (optional)'; const t = '▶ ' + (es ? 'Empezar' : 'Start'); if (ps.textContent !== t) ps.textContent = t; }
+    const pp = document.getElementById('pci-pause'), pf = document.getElementById('pci-finish'); // #182 Pause / Finish next to the running chip (laptop)
+    if (pp && st) { const t1 = st.running ? (es ? '⏸ Pausar' : '⏸ Pause') : (es ? '▶ Seguir' : '▶ Resume'), t2 = '✓ ' + (es ? 'Terminar' : 'Finish'); if (pp.textContent !== t1) pp.textContent = t1; if (pf.textContent !== t2) pf.textContent = t2; }
     if (!st) { btn.classList.remove('on', 'paused'); btn.innerHTML = `<span class="pcb-play">▶</span>${es ? 'Cronómetro' : 'Chronometer'}`; return; }
     btn.classList.add('on'); btn.classList.toggle('paused', !st.running);
     btn.innerHTML = `<span class="pcb-dot"></span><span class="pcb-cat">${esc(st.b.category)}</span><span class="pcb-time">${timeToString(st.ms).slice(0, 8)}</span>`;
