@@ -8612,3 +8612,13 @@ html.beta-rail #planner-header-toggle-btn, html.beta-rail #planner-header-collap
   html.beta-rail #planner-section > summary > span:first-child > [data-i18n="section.planner"] { display: none !important; }
   html.beta-rail #planner-section .planner-short-title { display: inline; white-space: nowrap; }
 }
+
+/* #188 look B: ◀ Month / Today / Month ▶ in one strip like Week / Month / Year */
+html.beta-rail .wn-strip { display: inline-flex; align-items: center; background: var(--mac-fill, rgba(120,120,128,.12)); border-radius: 9px; padding: 2px; gap: 0; }
+html.beta-rail .wn-strip .week-nav-btn { border: none !important; background: transparent !important; box-shadow: none !important; border-radius: 7px !important; padding: 5px 12px !important; margin: 0 !important; color: var(--ink-2, var(--text)) !important; font-weight: 500 !important; }
+html.beta-rail .wn-strip .week-nav-btn:hover { background: var(--card-bg) !important; }
+html.beta-rail .wn-strip .week-nav-today-btn { background: var(--card-bg) !important; color: var(--ink, var(--text)) !important; font-weight: 600 !important; box-shadow: 0 1px 3px rgba(0,0,0,.12) !important; }
+/* the floating lock / save / undo bar never covers the last buttons: leave room under the page */
+@media (min-width: 769px) { html.beta-rail body { padding-bottom: 72px !important; } }
+/* #188 laptop Plan: no second Category / Description row - the header group does that */
+@media (min-width: 769px) { html.beta-rail #planner-section #live-timer-bar:has(> .live-timer-idle:not([style*="none"])) { display: none !important; } html.beta-rail #planner-section #live-timer-bar .live-timer-idle { display: none !important; } }
