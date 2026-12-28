@@ -8560,3 +8560,8 @@ body.calendar-locked #mobile-global-undo.mgu-collapsed #mgu-handle::after { cont
   html.beta-rail .pci-run button { height: 30px; border-radius: 6px; padding: 0 12px; font: inherit; font-size: .78rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
   html.beta-rail .pci-run .pcp-sec { background: var(--card-bg); border: 1px solid var(--hair, var(--border-color)); color: var(--ink, var(--text)); }
 }
+
+/* #183 descriptions in the "With description" list are editable on click */
+.dj-line .dj-text.dj-line-text { margin: 0; padding: 2px 6px; margin-left: -6px; border-radius: 5px; cursor: text; min-height: 0; line-height: 1.4; font-size: .86rem; }
+.dj-line .dj-text.dj-line-text:hover { background: var(--hover, rgba(127,127,127,.08)); }
+.dj-line .dj-text.dj-line-text.dj-editing { background: var(--card-bg); box-shadow: 0 0 0 1.5px var(--accent, #3d5a4c); }

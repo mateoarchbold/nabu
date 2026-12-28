@@ -2448,7 +2448,7 @@ function renderDayJournal() {
         const list = mode === 'text' ? shown.filter(x => (x.b.name || '').trim()) : shown;
         if (!list.length) html = `<div class="dj-empty">${es ? 'Ninguna actividad tiene descripción en este periodo.' : 'No activity has a description in this period.'}</div>`;
         else if (mode === 'text') {
-            html = `<div class="dj-textlist">${list.map(x => `<div class="dj-line"><span class="dj-line-date">${dayLabel(x.k)}</span><span class="dj-cat"><span class="pm-sq" style="--pc:${getCategoryColor(x.cat)}"></span>${esc(x.cat)}</span><span class="dj-line-text">${esc(x.b.name)}</span><span class="dj-line-h">${x.kind === 'other' ? '' : fmtSumHours(daySumHours(x.b))}</span></div>`).join('')}</div>`;
+            html = `<div class="dj-textlist">${list.map(x => `<div class="dj-line"><span class="dj-line-date">${dayLabel(x.k)}</span><span class="dj-cat"><span class="pm-sq" style="--pc:${getCategoryColor(x.cat)}"></span>${esc(x.cat)}</span><textarea class="dj-text dj-line-text" rows="1" readonly title="${es ? 'Toca para editar' : 'Click to edit'}" data-k="${x.k}" data-i="${x.i}">${esc(x.b.name)}</textarea><span class="dj-line-h">${x.kind === 'other' ? '' : fmtSumHours(daySumHours(x.b))}</span></div>`).join('')}</div>`;
         } else if (per === 'day') {
             const grp = (label, kind) => { const a = list.filter(x => x.kind === kind); return a.length ? `<div class="dj-group"><div class="dj-group-h">${label}<span>${a.length}</span></div>${a.map(row).join('')}</div>` : ''; };
             html = grp(es ? 'Hecho' : 'Done', 'done') + grp(es ? 'Planeado' : 'Planned', 'plan') + grp(es ? 'Sin horas' : 'No time', 'other');
@@ -2469,6 +2469,7 @@ function renderDayJournal() {
         grow(ta);
         ta.addEventListener('blur', () => { ta.readOnly = true; ta.classList.remove('dj-editing'); if (!ta.value.trim()) ta.classList.add('dj-text-empty'); });
         ta.addEventListener('input', () => grow(ta));
+        ta.addEventListener('click', () => { if (!ta.readOnly) return; ta.readOnly = false; ta.classList.remove('dj-text-empty'); ta.classList.add('dj-editing'); grow(ta); ta.focus(); }); // #183 click the text to edit it
         ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ta.blur(); } });
         ta.addEventListener('change', () => {
             const b = (timeData[ta.dataset.k] || [])[+ta.dataset.i];
