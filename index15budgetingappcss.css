@@ -8677,3 +8677,4 @@ html.light-theme.beta-rail.cal-style-new .matrix-day-col .visual-block.projected
 /* #192 try without the left strip (solid / dashed) */
 html.beta-rail.cal-style-new .matrix-day-col .visual-block.actual, html.beta-rail.cal-style-new .matrix-day-col .visual-block.live-timer-block,
 html.beta-rail.cal-style-new .matrix-day-col .visual-block.projected, html.beta-rail.cal-style-new .matrix-day-col .visual-block.planned { border-left: none !important; }
+@media (min-width: 769px) { html.beta-rail #planner-chrono-wrap #pci-cat, html.beta-rail #planner-chrono-wrap #pci-desc { width: 165px !important; } } /* #194 same width */
