@@ -4169,7 +4169,7 @@ function buildDaySummaryEl(dateKey) {
     el.className = 'mx-sum';
     const totals = {};
     (Array.isArray(dateKey) ? dateKey : [dateKey]).flatMap(k => timeData[k] || []).forEach(b => {
-        if ((b.type || 'actual') !== 'actual' || pfSkip(b)) return;
+        if ((b.type || 'actual') !== 'actual') return; // #185 totals keep every category even while filtering
         const h = daySumHours(b);
         if (h < 1 / 60) return;
         const c = b.category || 'General', k = c.toLowerCase();
@@ -4182,7 +4182,7 @@ function buildDaySummaryEl(dateKey) {
     // #103 just the category pills (same style as the day's activity list) + total
     const pills = rows.map(r => {
         const col = getCategoryColor(r.c);
-        return `<div class="category-day-total-pill mx-sum-pill" data-cat="${esc(r.c)}" style="border-color:${col};" title="${esc(r.c)} · ${fmtSumHours(r.h)}"><span class="mx-sum-pill-name" style="color:${col};">${esc(r.c)}</span><span class="mx-sum-pill-sep">&nbsp;·&nbsp;</span><span class="mx-sum-pill-h">${fmtSumHours(r.h)}</span></div>`;
+        return `<div class="category-day-total-pill mx-sum-pill${plannerFocusCat ? (String(r.c).toLowerCase() === plannerFocusCat ? ' pf-sel' : ' pf-dim') : ''}" data-cat="${esc(r.c)}" style="border-color:${col};" title="${esc(r.c)} · ${fmtSumHours(r.h)}"><span class="mx-sum-pill-name" style="color:${col};">${esc(r.c)}</span><span class="mx-sum-pill-sep">&nbsp;·&nbsp;</span><span class="mx-sum-pill-h">${fmtSumHours(r.h)}</span></div>`;
     }).join('');
     el.innerHTML = `<div class="mx-sum-pills">${pills}</div><div class="mx-sum-total">${fmtSumHours(total)}</div>`;
     return el;

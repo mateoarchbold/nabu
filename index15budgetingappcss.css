@@ -8576,3 +8576,18 @@ body.calendar-locked #mobile-global-undo.mgu-collapsed #mgu-handle::after { cont
   html.beta-rail #planner-chrono-wrap .pci-run button, html.beta-rail #planner-chrono-wrap .pci .pcp-start { height: 28px !important; border: none !important; border-radius: 7px !important; }
   html.beta-rail #planner-chrono-wrap .pci-run .pcp-sec { background: var(--card-bg) !important; box-shadow: 0 1px 3px rgba(0,0,0,.12) !important; }
 }
+
+/* #185 filtered category is marked in the totals, the others stay (faded) */
+.mx-sum-pill.pf-sel { box-shadow: 0 0 0 1.5px currentColor, 0 0 0 1.5px var(--pfc, transparent); border-width: 2px !important; background: color-mix(in srgb, var(--card-bg, #fff) 85%, #000 0%) !important; font-weight: 700; }
+.mx-sum-pill.pf-sel .mx-sum-pill-name::before { content: '✓ '; }
+.mx-sum-pill.pf-dim { opacity: .45; }
+.mx-sum-pill.pf-dim:hover { opacity: .8; }
+/* laptop: Filter moves next to Wide */
+@media (min-width: 769px) {
+  html.beta-rail #planner-section > summary > div > #planner-chrono-wrap { order: 1 !important; }
+  html.beta-rail #planner-section > summary > div > #planner-view-switch { order: 2 !important; }
+  html.beta-rail #planner-section > summary > div > #planner-filter-wrap { order: 3 !important; }
+  html.beta-rail #planner-section > summary > div > #planner-width-btn { order: 4 !important; }
+  html.beta-rail #planner-section > summary > div > .backlog-toggle-btn { order: 5 !important; }
+  html.beta-rail #planner-section > summary > div > small { order: 6 !important; }
+}
