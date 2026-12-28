@@ -4321,7 +4321,8 @@ function updatePlannerFilterBtn() {
     const es = typeof currentLang !== 'undefined' && currentLang === 'es';
     const esc = v => String(v).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
     const icon = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>';
-    if (!plannerFocusCat) { btn.classList.remove('on'); btn.style.removeProperty('--pfc'); btn.innerHTML = `${icon}<span>${es ? 'Filtrar' : 'Filter'}</span>`; btn.title = es ? 'Ver solo una categoría' : 'Show only one category'; return; }
+    const plTxt = typeof activePlaneFilter !== 'undefined' && activePlaneFilter !== 'all' ? (activePlaneFilter === 'actual' ? (es ? 'Hecho' : 'Completed') : (es ? 'Planeado' : 'Planned')) : ''; // #186
+    if (!plannerFocusCat) { btn.classList.toggle('pf-plane-on', !!plTxt); btn.classList.remove('on'); btn.style.removeProperty('--pfc'); btn.innerHTML = `${icon}<span>${plTxt || (es ? 'Filtrar' : 'Filter')}</span>`; btn.title = es ? 'Ver solo una categoría' : 'Show only one category'; return; }
     btn.classList.add('on'); btn.style.setProperty('--pfc', getCategoryColor(plannerFocusCat));
     btn.innerHTML = `<span class="pfb-dot"></span><span class="pfb-name">${esc(plannerFocusCat)}</span><span class="pfb-x" title="${es ? 'Quitar filtro' : 'Clear filter'}">✕</span>`;
     btn.title = es ? 'Cambiar categoría' : 'Change category';
@@ -4333,7 +4334,15 @@ function togglePlannerFilterPop(e) {
     if (!pop) return;
     if (pop.style.display !== 'none') { closePlannerFilterPop(); return; }
     const es = typeof currentLang !== 'undefined' && currentLang === 'es';
-    pop.innerHTML = `<input type="text" id="pf-search" placeholder="${es ? 'Buscar categoría' : 'Search category'}" autocomplete="off"><div class="pf-list" id="pf-list"></div>`;
+    // #186 everything from the old "Filters & Categories" bar lives here now
+    const pl = typeof activePlaneFilter !== 'undefined' ? activePlaneFilter : 'all';
+    const segBtn = (v, t) => `<button type="button" data-p="${v}" class="${pl === v ? 'active' : ''}">${t}</button>`;
+    pop.innerHTML = `<div class="pf-label">${es ? 'Mostrar' : 'Show'}</div><div class="pf-seg">${segBtn('all', es ? 'Todo' : 'All')}${segBtn('projected', es ? 'Planeado' : 'Planned')}${segBtn('actual', es ? 'Hecho' : 'Completed')}</div>
+        <div class="pf-label">${es ? 'Categoría' : 'Category'}</div><input type="text" id="pf-search" placeholder="${es ? 'Buscar categoría' : 'Search category'}" autocomplete="off"><div class="pf-list" id="pf-list"></div>
+        <button type="button" class="pf-manage">${es ? 'Administrar categorías…' : 'Manage categories…'}</button>`;
+    pop.querySelector('.pf-seg').addEventListener('click', ev => { const b = ev.target.closest('button[data-p]'); if (!b) return; setPlaneFilter(b.dataset.p); pop.querySelectorAll('.pf-seg button').forEach(x => x.classList.toggle('active', x === b)); updatePlannerFilterBtn(); });
+    const input0 = pop.querySelector('#pf-search'); input0.addEventListener('keydown', ev => { if (ev.key === ' ') ev.stopPropagation(); }); input0.addEventListener('keyup', ev => { if (ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); } });
+    pop.querySelector('.pf-manage').addEventListener('click', () => { closePlannerFilterPop(); if (typeof openCategoryManageModal === 'function') openCategoryManageModal(); });
     pop.style.display = '';
     const input = pop.querySelector('#pf-search');
     const draw = () => {
