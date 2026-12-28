@@ -8673,3 +8673,6 @@ html.beta-rail .matrix-day-col .visual-block.planned {
 }
 html.light-theme.beta-rail .matrix-day-col .visual-block.actual, html.light-theme.beta-rail .matrix-day-col .visual-block.live-timer-block { background: var(--block-color, #8e8e93) !important; color: #fff !important; }
 html.light-theme.beta-rail .matrix-day-col .visual-block.projected, html.light-theme.beta-rail .matrix-day-col .visual-block.planned { background: color-mix(in srgb, var(--block-color, #8e8e93) 24%, var(--card-bg, #1c1c1e)) !important; color: color-mix(in srgb, var(--block-color, #8e8e93) 45%, #fff) !important; }
+/* #192 try without the left strip (solid / dashed) */
+html.beta-rail .matrix-day-col .visual-block.actual, html.beta-rail .matrix-day-col .visual-block.live-timer-block,
+html.beta-rail .matrix-day-col .visual-block.projected, html.beta-rail .matrix-day-col .visual-block.planned { border-left: none !important; }
