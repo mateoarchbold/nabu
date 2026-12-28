@@ -16356,3 +16356,8 @@ function startPlannerChronoInline() {
     d.addEventListener('focus', () => { if (typeof closeCatPicker === 'function') closeCatPicker(); });
     updatePlannerChronoBtn();
 })();
+
+// #193 the strong/soft calendar block style (#190-#192) is kept but switched off.
+// Turn it on again with setCalStyleNew(true) (remembered on this device).
+function setCalStyleNew(on) { try { localStorage.setItem('nabuCalStyleNew', on ? '1' : '0'); } catch (_) {} document.documentElement.classList.toggle('cal-style-new', !!on); }
+(function () { let on = false; try { on = localStorage.getItem('nabuCalStyleNew') === '1'; } catch (_) {} document.documentElement.classList.toggle('cal-style-new', on); })();
