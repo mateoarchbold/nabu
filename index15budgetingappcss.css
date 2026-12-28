@@ -8634,3 +8634,25 @@ html.beta-rail .wn-strip .week-nav-today-btn { background: var(--card-bg) !impor
 .hb-today-row.hb-today-rest { color: var(--ink-3, var(--text-muted)); background: transparent !important; border: 1px dashed var(--hair, var(--border-color)); }
 .hb-hcard > .hb-stats { margin-top: auto; }
 .hb-hcard > .hb-today-row { min-height: 44px; box-sizing: border-box; }
+
+/* #190 look B calendars (Today + Plan): done = pastel fill with a solid color strip,
+   planned = no fill, dashed outline in the category color ("empty = to do, full = done") */
+html.beta-rail .matrix-day-col .visual-block.actual,
+html.beta-rail .matrix-day-col .visual-block.live-timer-block {
+  background: color-mix(in srgb, var(--block-color, #8e8e93) 32%, var(--card-bg, #fff)) !important;
+  color: color-mix(in srgb, var(--block-color, #8e8e93) 55%, #000) !important;
+  border: none !important; border-left: 4px solid var(--block-color, #8e8e93) !important;
+  box-shadow: 0 1px 2px rgba(0,0,0,.06) !important; text-shadow: none !important; opacity: 1 !important;
+}
+html.beta-rail .matrix-day-col .visual-block.projected,
+html.beta-rail .matrix-day-col .visual-block.planned {
+  background: var(--card-bg, #fff) !important;
+  color: color-mix(in srgb, var(--block-color, #8e8e93) 75%, #555) !important;
+  border: 1.5px dashed color-mix(in srgb, var(--block-color, #8e8e93) 80%, transparent) !important;
+  box-shadow: none !important; text-shadow: none !important; opacity: 1 !important;
+}
+html.beta-rail .matrix-day-col .visual-block.actual *, html.beta-rail .matrix-day-col .visual-block.projected *, html.beta-rail .matrix-day-col .visual-block.planned * { color: inherit !important; text-shadow: none !important; }
+html.light-theme.beta-rail .matrix-day-col .visual-block.actual, html.light-theme.beta-rail .matrix-day-col .visual-block.live-timer-block {
+  background: color-mix(in srgb, var(--block-color, #8e8e93) 38%, var(--card-bg, #1c1c1e)) !important; color: color-mix(in srgb, var(--block-color, #8e8e93) 35%, #fff) !important; }
+html.light-theme.beta-rail .matrix-day-col .visual-block.projected, html.light-theme.beta-rail .matrix-day-col .visual-block.planned {
+  background: transparent !important; color: color-mix(in srgb, var(--block-color, #8e8e93) 60%, #fff) !important; }
