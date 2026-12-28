@@ -4232,10 +4232,15 @@ function togglePlannerChronoPop() {
             <button type="button" class="pcp-start" onclick="startPlannerChrono()">▶ ${es ? 'Empezar' : 'Start'}</button></div>
             <input type="text" id="pcp-desc" placeholder="${es ? 'Descripción (opcional)' : 'Description (optional)'}" autocomplete="off">`;
         pop.style.display = '';
-        const cat = pop.querySelector('#pcp-cat'); cat.focus();
+        const cat = pop.querySelector('#pcp-cat'); // #180 no auto-focus: the category list opens only when you tap the box
         // #130 after choosing a category, jump to the description so the picker closes and Start stays in view
         cat.addEventListener('change', () => { const d = pop.querySelector('#pcp-desc'); if (d) setTimeout(() => d.focus(), 0); });
         pop.querySelectorAll('input').forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Enter') startPlannerChrono(); if (e.key === 'Escape') closePlannerChronoPop(); }));
+        // #180 the popup sits inside the calendar's <summary>: a space typed in a box must not
+        // reach it, or the browser treats it as a click and the popup closes
+        pop.querySelector('#pcp-desc').addEventListener('focus', () => { if (typeof closeCatPicker === 'function') closeCatPicker(); });
+        pop.addEventListener('keydown', e => { if (e.key === ' ' && e.target.matches('input, textarea')) e.stopPropagation(); });
+        pop.addEventListener('keyup', e => { if (e.key === ' ' && e.target.matches('input, textarea')) { e.preventDefault(); e.stopPropagation(); } });
     } else {
         pop.innerHTML = `<div class="pcp-title">${es ? 'En curso' : 'Running'}: ${String(st.b.category || '').replace(/[&<>"]/g, '')}</div>
             <div class="pcp-row"><button type="button" class="pcp-sec" onclick="pauseResumeLiveTimer(); closePlannerChronoPop(); updatePlannerChronoBtn();">${st.running ? (es ? '⏸ Pausar' : '⏸ Pause') : (es ? '▶ Seguir' : '▶ Resume')}</button>
