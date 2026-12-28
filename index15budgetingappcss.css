@@ -8506,10 +8506,10 @@ body.calendar-locked #mobile-global-undo.mgu-collapsed #mgu-handle::after { cont
   html.beta-rail #timer-page-flex-wrap { gap: 8px !important; }
   /* Today calendar: one frame only, hours only on the left in the normal font */
   html.beta-rail #today-strip-section .today-strip-grid { border: none !important; border-radius: 0 !important; margin: 0 !important; max-width: none !important; }
-  html.beta-rail #today-strip-time-col-right { display: none !important; }
-  html.beta-rail #today-strip-time-col { border: none !important; }
+  html.beta-rail #today-strip-time-col, html.beta-rail #today-strip-time-col-right { border: none !important; }
+  html.beta-rail #today-strip-time-col-right .time-slot-label { width: 44px; text-align: left; padding: 0 0 0 8px !important; box-sizing: border-box; font-family: inherit !important; font-size: .66rem !important; color: var(--ink-3, var(--text-muted)); border: none !important; background: none !important; }
   html.beta-rail #today-strip-time-col .time-slot-label { width: 44px; text-align: right; padding: 0 8px 0 0 !important; box-sizing: border-box; font-family: inherit !important; font-size: .66rem !important; color: var(--ink-3, var(--text-muted)); border: none !important; background: none !important; }
-  html.beta-rail #today-strip-section > .details-content { padding-left: 6px !important; padding-right: 10px !important; }
+  html.beta-rail #today-strip-section > .details-content { padding-left: 6px !important; padding-right: 6px !important; }
 }
 
 /* #178 phone Plan header (look B): short title + Locked on one line,
@@ -8532,4 +8532,12 @@ body.calendar-locked #mobile-global-undo.mgu-collapsed #mgu-handle::after { cont
   html.beta-rail #planner-section .backlog-toggle-btn .section-icon { margin-right: 0 !important; width: 15px; height: 15px; }
   html.beta-rail #planner-chrono-pop { left: 0 !important; right: auto !important; width: calc(300% + 16px) !important; max-width: none !important; box-sizing: border-box; }
   html.beta-rail #planner-filter-pop { left: calc(-100% - 8px) !important; right: auto !important; width: calc(300% + 16px) !important; max-width: none !important; box-sizing: border-box; }
+}
+
+/* #179 no "Locked" word (the lock on the side tab is enough); Log uses the phone width */
+.cal-locked-pill, body.calendar-locked .cal-locked-pill { display: none !important; }
+@media (max-width: 768px) {
+  #summary-section > .details-content { padding-left: 10px !important; padding-right: 10px !important; }
+  #summary-section #day-schedule-card { border: none !important; box-shadow: none !important; padding: 8px 4px !important; background: transparent !important; }
+  #summary-section .dj-pills-wrap { padding-left: 12px !important; padding-right: 12px !important; }
 }
