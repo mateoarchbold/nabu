@@ -8622,3 +8622,15 @@ html.beta-rail .wn-strip .week-nav-today-btn { background: var(--card-bg) !impor
 @media (min-width: 769px) { html.beta-rail body { padding-bottom: 72px !important; } }
 /* #188 laptop Plan: no second Category / Description row - the header group does that */
 @media (min-width: 769px) { html.beta-rail #planner-section #live-timer-bar:has(> .live-timer-idle:not([style*="none"])) { display: none !important; } html.beta-rail #planner-section #live-timer-bar .live-timer-idle { display: none !important; } }
+
+/* #189 every habit card is the same size, whatever the name or description length */
+#habits-board { align-items: stretch; }
+.hb-hcard { display: flex; flex-direction: column; }
+.hb-hcard > .hb-hh { height: 76px; box-sizing: border-box; overflow: hidden; }
+.hb-hcard .hb-hmeta { min-width: 0; }
+.hb-hcard .hb-hmeta > b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.25; }
+.hb-hcard .hb-hmeta > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hb-hcard > .hb-hlv { min-height: 38px; }
+.hb-today-row.hb-today-rest { color: var(--ink-3, var(--text-muted)); background: transparent !important; border: 1px dashed var(--hair, var(--border-color)); }
+.hb-hcard > .hb-stats { margin-top: auto; }
+.hb-hcard > .hb-today-row { min-height: 44px; box-sizing: border-box; }
