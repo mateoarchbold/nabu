@@ -4217,6 +4217,7 @@ function updatePlannerChronoBtn() {
     const st = plannerChronoElapsed();
     const esc = v => String(v || '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
     const wrap = document.getElementById('planner-chrono-wrap'); if (wrap) wrap.classList.toggle('pcw-idle', !st); // #181
+    const pl = document.getElementById('pci-label'); if (pl) { const t = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M10 2h4M12 2v3"/></svg><span>' + (es ? 'Cronómetro' : 'Chronometer') + '</span>'; if (pl.innerHTML !== t) pl.innerHTML = t; } // #187
     const pc = document.getElementById('pci-cat'), pd = document.getElementById('pci-desc'), ps = document.getElementById('pci-start');
     if (pc) { pc.placeholder = es ? 'Categoría' : 'Category'; pd.placeholder = es ? 'Descripción (opcional)' : 'Description (optional)'; const t = '▶ ' + (es ? 'Empezar' : 'Start'); if (ps.textContent !== t) ps.textContent = t; }
     const pp = document.getElementById('pci-pause'), pf = document.getElementById('pci-finish'); // #182 Pause / Finish next to the running chip (laptop)

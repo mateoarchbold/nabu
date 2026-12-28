@@ -8601,3 +8601,14 @@ html.beta-rail #planner-header-toggle-btn, html.beta-rail #planner-header-collap
 .pf-manage { border: none; border-top: 1px solid var(--hair, var(--border-color)); background: none; text-align: left; padding: 9px 4px 2px; font: inherit; font-size: .78rem; color: var(--ink-2, var(--text)); cursor: pointer; }
 .pf-manage:hover { color: var(--accent); }
 .planner-filter-btn.pf-plane-on { box-shadow: inset 0 0 0 1.5px var(--accent, #3d5a4c) !important; }
+
+/* #187 laptop: "Chronometer" label at the start of the chronometer group */
+.pci-label { display: none; }
+@media (min-width: 769px) {
+  html.beta-rail #planner-chrono-wrap .pci-label { display: inline-flex; align-items: center; gap: 5px; padding: 0 8px 0 7px; font-size: .74rem; font-weight: 600; color: var(--ink-2, var(--text-muted)); white-space: nowrap; }
+  html.beta-rail #planner-chrono-wrap .pci-label svg { width: 14px; height: 14px; }
+}
+@media (min-width: 769px) {
+  html.beta-rail #planner-section > summary > span:first-child > [data-i18n="section.planner"] { display: none !important; }
+  html.beta-rail #planner-section .planner-short-title { display: inline; white-space: nowrap; }
+}
