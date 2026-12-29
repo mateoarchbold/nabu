@@ -8733,3 +8733,12 @@ html.beta-rail body.calendar-locked #mobile-global-undo.mgu-collapsed #mgu-handl
 html.beta-rail body.calendar-locked #mobile-global-undo.mgu-collapsed #mgu-handle::after { width: 20px; height: 20px; background: #fff; }
 /* #203 Habits back inside the ☰ menu (no bottom tab), shown first so it is easy to find */
 @media (max-width: 768px) { html.beta-rail .header-actions > #habits-menu-btn { order: -1 !important; } }
+/* #204 Kanban on the phone: a clear full-width "+ Add task" button right under the fields (no floating circle with a gap) */
+@media (max-width: 768px) {
+  .board-add-fab.board-add-fab-top { width: 100%; height: 44px; border-radius: 12px; margin: 8px 0 14px; font-size: 1rem; font-weight: 600; box-shadow: none; gap: 6px; }
+  .board-add-fab.board-add-fab-top::after { content: 'Add task'; }
+  html[lang="es"] .board-add-fab.board-add-fab-top::after { content: 'Agregar tarea'; }
+  .board-quick-add { gap: 8px; }
+  .board-card-move-btn { min-width: 44px; min-height: 36px; }
+  .board-card-edit, .board-card-del { min-width: 34px; min-height: 34px; }
+}

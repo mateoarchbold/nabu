@@ -1546,6 +1546,7 @@ function openCatPicker(input, showAll) {
         const el = document.createElement('div');
         el.id = 'cat-picker'; el.className = 'cat-picker';
         el.addEventListener('mousedown', e => e.preventDefault()); // keep typing focus in the field
+        el.addEventListener('pointerdown', e => { if (e.target.closest('.cp-head')) { e.preventDefault(); const inp = catPick.input; closeCatPicker(); if (inp) inp.blur(); } }); // #204 tap the header to close (phone)
         el.addEventListener('click', e => {
             const del = e.target.closest('.cp-del');
             if (del) { e.stopPropagation(); catPickerDelete(del.dataset.c); return; }
@@ -1604,6 +1605,7 @@ function pickCatPicker(i) {
     const hidden = hiddenPickerCats(); if (hidden.includes(it.c)) setHiddenPickerCats(hidden.filter(x => x !== it.c));
     input.dispatchEvent(new Event('change', { bubbles: true }));
     closeCatPicker();
+    if (input.id === 'board-add-category') { const n = document.getElementById('board-add-name'); if (n) n.focus(); } // #204
 }
 function catPickerDelete(c) {
     const es = typeof currentLang !== 'undefined' && currentLang === 'es';
@@ -6073,6 +6075,7 @@ function addBoardItem() {
     const catInput = document.getElementById('board-add-category');
     const nameInput = document.getElementById('board-add-name');
     if (!catInput) return;
+    if (!catInput.value.trim() && !nameInput.value.trim()) { catInput.focus(); return; } // #204 don't add an empty 'general' card
 
     const category = catInput.value.trim() || 'general';
     const name = nameInput.value.trim();
@@ -16624,3 +16627,16 @@ async function shareMyWeek(idx) {
     if (typeof showSaveToast === 'function') showSaveToast(es ? '⬇ Imágenes guardadas' : '⬇ Images saved', false);
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMyWeek(); });
+
+// #204 Kanban on the phone: a tap anywhere outside the category list (and its
+// field) closes it, so it never gets stuck covering the Notes box.
+document.addEventListener('pointerdown', e => {
+    if (!catPick.input || !catPick.el || catPick.el.style.display === 'none') return;
+    if (catPick.el.contains(e.target) || e.target === catPick.input) return;
+    closeCatPicker();
+}, true);
+// Enter in the Kanban add form adds the card (category field: picks first, then adds on 2nd Enter)
+document.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || !e.target) return;
+    if (e.target.id === 'board-add-name') { e.preventDefault(); addBoardItem(); document.getElementById('board-add-category')?.focus(); }
+});
