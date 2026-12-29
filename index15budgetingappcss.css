@@ -8728,3 +8728,6 @@ html.beta-rail #tm-sessions { display: none !important; } /* #199 no "Today's se
 .mw-share { margin-left: auto; border: 0; border-radius: 12px; padding: 11px 20px; font: inherit; font-weight: 700; color: #2a2000; background: linear-gradient(90deg, #f5c84c, #e0a82e); cursor: pointer; }
 .mw-note { padding: 4px 18px 14px; font-size: .78rem; color: var(--text-muted, #8e8e93); }
 @media (max-width: 768px) { .mw-overlay { padding: 0; } .mw-box { border-radius: 0; max-height: 100vh; height: 100%; } .mw-cards { flex: 1; align-items: flex-start; } .mw-share { width: 100%; margin: 0; } }
+/* #201 locked side tab: easy to see - solid orange tab, bigger white lock */
+html.beta-rail body.calendar-locked #mobile-global-undo.mgu-collapsed #mgu-handle { width: 34px; height: 60px; background: #ff9500; border-color: #ff9500; box-shadow: 0 4px 14px rgba(255,149,0,.45); backdrop-filter: none; -webkit-backdrop-filter: none; }
+html.beta-rail body.calendar-locked #mobile-global-undo.mgu-collapsed #mgu-handle::after { width: 20px; height: 20px; background: #fff; }
