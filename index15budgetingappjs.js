@@ -16712,7 +16712,7 @@ function renderRailCal() {
     const es = typeof currentLang !== 'undefined' && currentLang === 'es';
     const y = currentDate.getFullYear(), mo = currentDate.getMonth();
     const name = t(`months.${mo}`);
-    const W = es ? ['D', 'L', 'M', 'M', 'J', 'V', 'S'] : ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+    const W = es ? ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'] : ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
     const first = new Date(y, mo, 1), start = new Date(first); start.setDate(1 - first.getDay());
     const todayK = formatDateKey(new Date());
     const sel = (selectedDateStr || todayK).split('-').map(Number), selD = new Date(sel[0], sel[1] - 1, sel[2]);
@@ -16729,6 +16729,6 @@ function renderRailCal() {
         d.setDate(d.getDate() + 1);
         if (i === 34 && d.getMonth() !== mo) break; // 5 rows are enough this month
     }
-    el.innerHTML = `<div class="rc-head"><b>${name.charAt(0).toUpperCase() + name.slice(1)} ${y}</b><span><button type="button" onclick="railCalShift(-1)" aria-label="Previous month">‹</button><button type="button" onclick="railCalShift(1)" aria-label="Next month">›</button></span></div>
+    el.innerHTML = `<div class="rc-head"><button type="button" class="rc-arr" onclick="railCalShift(-1)" aria-label="Previous month">◀</button><b>${name.charAt(0).toUpperCase() + name.slice(1)} ${y}</b><button type="button" class="rc-arr" onclick="railCalShift(1)" aria-label="Next month">▶</button></div>
         <div class="rc-grid">${W.map(w => `<i>${w}</i>`).join('')}${cells}</div>`;
 }
