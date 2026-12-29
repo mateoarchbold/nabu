@@ -8731,6 +8731,5 @@ html.beta-rail #tm-sessions { display: none !important; } /* #199 no "Today's se
 /* #201 locked side tab: easy to see - solid orange tab, bigger white lock */
 html.beta-rail body.calendar-locked #mobile-global-undo.mgu-collapsed #mgu-handle { width: 34px; height: 60px; background: #ff9500; border-color: #ff9500; box-shadow: 0 4px 14px rgba(255,149,0,.45); backdrop-filter: none; -webkit-backdrop-filter: none; }
 html.beta-rail body.calendar-locked #mobile-global-undo.mgu-collapsed #mgu-handle::after { width: 20px; height: 20px; background: #fff; }
-/* #202 Habits now has its own phone tab - drop the duplicate header button; 7 tabs fit */
-@media (max-width: 768px) { html.beta-rail .header-actions > #habits-menu-btn { display: none !important; } #mobile-bottom-nav .mobile-tab-label { font-size: 10.5px; white-space: nowrap; } }
-html:not(.beta-rail) #mobile-bottom-nav .mobile-tab-btn[data-section="habits"] { display: none; } /* #202 habits page is look B only */
+/* #203 Habits back inside the ☰ menu (no bottom tab), shown first so it is easy to find */
+@media (max-width: 768px) { html.beta-rail .header-actions > #habits-menu-btn { order: -1 !important; } }
