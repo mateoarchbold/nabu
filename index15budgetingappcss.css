@@ -8772,3 +8772,18 @@ html.beta-rail body.calendar-locked #mobile-global-undo.mgu-collapsed #mgu-handl
 .rc-l4.rc-today span { color: #fff; }
 .rc-sel span { outline: 2px solid var(--ink, #1c1c1e); outline-offset: 0; font-weight: 700; }
 @media (min-width: 769px) { html.beta-rail #summary-section .grid-3col { grid-template-columns: minmax(0, 860px) !important; } html.beta-rail #summary-section #day-schedule-card { width: auto !important; max-width: none !important; } }
+/* #210 mini calendar in Mac Calendar style: plain numbers, red filled circle for today,
+   gray circle for the selected day, and a tiny dot under days you logged time
+   (fainter = fewer hours, stronger = more) instead of colored bubbles */
+.rc-d { height: 28px; font-size: .72rem; font-weight: 500; }
+.rc-d span, .rc-l1 span, .rc-l2 span, .rc-l3 span, .rc-l4 span { background: none !important; color: inherit !important; box-shadow: none !important; outline: none !important; width: 22px; height: 22px; }
+.rc-d::after { content: ''; position: absolute; left: 50%; bottom: 0; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--ink-3, #8e8e93); opacity: 0; z-index: 1; }
+.rc-l1::after { opacity: .3; } .rc-l2::after { opacity: .5; } .rc-l3::after { opacity: .75; } .rc-l4::after { opacity: 1; background: var(--ink-2, #3a3a3c); }
+.rc-d.rc-out { opacity: 1; color: var(--ink-3, #b0b0b5); } .rc-d.rc-out::after { display: none; }
+.rc-d:hover span { background: var(--mac-fill, rgba(120,120,128,.12)) !important; }
+.rc-sel span { background: rgba(120,120,128,.22) !important; font-weight: 600; }
+.rc-today span { background: #ff3b30 !important; color: #fff !important; font-weight: 600; }
+.rc-d.rc-wk::before { inset: 2px 0 3px; background: rgba(120,120,128,.08); }
+html.light-theme .rc-d.rc-wk::before { background: rgba(255,255,255,.06); }
+.rc-head b { font-size: .8rem; font-weight: 700; }
+.rc-grid i { font-size: .6rem; font-weight: 500; }
