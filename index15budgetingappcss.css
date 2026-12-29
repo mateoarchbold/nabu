@@ -8752,3 +8752,6 @@ html.beta-rail body.calendar-locked #mobile-global-undo.mgu-collapsed #mgu-handl
 .visual-block.icr input, .visual-block.icr textarea, .visual-block.icr input:focus, .visual-block.icr textarea:focus { background: transparent !important; border: 0 !important; box-shadow: none !important; outline: 0 !important; border-radius: 0 !important; padding: 0 !important; min-height: 0 !important; height: auto; color: #fff !important; -webkit-appearance: none; appearance: none; }
 .visual-block.icr .icr-name { height: 1.2em !important; }
 html.beta-rail .details-content .visual-block.icr input.icr-cat, html.beta-rail .details-content .visual-block.icr input.icr-cat:focus { background: transparent !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; padding: 0 !important; }
+/* #207 the new block can be stretched immediately: a visible grab bar at its bottom edge */
+.visual-block.icr .icr-rs { position: absolute; left: 0; right: 0; bottom: 0; height: 10px; cursor: ns-resize; z-index: 2; touch-action: none; }
+.visual-block.icr .icr-rs::after { content: ''; position: absolute; left: 50%; bottom: 3px; width: 22px; height: 3px; margin-left: -11px; border-radius: 2px; background: rgba(255,255,255,.75); }

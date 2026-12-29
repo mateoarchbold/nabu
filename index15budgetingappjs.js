@@ -16675,17 +16675,28 @@ function openInlineCreate(dayCol, dateKey, h, m) {
     el.style.height = (st.dur / 60 * 40) + 'px';
     el.innerHTML = `<input class="visual-block-title icr-cat category-combo-input" placeholder="${es ? 'Actividad' : 'Activity'}" autocomplete="off">
         <textarea class="icr-name" rows="1" placeholder="${es ? 'Descripción' : 'Description'}"></textarea>
-        <div class="visual-block-time"></div>`;
+        <div class="visual-block-time"></div><div class="resize-handle icr-rs" title="Drag to change the length"></div>`;
     ICR.el = el; ICR.st = st; ICR.dayCol = dayCol;
     const cat = el.querySelector('.icr-cat'), name = el.querySelector('.icr-name');
     const paint = () => {
         el.querySelector('.visual-block-time').textContent = `${icrFmt(st.start)} to ${icrFmt(Math.min(st.start + st.dur, 1439))}`;
+        el.style.height = (st.dur / 60 * 40) + 'px';
         const c = cat.value.trim().toLowerCase(), col = c ? getCategoryColor(c) : '#8e8e93';
         el.style.backgroundColor = col; el.style.setProperty('--block-color', col); el.style.setProperty('--bk', col);
     };
     paint();
     ['mousedown', 'dblclick', 'click', 'dragstart'].forEach(ev => el.addEventListener(ev, e => e.stopPropagation()));
     cat.addEventListener('input', paint); cat.addEventListener('change', () => { paint(); setTimeout(() => name.focus(), 0); });
+    // #207 drag the bottom edge right away (description is optional) - 15-min steps
+    const rs = el.querySelector('.icr-rs');
+    rs.addEventListener('pointerdown', e => {
+        e.preventDefault(); e.stopPropagation();
+        const y0 = e.clientY, d0 = st.dur;
+        try { rs.setPointerCapture(e.pointerId); } catch (_) {}
+        const mv = ev => { st.dur = Math.max(15, Math.min(1439 - st.start, Math.round((d0 + (ev.clientY - y0) / 40 * 60) / 15) * 15)); paint(); };
+        const up = () => { rs.removeEventListener('pointermove', mv); rs.removeEventListener('pointerup', up); rs.removeEventListener('pointercancel', up); };
+        rs.addEventListener('pointermove', mv); rs.addEventListener('pointerup', up); rs.addEventListener('pointercancel', up);
+    });
     el.addEventListener('keydown', e => {
         if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (typeof closeCatPicker === 'function') closeCatPicker(); closeInlineCreate(); return; }
         if (e.key === 'Enter' && !e.shiftKey) {
