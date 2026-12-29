@@ -8937,3 +8937,28 @@ html.light-theme .mp-box.mp-c-plain { background: #2c2c2e; border-color: #48484a
   .mp-br { right: 8px; bottom: 8px; gap: 5px; } .mp-grp button { width: 30px; }
   .mp-nav { width: auto; left: 56px; right: 8px; }
 }
+/* #217 Maps full screen (laptop): side menu shrinks to icons, map fills the window */
+@media (min-width: 769px) {
+  html.beta-rail.mp-full[data-rsec="maps"] body { padding: 6px 6px 6px 62px !important; }
+  html.beta-rail.mp-full[data-rsec="maps"] #beta-rail { width: 56px !important; padding: 14px 6px !important; align-items: center; }
+  html.beta-rail.mp-full[data-rsec="maps"] #beta-rail .brl,
+  html.beta-rail.mp-full[data-rsec="maps"] #beta-rail .beta-rail-label,
+  html.beta-rail.mp-full[data-rsec="maps"] #beta-rail #rail-cal { display: none !important; }
+  html.beta-rail.mp-full[data-rsec="maps"] #beta-rail .beta-rail-logo { font-size: 0; padding: 4px 0 18px; justify-content: center; }
+  html.beta-rail.mp-full[data-rsec="maps"] #beta-rail .beta-rail-item { width: 40px; height: 36px; padding: 0 !important; justify-content: center; font-size: 0 !important; }
+  html.beta-rail.mp-full[data-rsec="maps"] #beta-rail .beta-rail-item > :not(.beta-rail-ic) { display: none !important; }
+  html.beta-rail.mp-full[data-rsec="maps"] #maps-section > summary { display: none !important; }
+  html.beta-rail.mp-full[data-rsec="maps"] #maps-section .details-content { padding: 0 !important; }
+  html.beta-rail.mp-full[data-rsec="maps"] .container { min-height: 0 !important; }
+  html.beta-rail.mp-full[data-rsec="maps"] .mp-app { height: calc(100vh - 14px); height: calc(100dvh - 14px); border: 0; border-radius: 10px; }
+  html.beta-rail.mp-full[data-rsec="maps"] #mobile-global-undo { display: none !important; }
+  html.beta-rail.mp-full[data-rsec="maps"] { overflow: hidden; }
+}
+.mp-fullbtn { display: none; }
+@media (min-width: 769px) { html.beta-rail .mp-fullbtn { display: grid; } }
+/* tools bar can be hidden / shown */
+.mp-lbar[hidden], .mp-lbar-open[hidden] { display: none !important; }
+.mp-lbar-close svg { width: 16px !important; height: 16px !important; opacity: .6; }
+.mp-lbar-open { position: absolute; left: 12px; top: 14px; z-index: 10; width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--hair, var(--border-color)); background: var(--card-bg, #fff); box-shadow: 0 4px 16px rgba(0,0,0,.08); color: var(--ink-2, #3a3a3c); cursor: pointer; display: grid; place-items: center; }
+.mp-lbar-open svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 768px) { .mp-lbar-open { left: 8px; top: 8px; } }

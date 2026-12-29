@@ -14920,7 +14920,7 @@ function buildBetaRail() {
     const rail = document.createElement('nav');
     rail.id = 'beta-rail';
     rail.innerHTML = `<div class="beta-rail-logo"><img src="nabu-favicon.svg" alt="">Nabu</div><div class="beta-rail-label">Workspace</div>` +
-        BETA_RAIL_ITEMS.map(([id, ic, label]) => `<button type="button" class="beta-rail-item" data-sec="${id}" onclick="betaRailGo('${id}')"><span class="beta-rail-ic">${ic}</span><span class="brl">${label}</span></button>`).join('') +
+        BETA_RAIL_ITEMS.map(([id, ic, label]) => `<button type="button" class="beta-rail-item" data-sec="${id}" title="${label}" onclick="betaRailGo('${id}')"><span class="beta-rail-ic">${ic}</span><span class="brl">${label}</span></button>`).join('') +
         `<div class="beta-rail-spacer"></div><button type="button" class="beta-rail-item" data-menu="1" onclick="toggleHeaderMenu()"><span class="beta-rail-ic">${BETA_RAIL_MENU_ICON}</span><span class="brl">Settings & more</span></button>`;
     const rc = document.createElement('div'); rc.id = 'rail-cal'; rc.className = 'rail-cal'; // #209 mini month calendar
     rail.insertBefore(rc, rail.querySelector('.beta-rail-spacer'));
@@ -16799,6 +16799,22 @@ function mpUndo(redo) {
     const st = JSON.parse(from.pop()); m.nodes = st.nodes; m.edges = st.edges; MP.sel = null;
     mpChanged(); mpRender();
 }
+// #217 full screen (laptop): the app's side menu shrinks to icons and the
+// map takes the whole window. Remembered; only applies on the Maps page.
+MP.lbarHidden = (() => { try { return !!localStorage.getItem('mpToolsHidden'); } catch (_) { return false; } })();
+function mpIsFull() { return document.documentElement.classList.contains('mp-full'); }
+function mpSetFull(on) {
+    document.documentElement.classList.toggle('mp-full', !!on);
+    try { localStorage.setItem('mpFull', on ? '1' : ''); } catch (_) {}
+    const cv = document.querySelector('#maps-app .mp-canvas'), m = mpCur();
+    const keep = cv && m ? { w: cv.clientWidth, h: cv.clientHeight } : null;
+    mpRender();
+    // keep the same spot in the middle of the screen
+    const cv2 = document.querySelector('#maps-app .mp-canvas');
+    if (keep && cv2 && m) { m.view.x += (cv2.clientWidth - keep.w) / 2; m.view.y += (cv2.clientHeight - keep.h) / 2; mpApplyView(); }
+    window.dispatchEvent(new Event('resize'));
+}
+try { if (localStorage.getItem('mpFull')) document.documentElement.classList.add('mp-full'); } catch (_) {}
 function mpActive() { const s = document.getElementById('maps-section'); return !!(s && s.offsetParent && mpCur()); }
 function mpRefreshIfShown() { // after data loads/syncs: redraw, unless you're in the middle of editing or dragging
     const s = document.getElementById('maps-section'); if (!s || !s.offsetParent || MP.edit || MP.drag) return;
@@ -16847,6 +16863,10 @@ function mpRender() {
         redo: '<svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg>',
         fit: '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
         nav: '<svg viewBox="0 0 24 24"><path d="M4 6h16M8 12h12M8 18h12M4 12h.01M4 18h.01"/></svg>',
+        full: '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+        unfull: '<svg viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>',
+        tools: '<svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>',
+        toolsOpen: '<svg viewBox="0 0 24 24"><path d="M5 3l14 8-6 1.5L10 19z"/><path d="M17 17l3 3"/></svg>',
         bg: '<svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="1"/><circle cx="12" cy="6" r="1"/><circle cx="18" cy="6" r="1"/><circle cx="6" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="18" cy="12" r="1"/><circle cx="6" cy="18" r="1"/><circle cx="12" cy="18" r="1"/><circle cx="18" cy="18" r="1"/></svg>'
     };
     const tool = (t, lb, key) => `<button type="button" class="mp-tool${MP.tool === t ? ' on' : ''}" data-tool="${t}" title="${lb} (${key})">${ic[t]}</button>`;
@@ -16858,6 +16878,7 @@ function mpRender() {
         <input class="mp-cat category-combo-input" value="${mpEsc(m.category || '')}" placeholder="${es ? 'Categoría' : 'Category'}" autocomplete="off">
         <div class="mp-topr">
           <button type="button" class="mp-ibtn${m.bg === 'white' ? '' : ' on'}" data-act="bg" title="${es ? 'Fondo con puntos / blanco' : 'Dotted / white background'}">${ic.bg}</button>
+          <button type="button" class="mp-ibtn mp-fullbtn${mpIsFull() ? ' on' : ''}" data-act="full" title="${mpIsFull() ? (es ? 'Salir de pantalla completa' : 'Exit full screen') : (es ? 'Pantalla completa' : 'Full screen')}">${mpIsFull() ? ic.unfull : ic.full}</button>
           <button type="button" class="mp-ibtn${MP.nav ? ' on' : ''}" data-act="nav" title="${es ? 'Títulos (navegación)' : 'Titles (navigation)'}">${ic.nav}</button>
         </div>
         <div class="mp-maps"${MP.mapsOpen ? '' : ' hidden'}><div class="mp-list">${list}</div><button type="button" class="mp-new" data-act="new">+ ${es ? 'Nuevo mapa' : 'New map'}</button></div>
@@ -16866,11 +16887,13 @@ function mpRender() {
         <div class="mp-canvas${m.bg === 'white' ? ' white' : ''}" tabindex="0"><div class="mp-stage"><svg class="mp-edges"><defs><marker id="mp-arrow" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" fill="#8e8e93"/></marker><marker id="mp-arrow-sel" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" fill="#3d5a4c"/></marker></defs></svg></div>
           ${m.nodes.length ? '' : `<div class="mp-hint">${es ? 'Pega capturas con <b>Ctrl/Cmd+V</b> · doble clic para una caja<br>La herramienta <b>Título</b> crea títulos que aparecen en la navegación' : 'Paste screenshots with <b>Ctrl/Cmd+V</b> · double-click for a box<br>The <b>Title</b> tool adds titles that show up in the navigation'}</div>`}
         </div>
-        <div class="mp-lbar">
+        <button type="button" class="mp-lbar-open" data-act="tools" title="${es ? 'Mostrar herramientas' : 'Show tools'}"${MP.lbarHidden ? '' : ' hidden'}>${ic.toolsOpen}</button>
+        <div class="mp-lbar"${MP.lbarHidden ? ' hidden' : ''}>
           ${tool('select', es ? 'Seleccionar' : 'Select', 'V')}${tool('title', es ? 'Título (aparece en la navegación)' : 'Title (shows in navigation)', 'H')}${tool('text', es ? 'Texto' : 'Text', 'T')}${tool('box', es ? 'Caja' : 'Box', 'B')}${tool('sticky', es ? 'Nota adhesiva' : 'Sticky note', 'S')}${tool('arrow', es ? 'Flecha (arrastra de una caja a otra)' : 'Arrow (drag from one box to another)', 'A')}${tool('group', es ? 'Grupo' : 'Group', 'G')}
           <button type="button" class="mp-tool" data-act="img" title="${es ? 'Imagen (o pega con Ctrl/Cmd+V)' : 'Image (or paste with Ctrl/Cmd+V)'}">${ic.image}</button>
           <i class="mp-lsep"></i>
           <button type="button" class="mp-tool" data-act="delete" title="${es ? 'Eliminar selección' : 'Delete selection'} (Del)">${ic.del}</button>
+          <button type="button" class="mp-tool mp-lbar-close" data-act="tools" title="${es ? 'Ocultar herramientas' : 'Hide tools'}">${ic.tools}</button>
         </div>
         <div class="mp-ctx" hidden>
           <span class="mp-ctx-h"><button type="button" data-hl="1">${es ? 'Título' : 'Title'}</button><button type="button" data-hl="2">${es ? 'Subtítulo' : 'Subtitle'}</button><button type="button" data-hl="0">${es ? 'Normal' : 'Normal'}</button><i class="mp-lsep v"></i></span>
@@ -17056,6 +17079,8 @@ function mpBindChrome(app) {
         else if (a === 'fit') mpFit();
         else if (a === 'undo') mpUndo(false); else if (a === 'redo') mpUndo(true);
         else if (a === 'img') app.querySelector('.mp-file')?.click();
+        else if (a === 'full') { mpSetFull(!mpIsFull()); }
+        else if (a === 'tools') { MP.lbarHidden = !MP.lbarHidden; try { localStorage.setItem('mpToolsHidden', MP.lbarHidden ? '1' : ''); } catch (_) {} app.querySelector('.mp-lbar').hidden = MP.lbarHidden; app.querySelector('.mp-lbar-open').hidden = !MP.lbarHidden; }
         else if (a === 'maps') { MP.mapsOpen = !MP.mapsOpen; app.querySelector('.mp-maps').hidden = !MP.mapsOpen; }
         else if (a === 'nav') { MP.nav = !MP.nav; app.querySelector('.mp-nav').hidden = !MP.nav; b.classList.toggle('on', MP.nav); mpAfterDraw(); }
         else if (a === 'bg') { const m = mpCur(); m.bg = m.bg === 'white' ? 'dots' : 'white'; app.querySelector('.mp-canvas').classList.toggle('white', m.bg === 'white'); b.classList.toggle('on', m.bg !== 'white'); mpChanged(); }
