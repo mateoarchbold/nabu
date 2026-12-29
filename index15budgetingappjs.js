@@ -16668,30 +16668,24 @@ function openInlineCreate(dayCol, dateKey, h, m) {
     const es = typeof currentLang !== 'undefined' && currentLang === 'es';
     const st = { dateKey, start: h * 60 + m, dur: 60, type: defaultEntryType === 'projected' ? 'projected' : 'actual' };
     const el = document.createElement('div');
-    el.className = 'icr'; el.style.top = (st.start / 60 * 40) + 'px';
-    el.innerHTML = `<div class="icr-time"></div>
-        <input class="icr-cat category-combo-input" placeholder="${es ? 'Categoría' : 'Category'}" autocomplete="off">
-        <textarea class="icr-name" rows="1" placeholder="${es ? 'Descripción (opcional)' : 'Description (optional)'}"></textarea>
-        <div class="icr-bar">
-          <div class="icr-seg"><button type="button" data-t="projected">${es ? 'Plan' : 'Plan'}</button><button type="button" data-t="actual">${es ? 'Hecho' : 'Done'}</button></div>
-          <button type="button" class="icr-dur" data-d="-30" title="${es ? 'Más corto' : 'Shorter'}">−</button><button type="button" class="icr-dur" data-d="30" title="${es ? 'Más largo' : 'Longer'}">+</button>
-          <button type="button" class="icr-more">${es ? 'Más…' : 'More…'}</button>
-          <button type="button" class="icr-ok" title="${es ? 'Guardar (Enter)' : 'Save (Enter)'}">✓</button>
-        </div>`;
+    // #206 looks exactly like a normal block (same element class), just with
+    // an empty title and description you type straight into
+    el.className = `visual-block ${st.type} icr`;
+    el.style.top = (st.start / 60 * 40) + 'px';
+    el.style.height = (st.dur / 60 * 40) + 'px';
+    el.innerHTML = `<input class="visual-block-title icr-cat category-combo-input" placeholder="${es ? 'Actividad' : 'Activity'}" autocomplete="off">
+        <textarea class="icr-name" rows="1" placeholder="${es ? 'Descripción' : 'Description'}"></textarea>
+        <div class="visual-block-time"></div>`;
     ICR.el = el; ICR.st = st; ICR.dayCol = dayCol;
     const cat = el.querySelector('.icr-cat'), name = el.querySelector('.icr-name');
     const paint = () => {
-        el.querySelector('.icr-time').textContent = `${icrFmt(st.start)} – ${icrFmt(Math.min(st.start + st.dur, 1439))}`;
-        el.style.minHeight = Math.max(st.dur / 60 * 40, 0) + 'px';
-        const c = cat.value.trim().toLowerCase();
-        el.style.setProperty('--icr-c', c ? getCategoryColor(c) : 'var(--accent, #3d5a4c)');
-        el.classList.toggle('icr-plan', st.type === 'projected');
-        el.querySelectorAll('.icr-seg button').forEach(b => b.classList.toggle('on', b.dataset.t === st.type));
+        el.querySelector('.visual-block-time').textContent = `${icrFmt(st.start)} to ${icrFmt(Math.min(st.start + st.dur, 1439))}`;
+        const c = cat.value.trim().toLowerCase(), col = c ? getCategoryColor(c) : '#8e8e93';
+        el.style.backgroundColor = col; el.style.setProperty('--block-color', col); el.style.setProperty('--bk', col);
     };
     paint();
     ['mousedown', 'dblclick', 'click', 'dragstart'].forEach(ev => el.addEventListener(ev, e => e.stopPropagation()));
     cat.addEventListener('input', paint); cat.addEventListener('change', () => { paint(); setTimeout(() => name.focus(), 0); });
-    name.addEventListener('input', () => { name.style.height = 'auto'; name.style.height = name.scrollHeight + 'px'; });
     el.addEventListener('keydown', e => {
         if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (typeof closeCatPicker === 'function') closeCatPicker(); closeInlineCreate(); return; }
         if (e.key === 'Enter' && !e.shiftKey) {
@@ -16699,16 +16693,6 @@ function openInlineCreate(dayCol, dateKey, h, m) {
             if (e.target === name) { e.preventDefault(); commitInlineCreate(); }
         }
         e.stopPropagation();
-    });
-    el.querySelectorAll('.icr-seg button').forEach(b => b.addEventListener('click', () => { st.type = b.dataset.t; paint(); }));
-    el.querySelectorAll('.icr-dur').forEach(b => b.addEventListener('click', () => { st.dur = Math.max(15, Math.min(1439 - st.start, st.dur + +b.dataset.d)); paint(); }));
-    el.querySelector('.icr-ok').addEventListener('click', commitInlineCreate);
-    el.querySelector('.icr-more').addEventListener('click', e => {
-        const v = { c: cat.value, n: name.value }; const s0 = { ...st }; closeInlineCreate();
-        openQuickAddModal(s0.dateKey, Math.floor(s0.start / 60), e);
-        const set = (id, val) => { const x = document.getElementById(id); if (x) x.value = val; };
-        set('modal-category-name', v.c); set('modal-activity-name', v.n); set('modal-start-time', icrFmt(s0.start)); set('modal-duration-hours', String(s0.dur / 60));
-        if (typeof setModalType === 'function') setModalType(s0.type);
     });
     dayCol.appendChild(el);
     setTimeout(() => { cat.focus(); document.addEventListener('pointerdown', icrOutside, true); }, 0);
