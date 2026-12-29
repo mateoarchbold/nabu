@@ -8705,3 +8705,26 @@ html.beta-rail.cal-style-new .matrix-day-col .visual-block.projected, html.beta-
 /* #198 a stacked planned block is opaque (pale solid color) so the block behind doesn't bleed through */
 .matrix-day-col .visual-block.projected.stacked { opacity: 1 !important; background: color-mix(in srgb, var(--block-color, #8e8e93) 55%, var(--card-bg, #fff)) !important; }
 html.beta-rail #tm-sessions { display: none !important; } /* #199 no "Today's sessions" list on the Timer page */
+/* #200 "My week" share cards */
+.mw-launch { margin: 0 0 14px; }
+.mw-launch-btn { width: 100%; display: flex; align-items: center; gap: 14px; text-align: left; padding: 14px 16px; border-radius: 16px; border: 0; cursor: pointer; color: #fff; font: inherit;
+  background: linear-gradient(120deg, #16231d, #3d5a4c 55%, #b8902a); box-shadow: 0 6px 18px rgba(0,0,0,.15); }
+.mw-launch-btn b { display: block; font-size: 1.05rem; } .mw-launch-btn small { opacity: .8; font-size: .82rem; }
+.mw-l-e { font-size: 1.8rem; } .mw-l-go { margin-left: auto; font-size: 1.6rem; opacity: .8; }
+.mw-overlay { position: fixed; inset: 0; z-index: 10050; background: rgba(0,0,0,.6); display: none; align-items: center; justify-content: center; padding: 16px; }
+.mw-box { background: var(--card-bg, #fff); color: var(--text-primary, #1c1c1e); border-radius: 20px; width: min(1000px, 100%); max-height: calc(100vh - 32px); display: flex; flex-direction: column; overflow: hidden; }
+.mw-top { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--border-color, #e5e5ea); }
+.mw-top > b { font-size: 1.05rem; }
+.mw-nav { display: flex; align-items: center; gap: 8px; margin: 0 auto; font-size: .9rem; }
+.mw-nav button { border: 0; background: var(--mac-fill, rgba(120,120,128,.12)); color: inherit; width: 32px; height: 32px; border-radius: 9px; font-size: 1.2rem; cursor: pointer; }
+.mw-nav button:disabled { opacity: .3; cursor: default; }
+.mw-x { border: 0; background: none; color: inherit; font-size: 1.1rem; cursor: pointer; padding: 6px; }
+.mw-cards { display: flex; gap: 16px; padding: 18px; overflow-x: auto; scroll-snap-type: x mandatory; }
+.mw-card { margin: 0; flex: 0 0 min(290px, 78vw); scroll-snap-align: center; display: flex; flex-direction: column; gap: 8px; }
+.mw-card img { width: 100%; aspect-ratio: 9/16; border-radius: 18px; box-shadow: 0 8px 22px rgba(0,0,0,.25); display: block; }
+.mw-one { border: 0; border-radius: 10px; padding: 8px; background: var(--mac-fill, rgba(120,120,128,.12)); color: inherit; font: inherit; font-size: .85rem; cursor: pointer; }
+.mw-bottom { display: flex; align-items: center; gap: 12px; padding: 4px 18px 6px; flex-wrap: wrap; }
+.mw-priv { display: flex; align-items: center; gap: 8px; font-size: .88rem; cursor: pointer; }
+.mw-share { margin-left: auto; border: 0; border-radius: 12px; padding: 11px 20px; font: inherit; font-weight: 700; color: #2a2000; background: linear-gradient(90deg, #f5c84c, #e0a82e); cursor: pointer; }
+.mw-note { padding: 4px 18px 14px; font-size: .78rem; color: var(--text-muted, #8e8e93); }
+@media (max-width: 768px) { .mw-overlay { padding: 0; } .mw-box { border-radius: 0; max-height: 100vh; height: 100%; } .mw-cards { flex: 1; align-items: flex-start; } .mw-share { width: 100%; margin: 0; } }

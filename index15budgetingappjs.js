@@ -66,6 +66,7 @@ const LANG_STRINGS = {
         'section.filters': 'Filters & Categories',
         'section.dayActivities': 'Day Activities',
         'section.summary': 'Summary',
+        'mw.title': 'My week', 'mw.sub': 'Your score, rank and badges, ready to share',
         'section.analytics': 'Category Analytics',
         'section.goals': 'Goal Tracking',
         'section.kanban': 'Kanban Board',
@@ -253,6 +254,7 @@ const LANG_STRINGS = {
         'section.filters': 'Filtros y categorías',
         'section.dayActivities': 'Actividades del día',
         'section.summary': 'Resumen',
+        'mw.title': 'Mi semana', 'mw.sub': 'Tu puntaje, rango e insignias, listos para compartir',
         'section.analytics': 'Análisis por categoría',
         'section.goals': 'Seguimiento de metas',
         'section.kanban': 'Tablero Kanban',
@@ -16395,3 +16397,228 @@ function stackOverlappingBlocks(col) {
         });
     });
 }
+
+// ===================================================================
+// #200 "My week" share cards (like Spotify Wrapped). One number to be proud of:
+// "Kept my word %" = of the hours you PLANNED, how many you actually DID
+// (per category, doing more than planned counts as 100%, unplanned time is
+// shown as "extra" and doesn't raise the score). Ranks, a weekly streak and
+// badges make it a game. The cards are drawn on a <canvas> (1080x1920,
+// Instagram story size) so what you see is exactly the image you share.
+// Read-only: nothing here changes your data.
+// ===================================================================
+const MW = { off: -1, priv: false, imgs: [], canv: [] };
+function mwEs() { return typeof currentLang !== 'undefined' && currentLang === 'es'; }
+function mwSunday(off) { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - d.getDay() + 7 * off); return d; }
+function mwKeys(sun) { return Array.from({ length: 7 }, (_, i) => { const d = new Date(sun); d.setDate(sun.getDate() + i); return formatDateKey(d); }); }
+function mwStats(sun) {
+    const keys = mwKeys(sun), cats = {}, focus = new Array(24).fill(0);
+    const days = keys.map(() => ({ plan: 0, done: 0, cat: {} }));
+    let total = 0, longest = 0, early = 0;
+    keys.forEach((k, di) => (timeData[k] || []).forEach(b => {
+        if (!b || isUntimed(b)) return;
+        const type = b.type || 'actual';
+        if (type !== 'actual' && type !== 'projected') return;
+        const key = String(b.category || 'General').trim().toLowerCase() || 'general';
+        const c = cats[key] = cats[key] || { name: String(b.category || 'General').trim() || 'General', key, plan: 0, done: 0 };
+        const dc = days[di].cat[key] = days[di].cat[key] || { plan: 0, done: 0 };
+        if (type === 'projected') { const h = countedHours(b); c.plan += h; dc.plan += h; days[di].plan += h; return; }
+        const h = daySumHours(b); c.done += h; dc.done += h; days[di].done += h; total += h; longest = Math.max(longest, h);
+        const t = blockMinutes(b);
+        if (t) { if (t[0] >= 240 && t[0] < 480) early++; for (let m = Math.floor(t[0]); m < Math.min(t[1], 1440); m += 5) focus[Math.floor(m / 60)] += 5; }
+    }));
+    const list = Object.values(cats);
+    const planTotal = list.reduce((s, c) => s + c.plan, 0);
+    const kept = list.reduce((s, c) => s + Math.min(c.done, c.plan), 0);
+    const score = planTotal > 0.01 ? Math.round(100 * kept / planTotal) : null;
+    let daysPlanned = 0, daysKept = 0, sharp = false;
+    days.forEach(d => {
+        if (d.plan < 0.01) return; daysPlanned++;
+        const r = Object.values(d.cat).reduce((s, c) => s + Math.min(c.done, c.plan), 0) / d.plan;
+        if (r >= 0.7) daysKept++; if (d.plan >= 1 && r >= 0.999) sharp = true;
+    });
+    let best = -1, bestH = 0; days.forEach((d, i) => { if (d.done > bestH) { bestH = d.done; best = i; } });
+    let fStart = -1, fMax = 0; for (let h = 0; h <= 21; h++) { const v = focus[h] + focus[h + 1] + focus[h + 2]; if (v > fMax) { fMax = v; fStart = h; } }
+    const everyDay = days.every(d => d.done > 0.01);
+    // habits done on every due day of this week (up to today)
+    const todayK = formatDateKey(new Date()); let habitWin = null;
+    (typeof habits !== 'undefined' ? habits : []).forEach(h => {
+        if (habitWin || h.weekly) return;
+        let due = 0, ok = 0;
+        keys.forEach((k, i) => { if (k > todayK) return; const d = new Date(sun); d.setDate(sun.getDate() + i); if (!hbDue(h, d)) return; due++; if (hbCount(h, k) >= hbPer(h)) ok++; });
+        if (due >= 3 && ok === due) habitWin = { name: h.name, icon: h.icon || '✓', n: due };
+    });
+    return { keys, list, planTotal, kept, score, total, longest, early, daysPlanned, daysKept, sharp, best, bestH, fStart, fMax, everyDay, habitWin };
+}
+function mwRank(s) {
+    const es = mwEs();
+    if (s == null) return null;
+    if (s >= 95) return { i: 4, e: '👑', n: es ? 'Leyenda' : 'Legend', c: ['#f9e27a', '#e8b923'] };
+    if (s >= 85) return { i: 3, e: '💎', n: es ? 'Diamante' : 'Diamond', c: ['#a5f3fc', '#38bdf8'] };
+    if (s >= 70) return { i: 2, e: '🥇', n: es ? 'Oro' : 'Gold', c: ['#f5c84c', '#e0a82e'] };
+    if (s >= 50) return { i: 1, e: '🥈', n: es ? 'Plata' : 'Silver', c: ['#e5e7eb', '#9ca3af'] };
+    return { i: 0, e: '🥉', n: es ? 'Bronce' : 'Bronze', c: ['#f0b27a', '#c0773a'] };
+}
+function mwStreak(off) { let n = 0; for (let o = off; o > off - 52; o--) { const s = mwStats(mwSunday(o)).score; if (s != null && s >= 70) n++; else break; } return n; }
+function mwFmtH(h) { const m = Math.round(h * 60); if (m < 60) return m + ' m'; const hh = Math.floor(m / 60), mm = m % 60; return mm ? `${hh} h ${mm} m` : `${hh} h`; }
+function mwRange(sun) {
+    const es = mwEs(), e = new Date(sun); e.setDate(sun.getDate() + 6);
+    const M = es ? ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'] : ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return sun.getMonth() === e.getMonth() ? `${es ? '' : M[sun.getMonth()] + ' '}${sun.getDate()} – ${e.getDate()}${es ? ' ' + M[e.getMonth()] : ''}` : (es ? `${sun.getDate()} ${M[sun.getMonth()]} – ${e.getDate()} ${M[e.getMonth()]}` : `${M[sun.getMonth()]} ${sun.getDate()} – ${M[e.getMonth()]} ${e.getDate()}`);
+}
+function mwBadges(st) {
+    const es = mwEs(), out = [];
+    if (st.early >= 3) out.push(['🌅', es ? 'Madrugador' : 'Early Bird', es ? `${st.early} sesiones antes de las 8` : `${st.early} sessions before 8 am`]);
+    if (st.longest >= 3) out.push(['🧠', es ? 'Buzo profundo' : 'Deep Diver', es ? `un bloque de ${mwFmtH(st.longest)}` : `a ${mwFmtH(st.longest)} focus block`]);
+    if (st.sharp) out.push(['🎯', es ? 'Francotirador' : 'Sharpshooter', es ? 'un día al 100%' : 'a day at 100%']);
+    if (st.habitWin) out.push([st.habitWin.icon || '✓', `${st.habitWin.n}/${st.habitWin.n} ${es ? 'hábito' : 'habit'}`, MW.priv ? (es ? 'todos los días' : 'every day') : st.habitWin.name]);
+    if (st.everyDay) out.push(['📅', es ? 'Constante' : 'Every Day', es ? 'registré los 7 días' : 'logged all 7 days']);
+    if (st.total >= 40) out.push(['🏃', es ? 'Maratón' : 'Marathon', es ? `${Math.round(st.total)} h en la semana` : `${Math.round(st.total)} h this week`]);
+    if (st.score != null && st.score >= 95) out.push(['👑', es ? 'Palabra de oro' : 'Word of Gold', es ? '95%+ de mi plan' : '95%+ of my plan']);
+    return out.slice(0, 4);
+}
+// ---------- canvas drawing ----------
+const MW_FONT = 'Inter, -apple-system, "Segoe UI", Roboto, sans-serif';
+function mwRR(x, X, Y, w, h, r) { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r); x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath(); }
+function mwText(x, t, X, Y, size, weight, color, align, maxW) {
+    x.font = `${weight || 400} ${size}px ${MW_FONT}`; x.fillStyle = color || '#fff'; x.textAlign = align || 'left'; x.textBaseline = 'alphabetic';
+    let s = String(t);
+    if (maxW) while (s.length > 1 && x.measureText(s).width > maxW) s = s.slice(0, -2) + '…';
+    x.fillText(s, X, Y); return x.measureText(s).width;
+}
+function mwCanvas(bg) {
+    const c = document.createElement('canvas'); c.width = 1080; c.height = 1920; const x = c.getContext('2d');
+    const g = bg(x); x.fillStyle = g; x.fillRect(0, 0, 1080, 1920);
+    return [c, x];
+}
+function mwHeader(x, sun, es) {
+    mwText(x, '⧗  N A B U', 90, 150, 38, 800, 'rgba(255,255,255,.88)');
+    mwText(x, `${es ? 'Mi semana' : 'My week'} · ${mwRange(sun)}`, 90, 210, 36, 400, 'rgba(255,255,255,.65)');
+}
+function mwFooter(x, es) {
+    mwText(x, 'nabuapp.online', 90, 1840, 32, 500, 'rgba(255,255,255,.6)');
+    mwText(x, es ? 'Planéalo. Hazlo. Demuéstralo.' : 'Plan it. Do it. Prove it.', 990, 1840, 32, 400, 'rgba(255,255,255,.6)', 'right');
+}
+function mwCard1(st, sun, prev, streak) {
+    const es = mwEs(), rk = mwRank(st.score);
+    const [c, x] = mwCanvas(x => { const g = x.createRadialGradient(540, 0, 50, 540, 300, 1500); g.addColorStop(0, '#3d5a4c'); g.addColorStop(.7, '#16231d'); g.addColorStop(1, '#0f1814'); return g; });
+    mwHeader(x, sun, es);
+    const cx = 540, cy = 690, R = 300, ring = rk ? rk.c[0] : '#8e8e93';
+    x.lineWidth = 46; x.lineCap = 'round';
+    x.strokeStyle = 'rgba(255,255,255,.12)'; x.beginPath(); x.arc(cx, cy, R, 0, Math.PI * 2); x.stroke();
+    if (st.score) { x.strokeStyle = ring; x.beginPath(); x.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(st.score, 100) / 100); x.stroke(); }
+    mwText(x, st.score == null ? '—' : st.score + '%', cx, cy + 40, 170, 800, '#fff', 'center');
+    mwText(x, es ? 'de lo que dije' : 'of what I said', cx, cy + 105, 38, 400, 'rgba(255,255,255,.75)', 'center');
+    mwText(x, es ? 'que haría' : 'I would do', cx, cy + 152, 38, 400, 'rgba(255,255,255,.75)', 'center');
+    if (rk) {
+        const label = `${rk.e}  ${(es ? 'SEMANA ' + rk.n : rk.n + ' WEEK').toUpperCase()}`;
+        x.font = `800 44px ${MW_FONT}`; const w = x.measureText(label).width + 90;
+        const g = x.createLinearGradient(cx - w / 2, 0, cx + w / 2, 0); g.addColorStop(0, rk.c[0]); g.addColorStop(1, rk.c[1]);
+        x.fillStyle = g; mwRR(x, cx - w / 2, 1060, w, 96, 48); x.fill();
+        mwText(x, label, cx, 1124, 44, 800, '#2a2000', 'center');
+    } else mwText(x, es ? 'Planea tu semana en NABU para tener puntaje' : 'Plan your week in NABU to get a score', cx, 1120, 38, 500, 'rgba(255,255,255,.8)', 'center');
+    if (!MW.priv && st.planTotal > 0) mwText(x, es ? `Planeé ${mwFmtH(st.planTotal)} e hice ${mwFmtH(st.kept)} de eso.` : `I planned ${mwFmtH(st.planTotal)} and did ${mwFmtH(st.kept)} of it.`, cx, 1250, 40, 500, '#fff', 'center');
+    if (st.daysPlanned) mwText(x, es ? `Cumplí mi palabra ${st.daysKept} de ${st.daysPlanned} días.` : `Kept my word ${st.daysKept} of ${st.daysPlanned} days.`, cx, MW.priv ? 1250 : 1310, 40, 500, '#fff', 'center');
+    const D = es ? ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'] : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const boxes = [[`🔥 ${streak}`, es ? 'racha (≥70%)' : 'week streak'] , [st.best >= 0 ? D[st.best] : '—', es ? 'mejor día' : 'best day'],
+        [prev != null && st.score != null ? `${st.score - prev >= 0 ? '+' : ''}${st.score - prev}%` : '—', es ? 'vs semana pasada' : 'vs last week']];
+    boxes.forEach((b, i) => {
+        const bx = 90 + i * 310; x.fillStyle = 'rgba(255,255,255,.08)'; mwRR(x, bx, 1400, 280, 190, 34); x.fill();
+        mwText(x, b[0], bx + 140, 1485, 58, 800, '#fff', 'center'); mwText(x, b[1], bx + 140, 1548, 28, 400, 'rgba(255,255,255,.8)', 'center', 260);
+    });
+    const R5 = es ? ['Bronce', 'Plata', 'Oro', 'Diamante', 'Leyenda'] : ['Bronze', 'Silver', 'Gold', 'Diamond', 'Legend'];
+    x.font = `600 28px ${MW_FONT}`; const ws = R5.map(n => x.measureText(n).width + 44), tw = ws.reduce((a, b) => a + b, 0) + 14 * 4; let px = cx - tw / 2;
+    R5.forEach((n, i) => { const on = rk && rk.i === i; x.fillStyle = on ? rk.c[0] : 'rgba(255,255,255,.08)'; mwRR(x, px, 1660, ws[i], 60, 18); x.fill(); mwText(x, n, px + ws[i] / 2, 1700, 28, on ? 800 : 500, on ? '#2a2000' : 'rgba(255,255,255,.6)', 'center'); px += ws[i] + 14; });
+    mwFooter(x, es); return c;
+}
+function mwCard2(st, sun) {
+    const es = mwEs();
+    const [c, x] = mwCanvas(x => { const g = x.createLinearGradient(0, 0, 700, 1920); g.addColorStop(0, '#2b1055'); g.addColorStop(1, '#7597de'); return g; });
+    mwHeader(x, sun, es);
+    mwText(x, es ? 'Así invertí' : 'I spent my week', 90, 380, 74, 800); mwText(x, es ? 'mi semana 💪' : 'on what matters 💪', 90, 470, 74, 800);
+    const rows = st.list.filter(cc => cc.done > 0.01 || cc.plan > 0.01).sort((a, b) => b.done - a.done || b.plan - a.plan).slice(0, 6);
+    const maxDone = Math.max(1e-6, ...rows.map(r => r.done));
+    if (!rows.length) mwText(x, es ? 'Aún no hay nada registrado esta semana.' : 'Nothing logged this week yet.', 90, 640, 40, 500, 'rgba(255,255,255,.85)');
+    rows.forEach((r, i) => {
+        const y = 620 + i * 160, col = getCategoryColor(r.key) || '#fff';
+        const pct = r.plan > 0.01 ? Math.round(100 * Math.min(r.done / r.plan, 1)) : null;
+        x.fillStyle = col; mwRR(x, 90, y - 34, 30, 30, 8); x.fill();
+        const nm = MW.priv ? (es ? `Categoría ${i + 1}` : `Category ${i + 1}`) : r.name.charAt(0).toUpperCase() + r.name.slice(1);
+        const right = pct == null ? (MW.priv ? (es ? 'extra' : 'extra') : `${mwFmtH(r.done)} · extra`) : (MW.priv ? `${pct}%` : `${mwFmtH(r.done)} · ${pct}%`);
+        x.font = `500 38px ${MW_FONT}`; const rw = x.measureText(right).width;
+        mwText(x, nm, 140, y - 6, 42, 700, '#fff', 'left', 850 - rw - 60); mwText(x, right, 990, y - 6, 38, 500, 'rgba(255,255,255,.9)', 'right');
+        x.fillStyle = 'rgba(255,255,255,.15)'; mwRR(x, 90, y + 22, 900, 34, 17); x.fill();
+        const w = 900 * (pct == null ? r.done / maxDone : pct / 100);
+        if (w > 1) { x.fillStyle = col; x.globalAlpha = .95; mwRR(x, 90, y + 22, Math.max(w, 34), 34, 17); x.fill(); x.globalAlpha = 1; }
+    });
+    const pills = [];
+    if (st.fStart >= 0 && st.fMax > 0) pills.push(`${es ? 'Mejor foco' : 'Top focus'}: ${st.fStart}:00–${st.fStart + 3}:00`);
+    if (st.longest > 0) pills.push(`${es ? 'Sesión más larga' : 'Longest session'}: ${mwFmtH(st.longest)}`);
+    let py = 620 + Math.max(rows.length, 1) * 160 + 40;
+    pills.forEach(p => { x.font = `500 34px ${MW_FONT}`; const w = x.measureText(p).width + 60; x.fillStyle = 'rgba(255,255,255,.16)'; mwRR(x, 90, py, w, 70, 35); x.fill(); mwText(x, p, 120, py + 47, 34, 500); py += 90; });
+    mwFooter(x, es); return c;
+}
+function mwCard3(st, sun, streak) {
+    const es = mwEs(), bd = mwBadges(st);
+    const [c, x] = mwCanvas(x => { const g = x.createLinearGradient(0, 0, 700, 1920); g.addColorStop(0, '#1a1a1a'); g.addColorStop(1, '#3a2a10'); return g; });
+    mwHeader(x, sun, es);
+    mwText(x, es ? 'Insignias' : 'New badges', 90, 380, 74, 800); mwText(x, es ? 'de la semana 🏅' : 'this week 🏅', 90, 470, 74, 800);
+    const cells = bd.length ? bd : [['🌱', es ? '¡Sigue así!' : 'Keep going!', es ? 'planea y cumple para ganar' : 'plan & do to earn badges']];
+    cells.forEach((b, i) => {
+        const bx = 90 + (i % 2) * 460, by = 560 + Math.floor(i / 2) * 400;
+        x.fillStyle = 'rgba(255,255,255,.07)'; mwRR(x, bx, by, 440, 370, 40); x.fill();
+        x.strokeStyle = 'rgba(255,255,255,.12)'; x.lineWidth = 2; x.stroke();
+        mwText(x, b[0], bx + 220, by + 150, 100, 400, '#fff', 'center');
+        mwText(x, b[1], bx + 220, by + 240, 40, 800, '#fff', 'center', 400);
+        mwText(x, b[2], bx + 220, by + 295, 30, 400, 'rgba(255,255,255,.7)', 'center', 400);
+    });
+    const sy = 560 + Math.ceil(cells.length / 2) * 400 + 20;
+    x.fillStyle = 'rgba(245,200,76,.15)'; mwRR(x, 90, sy, 900, 210, 40); x.fill(); x.strokeStyle = 'rgba(245,200,76,.45)'; x.lineWidth = 2; x.stroke();
+    mwText(x, '🔥', 160, sy + 135, 90, 400, '#fff', 'center');
+    mwText(x, streak ? (es ? `Racha de ${streak} semana${streak === 1 ? '' : 's'}` : `${streak}-week streak`) : (es ? 'Empieza tu racha' : 'Start your streak'), 250, sy + 95, 48, 800, '#f5c84c');
+    mwText(x, es ? 'semanas seguidas cumpliendo ≥70% del plan' : 'weeks in a row keeping ≥70% of my plan', 250, sy + 150, 30, 400, 'rgba(255,255,255,.8)', 'left', 710);
+    mwFooter(x, es); return c;
+}
+// ---------- overlay ----------
+function openMyWeek(off) {
+    if (typeof off === 'number') MW.off = off;
+    let ov = document.getElementById('mw-overlay');
+    if (!ov) {
+        ov = document.createElement('div'); ov.id = 'mw-overlay'; ov.className = 'mw-overlay';
+        ov.addEventListener('click', e => { if (e.target === ov) closeMyWeek(); });
+        document.body.appendChild(ov);
+    }
+    const es = mwEs(), sun = mwSunday(MW.off), st = mwStats(sun);
+    const prevS = mwStats(mwSunday(MW.off - 1)).score, streak = mwStreak(MW.off);
+    MW.canv = [mwCard1(st, sun, prevS, streak), mwCard2(st, sun), mwCard3(st, sun, streak)];
+    const label = MW.off === 0 ? (es ? 'Esta semana (hasta hoy)' : 'This week (so far)') : MW.off === -1 ? (es ? 'Semana pasada' : 'Last week') : mwRange(sun);
+    ov.innerHTML = `<div class="mw-box" role="dialog" aria-label="${es ? 'Mi semana' : 'My week'}">
+        <div class="mw-top"><b>🏆 ${es ? 'Mi semana' : 'My week'}</b>
+          <div class="mw-nav"><button type="button" data-a="prev">‹</button><span>${label}</span><button type="button" data-a="next" ${MW.off >= 0 ? 'disabled' : ''}>›</button></div>
+          <button type="button" class="mw-x" data-a="close" aria-label="Close">✕</button></div>
+        <div class="mw-cards">${MW.canv.map((c, i) => `<figure class="mw-card"><img alt="card ${i + 1}" src="${c.toDataURL('image/png')}"><button type="button" class="mw-one" data-a="one" data-i="${i}">${es ? 'Compartir esta' : 'Share this one'}</button></figure>`).join('')}</div>
+        <div class="mw-bottom"><label class="mw-priv"><input type="checkbox" ${MW.priv ? 'checked' : ''} data-a="priv"> ${es ? 'Ocultar nombres y horas' : 'Hide names and hours'}</label>
+          <button type="button" class="mw-share" data-a="all">⬆ ${es ? 'Compartir las 3' : 'Share all 3'}</button></div>
+        <div class="mw-note">${es ? '“Palabra cumplida” = de las horas que planeaste, cuántas hiciste (hacer más de lo planeado cuenta 100%).' : '“Kept my word” = of the hours you planned, how many you did (doing more than planned counts as 100%).'}</div></div>`;
+    ov.style.display = 'flex';
+    ov.querySelectorAll('[data-a]').forEach(el => el.addEventListener(el.type === 'checkbox' ? 'change' : 'click', e => {
+        const a = el.dataset.a;
+        if (a === 'close') closeMyWeek();
+        else if (a === 'prev') openMyWeek(MW.off - 1);
+        else if (a === 'next' && MW.off < 0) openMyWeek(MW.off + 1);
+        else if (a === 'priv') { MW.priv = el.checked; openMyWeek(); }
+        else if (a === 'one') shareMyWeek([+el.dataset.i]);
+        else if (a === 'all') shareMyWeek([0, 1, 2]);
+    }));
+}
+function closeMyWeek() { const ov = document.getElementById('mw-overlay'); if (ov) ov.style.display = 'none'; }
+async function shareMyWeek(idx) {
+    const es = mwEs();
+    const files = await Promise.all(idx.map(i => new Promise(res => MW.canv[i].toBlob(b => res(new File([b], `nabu-my-week-${i + 1}.png`, { type: 'image/png' })), 'image/png'))));
+    try {
+        if (navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files, title: es ? 'Mi semana en NABU' : 'My week on NABU', text: 'nabuapp.online' }); return; }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+    files.forEach((f, n) => setTimeout(() => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }, n * 400));
+    if (typeof showSaveToast === 'function') showSaveToast(es ? '⬇ Imágenes guardadas' : '⬇ Images saved', false);
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMyWeek(); });

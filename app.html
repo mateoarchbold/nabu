@@ -20,7 +20,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <!-- fonts load without blocking the first paint -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261229l">
+    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261229m">
     <!-- MP3 encoder for voice notes (smaller files). If it fails to load, voice notes are saved as WAV like before. -->
     <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js" defer></script>
     <!-- Paddle (payments) - loads in the background, never blocks the app -->
@@ -674,6 +674,8 @@
         </details>
 
         <!-- SECTION 1: COLLAPSIBLE DETAILS & ANALYTICS -->
+        <!-- #200 "My week" share cards -->
+        <div class="mw-launch" data-mobile-section="stats" id="mw-launch"><button type="button" class="mw-launch-btn" onclick="openMyWeek(-1)"><span class="mw-l-e">🏆</span><span><b data-i18n="mw.title">My week</b><small data-i18n="mw.sub">Your score, rank and badges, ready to share</small></span><span class="mw-l-go">›</span></button></div>
         <details class="details-section" open id="analytics-details-section" data-mobile-section="stats">
             <summary class="details-summary">
                 <span><svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M12 20V4M20 20v-7"/></svg><span data-i18n="section.analytics">Category Analytics</span></span>
@@ -1541,6 +1543,6 @@
 
     <!-- account system: loaded here (not in <head>) so the page can paint first -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="index15budgetingappjs.js?v=20261229l"></script>
+    <script src="index15budgetingappjs.js?v=20261229m"></script>
 </body>
 </html>
