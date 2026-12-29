@@ -3890,6 +3890,7 @@ function buildDayColumnEl(dateKey) {
         // #61 The "Fill gap" + button that used to sit here was removed.
     }
 
+    stackOverlappingBlocks(dayCol); // #196
     return dayCol;
 }
 
@@ -16361,3 +16362,34 @@ function startPlannerChronoInline() {
 // Turn it on again with setCalStyleNew(true) (remembered on this device).
 function setCalStyleNew(on) { try { localStorage.setItem('nabuCalStyleNew', on ? '1' : '0'); } catch (_) {} document.documentElement.classList.toggle('cal-style-new', !!on); }
 (function () { let on = false; try { on = localStorage.getItem('nabuCalStyleNew') === '1'; } catch (_) {} document.documentElement.classList.toggle('cal-style-new', on); })();
+
+// #196 Stacking (like Google Calendar): blocks that share the same time are drawn
+// side by side, each narrower, so all of them stay visible. Pure layout - data untouched.
+function stackOverlappingBlocks(col) {
+    const els = [...col.querySelectorAll(':scope > .visual-block')].map(el => {
+        const top = parseFloat(el.style.top) || 0, h = parseFloat(el.style.height) || 0;
+        el.style.removeProperty('left'); el.style.removeProperty('width'); el.style.removeProperty('right'); el.classList.remove('stacked');
+        return { el, top, bot: top + Math.max(h, 18) };
+    }).sort((a, b) => a.top - b.top || b.bot - a.bot);
+    let cluster = [], clusterEnd = -1;
+    const flush = () => {
+        if (cluster.length > 1) {
+            const colsEnd = [];
+            cluster.forEach(it => {
+                let c = colsEnd.findIndex(end => end <= it.top + 0.5);
+                if (c < 0) { c = colsEnd.length; colsEnd.push(it.bot); } else colsEnd[c] = it.bot;
+                it.c = c;
+            });
+            const n = colsEnd.length;
+            if (n > 1) cluster.forEach(it => {
+                it.el.style.left = `calc(${(it.c * 100 / n).toFixed(3)}% + 3px)`;
+                it.el.style.width = `calc(${(100 / n).toFixed(3)}% - 5px)`;
+                it.el.style.right = 'auto';
+                it.el.classList.add('stacked');
+            });
+        }
+        cluster = []; clusterEnd = -1;
+    };
+    els.forEach(it => { if (cluster.length && it.top >= clusterEnd - 0.5) flush(); cluster.push(it); clusterEnd = Math.max(clusterEnd, it.bot); });
+    flush();
+}
