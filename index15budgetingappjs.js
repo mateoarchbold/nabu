@@ -16835,7 +16835,7 @@ function mpRender() {
     app.innerHTML = `<div class="mp-side"><div class="mp-side-h">${es ? 'Mapas' : 'Maps'}</div><div class="mp-list">${list}</div><button type="button" class="mp-new" data-act="new">+ ${es ? 'Nuevo mapa' : 'New map'}</button></div>
       <div class="mp-main">${m ? `
         <div class="mp-top"><input class="mp-name" value="${mpEsc(m.name)}" aria-label="Map name"><input class="mp-cat category-combo-input" value="${mpEsc(m.category || '')}" placeholder="${es ? 'Categoría' : 'Category'}" autocomplete="off">
-          <div class="mp-tools">${tool('select', '↖', es ? 'Mover' : 'Select', 'V')}${tool('box', '▢', es ? 'Caja' : 'Box', 'B')}${tool('arrow', '→', es ? 'Flecha' : 'Arrow', 'A')}${tool('text', 'T', es ? 'Texto' : 'Text', 'T')}${tool('group', '⬚', es ? 'Grupo' : 'Group', 'G')}</div>
+          <div class="mp-tools">${tool('select', '↖', es ? 'Mover' : 'Select', 'V')}${tool('box', '▢', es ? 'Caja' : 'Box', 'B')}${tool('arrow', '→', es ? 'Flecha' : 'Arrow', 'A')}${tool('text', 'T', es ? 'Texto' : 'Text', 'T')}${tool('group', '⬚', es ? 'Grupo' : 'Group', 'G')}<button type="button" class="mp-tool" data-act="img" title="${es ? 'Imagen (o pega con Ctrl+V)' : 'Image (or paste with Ctrl+V)'}">🖼<span>${es ? 'Imagen' : 'Image'}</span></button></div><input type="file" accept="image/*" multiple class="mp-file" hidden>
           <div class="mp-colors">${MP_COLORS.map(c => `<button type="button" class="mp-sw mp-c-${c}" data-color="${c}" title="${c}"></button>`).join('')}</div>
           <button type="button" class="mp-btn" data-act="delete" title="${es ? 'Eliminar selección' : 'Delete selection'} (Del)">🗑</button>
         </div>
@@ -16856,7 +16856,8 @@ function mpApplyView() {
 function mpNodeHtml(n) {
     const sel = MP.sel && MP.sel.type === 'node' && MP.sel.id === n.id;
     const lines = String(n.text || '').split('\n'), title = lines.shift() || '', rest = lines.join('\n');
-    const inner = n.kind === 'group' ? `<div class="mp-glabel">${mpEsc(title) || '&nbsp;'}</div>`
+    const inner = n.kind === 'image' ? `<img src="${mpEsc(n.src)}" alt="" draggable="false" onload="mpDrawEdges()">`
+        : n.kind === 'group' ? `<div class="mp-glabel">${mpEsc(title) || '&nbsp;'}</div>`
         : n.kind === 'text' ? `<div class="mp-ttext">${mpEsc(n.text || '') || '&nbsp;'}</div>`
         : `<b>${mpEsc(title) || '&nbsp;'}</b>${rest ? `<small>${mpEsc(rest)}</small>` : ''}`;
     return `<div class="mp-node mp-${n.kind} mp-c-${n.color || 'plain'}${sel ? ' sel' : ''}" data-id="${n.id}" style="left:${n.x}px;top:${n.y}px;width:${n.w}px;${n.kind === 'group' ? `height:${n.h}px;` : ''}">${inner}${sel ? `<i class="mp-rs" data-rs="1"></i>${n.kind !== 'group' ? '<i class="mp-link" data-link="1" title="Drag onto another box"></i>' : ''}` : ''}</div>`;
@@ -16924,7 +16925,7 @@ function mpFit() {
 }
 // ---------- editing text ----------
 function mpEditNode(id) {
-    const m = mpCur(), n = m && m.nodes.find(x => x.id === id), el = document.querySelector(`#maps-app .mp-node[data-id="${id}"]`); if (!n || !el) return;
+    const m = mpCur(), n = m && m.nodes.find(x => x.id === id), el = document.querySelector(`#maps-app .mp-node[data-id="${id}"]`); if (!n || !el || n.kind === 'image') return;
     mpEndEdit();
     const es = mpEs();
     const ta = document.createElement('textarea'); ta.className = 'mp-ta'; ta.value = n.text || '';
@@ -16985,7 +16986,9 @@ function mpBindChrome(app) {
         else if (a === 'zin' || a === 'zout') mpZoomAt(a === 'zin' ? 1.2 : 1 / 1.2, cv.clientWidth / 2, cv.clientHeight / 2);
         else if (a === 'fit') mpFit();
         else if (a === 'undo') mpUndo(false); else if (a === 'redo') mpUndo(true);
+        else if (a === 'img') app.querySelector('.mp-file')?.click();
     }));
+    const fi = app.querySelector('.mp-file'); if (fi) fi.addEventListener('change', () => { mpAddImages([...fi.files]); fi.value = ''; });
     app.querySelectorAll('.mp-tool').forEach(b => b.addEventListener('click', () => { MP.tool = b.dataset.tool; app.querySelectorAll('.mp-tool').forEach(x => x.classList.toggle('on', x === b)); app.querySelector('.mp-canvas')?.classList.toggle('mp-adding', MP.tool !== 'select'); }));
     app.querySelectorAll('.mp-sw').forEach(b => b.addEventListener('click', () => {
         MP.lastColor = b.dataset.color; const m = mpCur();
@@ -17096,6 +17099,7 @@ function mpKey(e) {
     const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
     if (mod) return;
     if (k === 'delete' || k === 'backspace') { e.preventDefault(); mpDeleteSel(); }
+    else if (k === 'escape' && MP.sel) { MP.sel = null; mpDrawNodes(); }
     else if (k === 'enter' && MP.sel) { e.preventDefault(); if (MP.sel.type === 'node') mpEditNode(MP.sel.id); else mpEditEdge(MP.sel.id); }
     else if (k === 'tab') { e.preventDefault(); mpChild(); }
     else if (k === 'escape') { MP.sel = null; mpDrawNodes(); }
@@ -17104,3 +17108,64 @@ function mpKey(e) {
 // draw once the page is opened
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#beta-rail .beta-rail-item[data-sec="maps"]'); if (b) setTimeout(mpRender, 0); });
 setTimeout(() => { if (document.getElementById('maps-app') && !document.querySelector('#maps-app .mp-side')) mpRender(); }, 0);
+
+// ---------- #215 images: paste screenshots (Ctrl/Cmd+V), drop files, or the 🖼 button ----------
+// Each new image goes right BELOW the last one you added (or below the
+// selected box/image), so screenshots stack one under the other like in
+// Cacoo. Images are shrunk to at most 1600px wide and uploaded to your
+// account's photo storage (the same one Notes uses); the map only keeps
+// the link. Without an account / offline they're kept inside the map.
+function mpShrink(file) {
+    return new Promise(res => {
+        const url = URL.createObjectURL(file), img = new Image();
+        img.onload = () => {
+            const k = Math.min(1, 1600 / img.naturalWidth), w = Math.round(img.naturalWidth * k), h = Math.round(img.naturalHeight * k);
+            const c = document.createElement('canvas'); c.width = w; c.height = h;
+            const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h);
+            URL.revokeObjectURL(url);
+            c.toBlob(b => res({ blob: b || file, w, h }), 'image/jpeg', 0.86);
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); res({ blob: file, w: 600, h: 400 }); };
+        img.src = url;
+    });
+}
+function mpNextImageSpot(w) {
+    const m = mpCur(), cv = document.querySelector('#maps-app .mp-canvas');
+    let anchor = null;
+    if (MP.sel && MP.sel.type === 'node') anchor = m.nodes.find(n => n.id === MP.sel.id);
+    if (!anchor && MP.lastImg) anchor = m.nodes.find(n => n.id === MP.lastImg);
+    if (anchor) { const r = mpRect(anchor); return [r.x, r.y + r.h + 16]; }
+    const v = m.view; return [Math.round((40 - v.x) / v.z), Math.round((40 - v.y) / v.z)];
+}
+async function mpAddImages(files, at) {
+    const m = mpCur(); if (!m || !files.length) return;
+    for (const f of files) {
+        if (!f || !f.type || !f.type.startsWith('image/')) continue;
+        const { blob, w, h } = await mpShrink(f);
+        const showW = Math.min(520, w);
+        const [x, y] = at ? [Math.round(at[0]), Math.round(at[1])] : mpNextImageSpot(showW); at = null;
+        let src = null, path = null;
+        if (typeof uploadNoteMediaBlob === 'function') { const up = await uploadNoteMediaBlob(blob, 'jpg'); src = up.url; path = up.path; }
+        if (!src) src = await blobToDataUrl(blob);
+        const n = mpAddNode('image', x, y, { w: showW, ratio: h / w, src, path: path || undefined, text: '' });
+        if (n) { n.color = 'plain'; MP.lastImg = n.id; }
+        // keep the new image in view
+        const cv = document.querySelector('#maps-app .mp-canvas'), v = m.view;
+        if (cv && n) { const bottom = (n.y + showW * h / w) * v.z + v.y; if (bottom > cv.clientHeight - 20) { v.y -= bottom - cv.clientHeight + 40; mpApplyView(); mpSave(); } }
+    }
+}
+document.addEventListener('paste', e => {
+    if (typeof mpActive !== 'function' || !mpActive() || MP.edit) return;
+    if (e.target && e.target.closest && e.target.closest('input, textarea, [contenteditable="true"]')) return;
+    const items = (e.clipboardData && e.clipboardData.items) || [];
+    const files = []; for (const it of items) if (it.kind === 'file' && it.type.startsWith('image/')) { const f = it.getAsFile(); if (f) files.push(f); }
+    if (!files.length) return;
+    e.preventDefault(); e.stopImmediatePropagation(); // never into a note
+    mpAddImages(files);
+}, true);
+document.addEventListener('dragover', e => { if (e.target.closest && e.target.closest('#maps-app .mp-canvas')) e.preventDefault(); });
+document.addEventListener('drop', e => {
+    const cv = e.target.closest && e.target.closest('#maps-app .mp-canvas'); if (!cv) return;
+    e.preventDefault(); const files = [...(e.dataTransfer?.files || [])]; if (!files.length) return;
+    mpAddImages(files, mpWorld(e)); // first image where you dropped it, the rest below it
+});

@@ -8898,3 +8898,8 @@ html.light-theme .mp-c-yellow, html.light-theme .mp-c-blue, html.light-theme .mp
   .mp-tool span { display: none; }
   .mp-top .mp-cat { width: 100px; }
 }
+/* #215 images on maps */
+.mp-image { padding: 0; border-radius: 6px; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+.mp-image img { display: block; width: 100%; height: auto; border-radius: 6px; pointer-events: none; user-select: none; -webkit-user-drag: none; }
+.mp-node.sel.mp-image { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, #3d5a4c) 45%, transparent); }
+#maps-app .mp-top .mp-cat { flex-shrink: 0; }
