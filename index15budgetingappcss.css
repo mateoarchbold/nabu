@@ -8742,3 +8742,20 @@ html.beta-rail body.calendar-locked #mobile-global-undo.mgu-collapsed #mgu-handl
   .board-card-move-btn { min-width: 44px; min-height: 36px; }
   .board-card-edit, .board-card-del { min-width: 34px; min-height: 34px; }
 }
+/* #205 TEST inline create on the big calendar */
+.icr { position: absolute; left: 3px; right: 3px; z-index: 60; box-sizing: border-box; border-radius: 8px; padding: 5px 7px 6px; display: flex; flex-direction: column; gap: 3px;
+  background: var(--icr-c); color: #fff; box-shadow: 0 8px 24px rgba(0,0,0,.28), 0 0 0 2px var(--card-bg, #fff); font-size: 12px; }
+.icr.icr-plan { background: color-mix(in srgb, var(--icr-c) 30%, var(--card-bg, #fff)); color: var(--text-primary, #1c1c1e); border: 1.5px dashed var(--icr-c); }
+.icr-time { font-size: 10.5px; font-weight: 600; opacity: .85; }
+.icr input, .icr textarea { width: 100%; box-sizing: border-box; border: 0; outline: 0; background: rgba(255,255,255,.18); color: inherit; border-radius: 5px; padding: 3px 5px; font: inherit; resize: none; }
+.icr.icr-plan input, .icr.icr-plan textarea { background: rgba(0,0,0,.06); }
+.icr .icr-cat { font-weight: 700; font-size: 13px; }
+.icr input::placeholder, .icr textarea::placeholder { color: inherit; opacity: .6; }
+.icr-bar { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; margin-top: 1px; }
+.icr-bar button { border: 0; background: rgba(255,255,255,.2); color: inherit; font: inherit; font-size: 11px; border-radius: 5px; padding: 2px 6px; cursor: pointer; }
+.icr.icr-plan .icr-bar button { background: rgba(0,0,0,.07); }
+.icr-seg { display: flex; border-radius: 6px; overflow: hidden; }
+.icr-seg button { border-radius: 0 !important; opacity: .65; }
+.icr-seg button.on { opacity: 1; font-weight: 700; background: rgba(255,255,255,.4) !important; }
+.icr.icr-plan .icr-seg button.on { background: rgba(0,0,0,.14) !important; }
+.icr-ok { margin-left: auto; font-weight: 700; }

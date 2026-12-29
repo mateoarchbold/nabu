@@ -3482,6 +3482,7 @@ function buildDayColumnEl(dateKey) {
 
             slot.addEventListener('dblclick', (e) => {
                 e.stopPropagation();
+                if (inlineCreateWanted(dayCol)) { openInlineCreate(dayCol, dateKey, h, e.offsetY >= 20 ? 30 : 0); return; } // #205
                 openQuickAddModal(dateKey, h, e);
             });
             addDoubleTapListener(slot, (e) => openQuickAddModal(dateKey, h, e));
@@ -16640,3 +16641,89 @@ document.addEventListener('keydown', e => {
     if (e.key !== 'Enter' || !e.target) return;
     if (e.target.id === 'board-add-name') { e.preventDefault(); addBoardItem(); document.getElementById('board-add-category')?.focus(); }
 });
+
+// ===================================================================
+// #205 TEST: double-click an empty spot on the big calendar (laptop) and a new
+// activity appears right there - type the category, Tab/Enter to the notes,
+// Enter to save. Plan/Done, −/+ length and "More…" (the full popup) are on it.
+// Esc cancels; clicking elsewhere saves if something was typed.
+// Turn off: setInlineCreate(false) (then double-click opens the popup again).
+// ===================================================================
+function inlineCreateOn() { try { return localStorage.getItem('nabuInlineCreate') !== '0'; } catch (_) { return true; } }
+function setInlineCreate(on) { try { localStorage.setItem('nabuInlineCreate', on ? '1' : '0'); } catch (_) {} }
+function inlineCreateWanted(dayCol) {
+    return inlineCreateOn() && window.matchMedia('(min-width: 769px)').matches && !!(dayCol && dayCol.closest('#planner-section'))
+        && !document.body.classList.contains('calendar-locked');
+}
+const ICR = { el: null };
+function closeInlineCreate() { if (ICR.el) { ICR.el.remove(); ICR.el = null; } document.removeEventListener('pointerdown', icrOutside, true); }
+function icrOutside(e) {
+    if (!ICR.el || ICR.el.contains(e.target)) return;
+    const cp = document.getElementById('cat-picker'); if (cp && cp.contains(e.target)) return;
+    commitInlineCreate();
+}
+function icrFmt(m) { return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; }
+function openInlineCreate(dayCol, dateKey, h, m) {
+    closeInlineCreate();
+    const es = typeof currentLang !== 'undefined' && currentLang === 'es';
+    const st = { dateKey, start: h * 60 + m, dur: 60, type: defaultEntryType === 'projected' ? 'projected' : 'actual' };
+    const el = document.createElement('div');
+    el.className = 'icr'; el.style.top = (st.start / 60 * 40) + 'px';
+    el.innerHTML = `<div class="icr-time"></div>
+        <input class="icr-cat category-combo-input" placeholder="${es ? 'Categoría' : 'Category'}" autocomplete="off">
+        <textarea class="icr-name" rows="1" placeholder="${es ? 'Descripción (opcional)' : 'Description (optional)'}"></textarea>
+        <div class="icr-bar">
+          <div class="icr-seg"><button type="button" data-t="projected">${es ? 'Plan' : 'Plan'}</button><button type="button" data-t="actual">${es ? 'Hecho' : 'Done'}</button></div>
+          <button type="button" class="icr-dur" data-d="-30" title="${es ? 'Más corto' : 'Shorter'}">−</button><button type="button" class="icr-dur" data-d="30" title="${es ? 'Más largo' : 'Longer'}">+</button>
+          <button type="button" class="icr-more">${es ? 'Más…' : 'More…'}</button>
+          <button type="button" class="icr-ok" title="${es ? 'Guardar (Enter)' : 'Save (Enter)'}">✓</button>
+        </div>`;
+    ICR.el = el; ICR.st = st; ICR.dayCol = dayCol;
+    const cat = el.querySelector('.icr-cat'), name = el.querySelector('.icr-name');
+    const paint = () => {
+        el.querySelector('.icr-time').textContent = `${icrFmt(st.start)} – ${icrFmt(Math.min(st.start + st.dur, 1439))}`;
+        el.style.minHeight = Math.max(st.dur / 60 * 40, 0) + 'px';
+        const c = cat.value.trim().toLowerCase();
+        el.style.setProperty('--icr-c', c ? getCategoryColor(c) : 'var(--accent, #3d5a4c)');
+        el.classList.toggle('icr-plan', st.type === 'projected');
+        el.querySelectorAll('.icr-seg button').forEach(b => b.classList.toggle('on', b.dataset.t === st.type));
+    };
+    paint();
+    ['mousedown', 'dblclick', 'click', 'dragstart'].forEach(ev => el.addEventListener(ev, e => e.stopPropagation()));
+    cat.addEventListener('input', paint); cat.addEventListener('change', () => { paint(); setTimeout(() => name.focus(), 0); });
+    name.addEventListener('input', () => { name.style.height = 'auto'; name.style.height = name.scrollHeight + 'px'; });
+    el.addEventListener('keydown', e => {
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (typeof closeCatPicker === 'function') closeCatPicker(); closeInlineCreate(); return; }
+        if (e.key === 'Enter' && !e.shiftKey) {
+            if (e.target === cat) { const cp = document.getElementById('cat-picker'); if (cp && cp.style.display !== 'none' && cp.querySelector('.cp-row.active')) return; e.preventDefault(); if (typeof closeCatPicker === 'function') closeCatPicker(); name.focus(); return; }
+            if (e.target === name) { e.preventDefault(); commitInlineCreate(); }
+        }
+        e.stopPropagation();
+    });
+    el.querySelectorAll('.icr-seg button').forEach(b => b.addEventListener('click', () => { st.type = b.dataset.t; paint(); }));
+    el.querySelectorAll('.icr-dur').forEach(b => b.addEventListener('click', () => { st.dur = Math.max(15, Math.min(1439 - st.start, st.dur + +b.dataset.d)); paint(); }));
+    el.querySelector('.icr-ok').addEventListener('click', commitInlineCreate);
+    el.querySelector('.icr-more').addEventListener('click', e => {
+        const v = { c: cat.value, n: name.value }; const s0 = { ...st }; closeInlineCreate();
+        openQuickAddModal(s0.dateKey, Math.floor(s0.start / 60), e);
+        const set = (id, val) => { const x = document.getElementById(id); if (x) x.value = val; };
+        set('modal-category-name', v.c); set('modal-activity-name', v.n); set('modal-start-time', icrFmt(s0.start)); set('modal-duration-hours', String(s0.dur / 60));
+        if (typeof setModalType === 'function') setModalType(s0.type);
+    });
+    dayCol.appendChild(el);
+    setTimeout(() => { cat.focus(); document.addEventListener('pointerdown', icrOutside, true); }, 0);
+}
+function commitInlineCreate() {
+    if (!ICR.el) return;
+    const el = ICR.el, st = ICR.st;
+    const category = el.querySelector('.icr-cat').value.trim(), name = el.querySelector('.icr-name').value.trim();
+    if (typeof closeCatPicker === 'function') closeCatPicker();
+    closeInlineCreate();
+    if (!category && !name) return; // nothing typed: nothing saved
+    const end = Math.min(st.start + st.dur, 1439);
+    if (!timeData[st.dateKey]) timeData[st.dateKey] = [];
+    timeData[st.dateKey].push({ category: category || 'General', name, hours: Math.round((end - st.start) / 60 * 100) / 100, timeRange: `${icrFmt(st.start)} to ${icrFmt(end)}`, type: st.type });
+    saveData();
+    refreshApp();
+    if (typeof flushCloudSync === 'function') flushCloudSync();
+}
