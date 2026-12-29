@@ -16725,7 +16725,7 @@ function renderRailCal() {
         const lvl = hrs <= 0 ? 0 : hrs < 2 ? 1 : hrs < 4 ? 2 : hrs < 6 ? 3 : 4;
         const cls = ['rc-d', d.getMonth() !== mo ? 'rc-out' : '', k === todayK ? 'rc-today' : '', k === selectedDateStr ? 'rc-sel' : '', k >= wkA && k <= wkB ? 'rc-wk' : '', lvl ? 'rc-l' + lvl : ''].filter(Boolean).join(' ');
         const tip = `${d.getDate()} ${name.slice(0, 3)}${hrs > 0 ? ' · ' + Number(hrs.toFixed(1)) + ' h' : ''}`;
-        cells += `<button type="button" class="${cls}" title="${tip}" onclick="railCalPick('${k}')"><span>${d.getDate()}</span></button>`;
+        cells += `<button type="button" class="${cls}" title="${tip}" onclick="railCalPick('${k}')"><span>${d.getDate()}</span>${hrs > 0 ? `<small>${Number(hrs.toFixed(1))}h</small>` : ''}</button>`;
         d.setDate(d.getDate() + 1);
         if (i === 34 && d.getMonth() !== mo) break; // 5 rows are enough this month
     }
