@@ -8704,3 +8704,4 @@ html.beta-rail.cal-style-new .matrix-day-col .visual-block.projected, html.beta-
 .matrix-day-col .visual-block.stacked { box-shadow: 0 0 0 1.5px var(--card-bg, #fff) !important; }
 /* #198 a stacked planned block is opaque (pale solid color) so the block behind doesn't bleed through */
 .matrix-day-col .visual-block.projected.stacked { opacity: 1 !important; background: color-mix(in srgb, var(--block-color, #8e8e93) 55%, var(--card-bg, #fff)) !important; }
+html.beta-rail #tm-sessions { display: none !important; } /* #199 no "Today's sessions" list on the Timer page */
