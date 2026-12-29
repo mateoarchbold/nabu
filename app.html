@@ -20,7 +20,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <!-- fonts load without blocking the first paint -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261229z">
+    <link rel="stylesheet" href="index15budgetingappcss.css?v=20261230a">
     <!-- MP3 encoder for voice notes (smaller files). If it fails to load, voice notes are saved as WAV like before. -->
     <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js" defer></script>
     <!-- Paddle (payments) - loads in the background, never blocks the app -->
@@ -70,6 +70,9 @@
             </button>
             <button class="theme-toggle-btn" id="habits-menu-btn" data-mg="5" onclick="toggleHeaderMenu(); goHabitsPage()" title="Habits"><!-- #165 phone: Habits page (look B) -->
                 <span class="icon-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.3 1.2-3.8 2.5-5 .3 1.6 1 2.6 2 3-.5-3 0-5.5.5-8z"/></svg></span> <span id="habits-menu-lbl">Habits</span>
+            </button>
+            <button class="theme-toggle-btn" id="maps-menu-btn" onclick="toggleHeaderMenu(); goMapsPage()" title="Maps"><!-- #214 phone: Maps page -->
+                <span class="icon-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="16" width="7" height="5" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><path d="M10 5.5h4M17.5 8v8"/></svg></span> <span id="maps-menu-lbl">Maps</span>
             </button>
             <button class="theme-toggle-btn" id="reminders-btn" onclick="openRemindersModal()" title="Reminders and notifications">
                 <span class="icon-badge">🔔</span> <span>Reminders</span>
@@ -868,6 +871,11 @@
         </details>
 
         <!-- SECTION 3: NOTES -->
+        <!-- #214 Study maps (diagrams like Cacoo) - its own page; on the phone it opens from the ☰ menu -->
+        <details class="details-section maps-section" open data-mobile-section="maps" id="maps-section">
+            <summary class="details-summary"><span><svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="16" width="7" height="5" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><path d="M10 5.5h4M17.5 8v8"/></svg><span id="maps-title-lbl">Maps</span></span></summary>
+            <div class="details-content"><div id="maps-app" class="mp-app"></div></div>
+        </details>
         <details class="details-section" open id="notes-section" data-mobile-section="notes">
             <summary class="details-summary">
                 <span><svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg><span data-i18n="notes.sectionTitle">Notes</span></span>
@@ -1543,6 +1551,6 @@
 
     <!-- account system: loaded here (not in <head>) so the page can paint first -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="index15budgetingappjs.js?v=20261229z"></script>
+    <script src="index15budgetingappjs.js?v=20261230a"></script>
 </body>
 </html>

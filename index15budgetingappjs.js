@@ -1091,6 +1091,7 @@ function renderCategoryManagerDropdown() {
 function refreshApp() {
     macColorCache = null; // #150 recompute the color spread with the current categories
     if (typeof migrateNoteType === 'function') migrateNoteType(); // #67
+    if (typeof mpRefreshIfShown === 'function') setTimeout(mpRefreshIfShown, 0); // #214
     // remove duplicate copies of a chronometer session before drawing anything
     const copiesRemoved = typeof dedupeOverlappingCopies === 'function' && dedupeOverlappingCopies();
     const idsChanged = typeof ensureBlockIds === 'function' && ensureBlockIds();
@@ -4561,6 +4562,9 @@ document.addEventListener('keydown', (e) => {
         }
     }
 
+    if (!isTyping && ctrlOrCmd && (e.key.toLowerCase() === 'z' || e.key.toLowerCase() === 'y') && typeof mpActive === 'function' && mpActive()) { // #214 maps have their own undo
+        mpUndo(e.shiftKey || e.key.toLowerCase() === 'y'); e.preventDefault(); return;
+    }
     if (!isTyping && ctrlOrCmd && e.key.toLowerCase() === 'z') {
         if (e.shiftKey) {
             handleGlobalRedoClick();
@@ -6829,6 +6833,7 @@ let notesNotebooks = [];
 // duplicated or separately kept in sync between the two views.
 let boardProjects = [];
 let stepProjects = []; // #139 projects with steps (Kanban → Proyectos)
+let studyMaps = (() => { try { return JSON.parse(localStorage.getItem('studyMaps') || '[]'); } catch (_) { return []; } })(); // #214 study maps
 let habits = [];   // #164 habit definitions
 let habitLog = {}; // #164 { 'YYYY-MM-DD': { habitId: timesDone } }
 let activeBoardProject = localStorage.getItem('activeBoardProject') || '';
@@ -10553,7 +10558,7 @@ let realtimeChannel = null;
 
 // Bundles everything worth syncing into one payload for the `app_data` column.
 function buildSyncPayload() {
-    return { timeData, backlogItems, categoryGoals, customCategoryColors, notesData, notesNotebooks, boardProjects, trashedItems, manualCategories, hiddenCategories, stepProjects, habits, habitLog };
+    return { timeData, backlogItems, categoryGoals, customCategoryColors, notesData, notesNotebooks, boardProjects, trashedItems, manualCategories, hiddenCategories, stepProjects, habits, habitLog, studyMaps };
 }
 
 // Debounced cloud save — called from every existing local save function so
@@ -10981,6 +10986,7 @@ function applyCloudSnapshot(cloudData) {
     notesNotebooks = cloudData.notesNotebooks || [];
     boardProjects = cloudData.boardProjects || [];
     stepProjects = cloudData.stepProjects || []; // #139
+    studyMaps = mpUnion(studyMaps, cloudData.studyMaps || []); // #214 keeps maps saved here but not yet in the cloud
     habits = cloudData.habits || []; habitLog = cloudData.habitLog || {}; // #164
     trashedItems = cloudData.trashedItems || [];
     // manualCategories previously only lived in localStorage (this is
@@ -11000,6 +11006,7 @@ function applyCloudSnapshot(cloudData) {
     localStorage.setItem('notesNotebooks', JSON.stringify(notesNotebooks));
     localStorage.setItem('boardProjects', JSON.stringify(boardProjects));
     localStorage.setItem('stepProjects', JSON.stringify(stepProjects));
+    localStorage.setItem('studyMaps', JSON.stringify(studyMaps));
     localStorage.setItem('habits', JSON.stringify(habits)); localStorage.setItem('habitLog', JSON.stringify(habitLog));
     localStorage.setItem('trashedItems', JSON.stringify(trashedItems));
     localStorage.setItem('manualCategories', JSON.stringify(manualCategories));
@@ -11354,6 +11361,7 @@ async function logOutUser() {
     notesNotebooks = [];
     boardProjects = [];
     stepProjects = [];
+    studyMaps = [];
     habits = []; habitLog = {};
     activeBoardProject = '';
     activeNotebookFilter = '';
@@ -11373,6 +11381,7 @@ async function logOutUser() {
     localStorage.removeItem('notesNotebooks');
     localStorage.removeItem('boardProjects');
     localStorage.removeItem('stepProjects');
+    localStorage.removeItem('studyMaps');
     localStorage.removeItem('habits'); localStorage.removeItem('habitLog');
     localStorage.removeItem('activeBoardProject');
     localStorage.removeItem('activeNotebookFilter');
@@ -12015,7 +12024,7 @@ function hasStoredLogin() {
 // (the account's data stays safe in the cloud).
 function clearScreenForGuest(forgetCache) {
     timeData = {}; backlogItems = []; categoryGoals = {}; customCategoryColors = {};
-    notesData = []; notesNotebooks = []; boardProjects = []; stepProjects = []; habits = []; habitLog = {}; trashedItems = []; hiddenCategories = [];
+    notesData = []; notesNotebooks = []; boardProjects = []; stepProjects = []; studyMaps = []; habits = []; habitLog = {}; trashedItems = []; hiddenCategories = [];
     try { currentNoteId = null; } catch (_) {}
     if (forgetCache) {
         try {
@@ -12042,6 +12051,7 @@ function hydrateInstantlyFromLastKnownCache() {
         notesNotebooks = data.notesNotebooks || [];
         boardProjects = data.boardProjects || [];
         stepProjects = data.stepProjects || [];
+        studyMaps = data.studyMaps || [];
         habits = data.habits || []; habitLog = data.habitLog || {};
         trashedItems = data.trashedItems || [];
         hiddenCategories = data.hiddenCategories || [];
@@ -13974,6 +13984,7 @@ function mergeSyncPayload(base, local, cloud, includesNotes) {
     // lists of items with ids
     out.backlogItems = mergeById(base.backlogItems, local.backlogItems, cloud.backlogItems);
     out.stepProjects = mergeById(base.stepProjects, local.stepProjects, cloud.stepProjects); // #139
+    out.studyMaps = mergeById(base.studyMaps, local.studyMaps, cloud.studyMaps); // #214
     out.habits = mergeById(base.habits, local.habits, cloud.habits); // #164
     const hl = Object.assign({}, cloud.habitLog || {}); // #164 day by day, like the calendar
     new Set([...Object.keys(base.habitLog || {}), ...Object.keys(local.habitLog || {})]).forEach(d => {
@@ -14008,6 +14019,7 @@ function applyMergedStateLocally(merged, includesNotes) {
     customCategoryColors = merged.customCategoryColors || {};
     boardProjects = merged.boardProjects || [];
     stepProjects = merged.stepProjects || [];
+    studyMaps = merged.studyMaps || [];
     habits = merged.habits || []; habitLog = merged.habitLog || {};
     manualCategories = merged.manualCategories || [];
     hiddenCategories = merged.hiddenCategories || [];
@@ -14028,6 +14040,7 @@ function applyMergedStateLocally(merged, includesNotes) {
         localStorage.setItem('customCategoryColors', JSON.stringify(customCategoryColors));
         localStorage.setItem('boardProjects', JSON.stringify(boardProjects));
         localStorage.setItem('stepProjects', JSON.stringify(stepProjects));
+        localStorage.setItem('studyMaps', JSON.stringify(studyMaps));
         localStorage.setItem('habits', JSON.stringify(habits)); localStorage.setItem('habitLog', JSON.stringify(habitLog));
         localStorage.setItem('manualCategories', JSON.stringify(manualCategories));
         localStorage.setItem('hiddenCategories', JSON.stringify(hiddenCategories));
@@ -14898,7 +14911,8 @@ var BETA_RAIL_ITEMS = [
     ['stats', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>', 'Stats'],
     ['habits', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-4-1-6 1-9z"/></svg>', 'Habits'], // #165
     ['board', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/></svg>', 'Kanban'],
-    ['notes', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg>', 'Notes']
+    ['notes', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg>', 'Notes'],
+    ['maps', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="16" width="7" height="5" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><path d="M10 5.5h4M17.5 8v8"/></svg>', 'Maps'] // #214
 ];
 var BETA_RAIL_MENU_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
 function buildBetaRail() {
@@ -14917,9 +14931,10 @@ function buildBetaRail() {
 // #165 side menu in the app's language
 function updateBetaRailLabels() {
     const es = typeof currentLang !== 'undefined' && currentLang === 'es';
-    const L = es ? { timer: 'Cronómetro', plan: 'Plan', log: 'Resumen', stats: 'Estadísticas', habits: 'Hábitos', board: 'Kanban', notes: 'Notas', menu: 'Ajustes' }
-                 : { timer: 'Timer', plan: 'Plan', log: 'Summary', stats: 'Stats', habits: 'Habits', board: 'Kanban', notes: 'Notes', menu: 'Settings' };
+    const L = es ? { timer: 'Cronómetro', plan: 'Plan', log: 'Resumen', stats: 'Estadísticas', habits: 'Hábitos', board: 'Kanban', notes: 'Notas', maps: 'Mapas', menu: 'Ajustes' }
+                 : { timer: 'Timer', plan: 'Plan', log: 'Summary', stats: 'Stats', habits: 'Habits', board: 'Kanban', notes: 'Notes', maps: 'Maps', menu: 'Settings' };
     const hm = document.getElementById('habits-menu-lbl'); if (hm) hm.textContent = L.habits;
+    const mm = document.getElementById('maps-menu-lbl'); if (mm) mm.textContent = L.maps; const mt = document.getElementById('maps-title-lbl'); if (mt) mt.textContent = L.maps;
     document.querySelectorAll('#beta-rail .beta-rail-item').forEach(b => { const s = b.querySelector('.brl'); if (s) s.textContent = L[b.dataset.menu ? 'menu' : b.dataset.sec] || s.textContent; });
 }
 function betaRailGo(sec) {
@@ -14927,6 +14942,7 @@ function betaRailGo(sec) {
     betaRailSection = sec;
     document.documentElement.classList.toggle('tm-page', sec === 'timer'); // #166
     document.documentElement.dataset.rsec = sec; // #211
+    if (sec === 'maps') setTimeout(() => { if (typeof mpRender === 'function') mpRender(); }, 0); // #214
     if (sec === 'timer') setTimeout(tmScrollToNow, 30);
     try { localStorage.setItem('nabuBetaRailSection', sec); } catch (e) {}
     if (!document.documentElement.classList.contains('beta-rail')) return;
@@ -16732,3 +16748,359 @@ function renderRailCal() {
     el.innerHTML = `<div class="rc-head"><button type="button" class="rc-arr" onclick="railCalShift(-1)" aria-label="Previous month">◀</button><b>${name.charAt(0).toUpperCase() + name.slice(1)} ${y}</b><button type="button" class="rc-arr" onclick="railCalShift(1)" aria-label="Next month">▶</button></div>
         <div class="rc-grid">${W.map(w => `<i>${w}</i>`).join('')}${cells}</div>`;
 }
+
+// ===================================================================
+// #214 STUDY MAPS - diagrams for studying (like Cacoo, made simpler).
+// Its own page (side menu on the laptop, ☰ menu on the phone).
+// Boxes, arrows (with labels), text, groups, colors, zoom/pan, undo.
+//   Double-click empty space = new box · double-click a box = edit
+//   drag the small dot on a selected box onto another box = arrow
+//   Tab on a selected box = new connected box (fast mind maps)
+//   Delete = remove · Ctrl+Z / Ctrl+Shift+Z = undo / redo
+//   scroll = move around · Ctrl+scroll or pinch = zoom
+// Saved like Kanban (automatically, a moment after each change) and
+// synced to your account (studyMaps).
+// ===================================================================
+const MP = { id: null, tool: 'select', sel: null, drag: null, undo: {}, redo: {}, edit: null, ptrs: new Map(), pinch: null };
+const MP_COLORS = ['plain', 'yellow', 'blue', 'purple', 'green', 'red', 'dark'];
+function mpEs() { return typeof currentLang !== 'undefined' && currentLang === 'es'; }
+function mpId(p) { return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+function mpCur() { return studyMaps.find(m => m.id === MP.id) || null; }
+function mpEsc(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function mpUnion(local, cloud) { // keep the newer copy of each map; maps only on this device are kept
+    const out = new Map(); (cloud || []).forEach(m => out.set(m.id, m));
+    (local || []).forEach(m => { const c = out.get(m.id); if (!c || (m.updated || 0) > (c.updated || 0)) out.set(m.id, m); });
+    return [...out.values()];
+}
+let mpSaveTimer = null;
+function mpSave() {
+    clearTimeout(mpSaveTimer);
+    mpSaveTimer = setTimeout(() => {
+        try { localStorage.setItem('studyMaps', JSON.stringify(studyMaps)); } catch (e) { console.error('Could not save maps locally', e); }
+        if (typeof queueCloudSync === 'function') queueCloudSync();
+    }, 400);
+}
+function mpBefore() { // snapshot for undo, call BEFORE changing the map
+    const m = mpCur(); if (!m) return;
+    (MP.undo[m.id] = MP.undo[m.id] || []).push(JSON.stringify({ nodes: m.nodes, edges: m.edges }));
+    if (MP.undo[m.id].length > 60) MP.undo[m.id].shift();
+    MP.redo[m.id] = [];
+}
+function mpChanged() {
+    const m = mpCur(); if (m) m.updated = Date.now(); mpSave(); MP.sig = JSON.stringify(studyMaps);
+    const it = m && document.querySelector(`#maps-app .mp-item[data-id="${m.id}"] span`);
+    if (it) it.textContent = `${m.nodes.filter(n => n.kind !== 'group').length} ${mpEs() ? 'cajas' : 'boxes'}${m.category ? ' · ' + m.category : ''}`;
+}
+function mpUndo(redo) {
+    const m = mpCur(); if (!m) return;
+    const from = (redo ? MP.redo : MP.undo)[m.id] || [], to = ((redo ? MP.undo : MP.redo)[m.id] = (redo ? MP.undo : MP.redo)[m.id] || []);
+    if (!from.length) return;
+    to.push(JSON.stringify({ nodes: m.nodes, edges: m.edges }));
+    const st = JSON.parse(from.pop()); m.nodes = st.nodes; m.edges = st.edges; MP.sel = null;
+    mpChanged(); mpRender();
+}
+function mpActive() { const s = document.getElementById('maps-section'); return !!(s && s.offsetParent && mpCur()); }
+function mpRefreshIfShown() { // after data loads/syncs: redraw, unless you're in the middle of editing or dragging
+    const s = document.getElementById('maps-section'); if (!s || !s.offsetParent || MP.edit || MP.drag) return;
+    const sig = JSON.stringify(studyMaps); if (sig === MP.sig && document.querySelector('#maps-app .mp-side')) return; // nothing new
+    const cv = document.querySelector('#maps-app .mp-canvas'), had = cv && document.activeElement === cv;
+    mpRender(); if (had) document.querySelector('#maps-app .mp-canvas')?.focus({ preventScroll: true });
+}
+function goMapsPage() {
+    if (document.documentElement.classList.contains('beta-rail') && !(typeof isMobileNavViewport === 'function' && isMobileNavViewport())) betaRailGo('maps');
+    else setMobileSection('maps');
+    mpRender();
+}
+function mpNewMap() {
+    const es = mpEs();
+    const m = { id: mpId('map_'), name: es ? 'Mapa sin título' : 'Untitled map', category: '', nodes: [], edges: [], view: { x: 60, y: 60, z: 1 }, created: Date.now(), updated: Date.now() };
+    studyMaps.unshift(m); MP.id = m.id; MP.sel = null; mpSave(); mpRender();
+    setTimeout(() => { const t = document.querySelector('#maps-app .mp-name'); if (t) { t.focus(); t.select(); } }, 30);
+}
+function mpDeleteMap(id) {
+    const m = studyMaps.find(x => x.id === id); if (!m) return;
+    if (!confirm((mpEs() ? '¿Eliminar el mapa "' : 'Delete the map "') + m.name + '"?')) return;
+    studyMaps = studyMaps.filter(x => x.id !== id); if (MP.id === id) MP.id = studyMaps[0] ? studyMaps[0].id : null;
+    mpSave(); mpRender();
+}
+// ---------- rendering ----------
+function mpRender() {
+    const app = document.getElementById('maps-app'); if (!app) return;
+    MP.sig = JSON.stringify(studyMaps);
+    const es = mpEs();
+    if (!MP.id || !mpCur()) MP.id = studyMaps[0] ? studyMaps[0].id : null;
+    const m = mpCur();
+    const list = studyMaps.map(x => `<div class="mp-item${x.id === MP.id ? ' on' : ''}" data-id="${x.id}"><b>${mpEsc(x.name)}</b><span>${x.nodes.filter(n => n.kind !== 'group').length} ${es ? 'cajas' : 'boxes'}${x.category ? ' · ' + mpEsc(x.category) : ''}</span><button type="button" class="mp-del" data-del="${x.id}" title="${es ? 'Eliminar' : 'Delete'}">✕</button></div>`).join('');
+    const tool = (t, ic, lb, key) => `<button type="button" class="mp-tool${MP.tool === t ? ' on' : ''}" data-tool="${t}" title="${lb} (${key})">${ic}<span>${lb}</span></button>`;
+    app.innerHTML = `<div class="mp-side"><div class="mp-side-h">${es ? 'Mapas' : 'Maps'}</div><div class="mp-list">${list}</div><button type="button" class="mp-new" data-act="new">+ ${es ? 'Nuevo mapa' : 'New map'}</button></div>
+      <div class="mp-main">${m ? `
+        <div class="mp-top"><input class="mp-name" value="${mpEsc(m.name)}" aria-label="Map name"><input class="mp-cat category-combo-input" value="${mpEsc(m.category || '')}" placeholder="${es ? 'Categoría' : 'Category'}" autocomplete="off">
+          <div class="mp-tools">${tool('select', '↖', es ? 'Mover' : 'Select', 'V')}${tool('box', '▢', es ? 'Caja' : 'Box', 'B')}${tool('arrow', '→', es ? 'Flecha' : 'Arrow', 'A')}${tool('text', 'T', es ? 'Texto' : 'Text', 'T')}${tool('group', '⬚', es ? 'Grupo' : 'Group', 'G')}</div>
+          <div class="mp-colors">${MP_COLORS.map(c => `<button type="button" class="mp-sw mp-c-${c}" data-color="${c}" title="${c}"></button>`).join('')}</div>
+          <button type="button" class="mp-btn" data-act="delete" title="${es ? 'Eliminar selección' : 'Delete selection'} (Del)">🗑</button>
+        </div>
+        <div class="mp-canvas" tabindex="0"><div class="mp-stage"><svg class="mp-edges"><defs><marker id="mp-arrow" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" fill="#8e8e93"/></marker><marker id="mp-arrow-sel" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" fill="#3d5a4c"/></marker></defs></svg></div>
+          ${m.nodes.length ? '' : `<div class="mp-hint">${es ? 'Doble clic en cualquier parte para crear una caja.<br>Selecciona una caja y arrastra su punto ● hasta otra para unirlas con una flecha.<br><b>Tab</b> crea una caja conectada.' : 'Double-click anywhere to add a box.<br>Select a box and drag its ● dot onto another box to connect them.<br><b>Tab</b> adds a connected box.'}</div>`}
+          <div class="mp-zoom"><button type="button" data-act="zout">−</button><span class="mp-zl">${Math.round((m.view?.z || 1) * 100)}%</span><button type="button" data-act="zin">+</button><button type="button" data-act="fit" title="${es ? 'Ver todo' : 'Fit'}">⤢</button><button type="button" data-act="undo" title="Ctrl+Z">↶</button><button type="button" data-act="redo" title="Ctrl+Shift+Z">↷</button></div>
+        </div>` : `<div class="mp-empty"><h3>${es ? 'Mapas para estudiar' : 'Study maps'}</h3><p>${es ? 'Dibuja cajas y flechas para entender un tema, comparar opciones o planear un proyecto.' : 'Draw boxes and arrows to understand a topic, compare options or plan a project.'}</p><button type="button" class="mp-new big" data-act="new">+ ${es ? 'Crear mi primer mapa' : 'Create my first map'}</button></div>`}</div>`;
+    mpBindChrome(app);
+    if (m) { mpDrawNodes(); mpApplyView(); }
+}
+function mpApplyView() {
+    const m = mpCur(), st = document.querySelector('#maps-app .mp-stage'); if (!m || !st) return;
+    const v = m.view = m.view || { x: 60, y: 60, z: 1 };
+    st.style.transform = `translate(${v.x}px, ${v.y}px) scale(${v.z})`;
+    const zl = document.querySelector('#maps-app .mp-zl'); if (zl) zl.textContent = Math.round(v.z * 100) + '%';
+    const cv = document.querySelector('#maps-app .mp-canvas'); if (cv) { cv.style.backgroundSize = `${20 * v.z}px ${20 * v.z}px`; cv.style.backgroundPosition = `${v.x}px ${v.y}px`; }
+}
+function mpNodeHtml(n) {
+    const sel = MP.sel && MP.sel.type === 'node' && MP.sel.id === n.id;
+    const lines = String(n.text || '').split('\n'), title = lines.shift() || '', rest = lines.join('\n');
+    const inner = n.kind === 'group' ? `<div class="mp-glabel">${mpEsc(title) || '&nbsp;'}</div>`
+        : n.kind === 'text' ? `<div class="mp-ttext">${mpEsc(n.text || '') || '&nbsp;'}</div>`
+        : `<b>${mpEsc(title) || '&nbsp;'}</b>${rest ? `<small>${mpEsc(rest)}</small>` : ''}`;
+    return `<div class="mp-node mp-${n.kind} mp-c-${n.color || 'plain'}${sel ? ' sel' : ''}" data-id="${n.id}" style="left:${n.x}px;top:${n.y}px;width:${n.w}px;${n.kind === 'group' ? `height:${n.h}px;` : ''}">${inner}${sel ? `<i class="mp-rs" data-rs="1"></i>${n.kind !== 'group' ? '<i class="mp-link" data-link="1" title="Drag onto another box"></i>' : ''}` : ''}</div>`;
+}
+function mpDrawNodes() {
+    const m = mpCur(), st = document.querySelector('#maps-app .mp-stage'); if (!m || !st) return;
+    st.querySelectorAll('.mp-node, .mp-elabel').forEach(e => e.remove());
+    const order = [...m.nodes.filter(n => n.kind === 'group'), ...m.nodes.filter(n => n.kind !== 'group')];
+    st.insertAdjacentHTML('beforeend', order.map(mpNodeHtml).join(''));
+    mpDrawEdges();
+}
+function mpRect(n) {
+    const el = document.querySelector(`#maps-app .mp-node[data-id="${n.id}"]`);
+    return { x: n.x, y: n.y, w: el ? el.offsetWidth : n.w, h: el ? el.offsetHeight : (n.h || 50) };
+}
+function mpBorder(r, tx, ty) { // where the line from the box centre toward (tx,ty) leaves the box
+    const cx = r.x + r.w / 2, cy = r.y + r.h / 2, dx = tx - cx, dy = ty - cy;
+    if (!dx && !dy) return [cx, cy];
+    const s = Math.min(Math.abs((r.w / 2 + 4) / (dx || 1e-9)), Math.abs((r.h / 2 + 4) / (dy || 1e-9)));
+    return [cx + dx * s, cy + dy * s];
+}
+function mpDrawEdges(temp) {
+    const m = mpCur(), svg = document.querySelector('#maps-app .mp-edges'), st = document.querySelector('#maps-app .mp-stage'); if (!m || !svg) return;
+    svg.querySelectorAll('g.e, line.tmp').forEach(e => e.remove());
+    st.querySelectorAll('.mp-elabel').forEach(e => e.remove());
+    let labels = '';
+    m.edges.forEach(e => {
+        const a = m.nodes.find(n => n.id === e.from), b = m.nodes.find(n => n.id === e.to); if (!a || !b) return;
+        const ra = mpRect(a), rb = mpRect(b);
+        const [x1, y1] = mpBorder(ra, rb.x + rb.w / 2, rb.y + rb.h / 2), [x2, y2] = mpBorder(rb, ra.x + ra.w / 2, ra.y + ra.h / 2);
+        const sel = MP.sel && MP.sel.type === 'edge' && MP.sel.id === e.id;
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'e' + (sel ? ' sel' : '')); g.dataset.id = e.id;
+        g.innerHTML = `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="hit"/><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="vis" marker-end="url(#${sel ? 'mp-arrow-sel' : 'mp-arrow'})"/>`;
+        svg.appendChild(g);
+        if (e.label || sel) labels += `<div class="mp-elabel${sel ? ' sel' : ''}${e.label ? '' : ' empty'}" data-eid="${e.id}" style="left:${(x1 + x2) / 2}px;top:${(y1 + y2) / 2}px">${mpEsc(e.label) || (mpEs() ? '+ texto' : '+ label')}</div>`;
+    });
+    if (temp) { const l = document.createElementNS('http://www.w3.org/2000/svg', 'line'); l.setAttribute('class', 'tmp'); ['x1', 'y1', 'x2', 'y2'].forEach((k, i) => l.setAttribute(k, temp[i])); l.setAttribute('marker-end', 'url(#mp-arrow-sel)'); svg.appendChild(l); }
+    st.insertAdjacentHTML('beforeend', labels);
+}
+// ---------- helpers ----------
+function mpWorld(e) {
+    const m = mpCur(), cv = document.querySelector('#maps-app .mp-canvas'), r = cv.getBoundingClientRect(), v = m.view;
+    return [(e.clientX - r.left - v.x) / v.z, (e.clientY - r.top - v.y) / v.z];
+}
+function mpAddNode(kind, x, y, extra) {
+    const m = mpCur(); if (!m) return null;
+    mpBefore();
+    const n = Object.assign({ id: mpId('n'), kind, x: Math.round(x), y: Math.round(y), w: kind === 'group' ? 320 : kind === 'text' ? 200 : 170, h: kind === 'group' ? 220 : undefined, text: '', color: kind === 'group' ? 'plain' : (MP.lastColor || 'plain') }, extra || {});
+    m.nodes.push(n); MP.sel = { type: 'node', id: n.id }; mpChanged(); mpDrawNodes();
+    const hint = document.querySelector('#maps-app .mp-hint'); if (hint) hint.remove();
+    return n;
+}
+function mpInsideGroup(g, n) { const r = mpRect(n), cx = r.x + r.w / 2, cy = r.y + r.h / 2; return n !== g && n.kind !== 'group' && cx > g.x && cx < g.x + g.w && cy > g.y && cy < g.y + g.h; }
+function mpZoomAt(f, cx, cy) {
+    const m = mpCur(); if (!m) return; const v = m.view;
+    const nz = Math.max(0.25, Math.min(2.5, v.z * f)); const k = nz / v.z;
+    v.x = cx - (cx - v.x) * k; v.y = cy - (cy - v.y) * k; v.z = nz; mpApplyView(); mpSave();
+}
+function mpFit() {
+    const m = mpCur(), cv = document.querySelector('#maps-app .mp-canvas'); if (!m || !cv) return;
+    if (!m.nodes.length) { m.view = { x: 60, y: 60, z: 1 }; mpApplyView(); return; }
+    const rs = m.nodes.map(mpRect), x0 = Math.min(...rs.map(r => r.x)), y0 = Math.min(...rs.map(r => r.y)), x1 = Math.max(...rs.map(r => r.x + r.w)), y1 = Math.max(...rs.map(r => r.y + r.h));
+    const z = Math.max(0.25, Math.min(1.5, Math.min((cv.clientWidth - 80) / (x1 - x0 || 1), (cv.clientHeight - 80) / (y1 - y0 || 1))));
+    m.view = { z, x: (cv.clientWidth - (x1 - x0) * z) / 2 - x0 * z, y: (cv.clientHeight - (y1 - y0) * z) / 2 - y0 * z }; mpApplyView(); mpSave();
+}
+// ---------- editing text ----------
+function mpEditNode(id) {
+    const m = mpCur(), n = m && m.nodes.find(x => x.id === id), el = document.querySelector(`#maps-app .mp-node[data-id="${id}"]`); if (!n || !el) return;
+    mpEndEdit();
+    const es = mpEs();
+    const ta = document.createElement('textarea'); ta.className = 'mp-ta'; ta.value = n.text || '';
+    ta.placeholder = n.kind === 'group' ? (es ? 'Nombre del grupo' : 'Group name') : n.kind === 'text' ? (es ? 'Texto' : 'Text') : (es ? 'Título\n(Shift+Enter: descripción)' : 'Title\n(Shift+Enter: description)');
+    el.classList.add('editing'); el.appendChild(ta);
+    const grow = () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; }; grow();
+    ta.addEventListener('input', grow);
+    ta.addEventListener('keydown', e => {
+        e.stopPropagation();
+        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); mpEndEdit(); }
+        else if (e.key === 'Escape') { e.preventDefault(); mpEndEdit(); }
+        else if (e.key === 'Tab') { e.preventDefault(); mpEndEdit(); mpChild(); }
+    });
+    ta.addEventListener('pointerdown', e => e.stopPropagation());
+    ta.addEventListener('blur', () => setTimeout(() => { if (MP.edit && MP.edit.ta === ta) mpEndEdit(); }, 0));
+    MP.edit = { id, ta, before: n.text || '' };
+    ta.focus(); ta.select();
+}
+function mpEndEdit() {
+    const ed = MP.edit; if (!ed) return; MP.edit = null;
+    const m = mpCur(), n = m && m.nodes.find(x => x.id === ed.id);
+    if (n && ed.ta.value !== ed.before) { const v = ed.ta.value; n.text = ed.before; mpBefore(); n.text = v; mpChanged(); }
+    mpDrawNodes();
+    document.querySelector('#maps-app .mp-canvas')?.focus({ preventScroll: true });
+}
+function mpEditEdge(id) {
+    const m = mpCur(), e = m && m.edges.find(x => x.id === id), lb = document.querySelector(`#maps-app .mp-elabel[data-eid="${id}"]`); if (!e || !lb) return;
+    const inp = document.createElement('input'); inp.className = 'mp-ein'; inp.value = e.label || ''; inp.placeholder = mpEs() ? 'texto de la flecha' : 'arrow label';
+    lb.textContent = ''; lb.classList.remove('empty'); lb.appendChild(inp); inp.focus();
+    const done = () => { if (inp.value !== (e.label || '')) { mpBefore(); e.label = inp.value.trim(); mpChanged(); } mpDrawEdges(); };
+    inp.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter' || ev.key === 'Escape') { ev.preventDefault(); inp.blur(); } });
+    inp.addEventListener('pointerdown', ev => ev.stopPropagation());
+    inp.addEventListener('blur', done, { once: true });
+}
+function mpChild() { // Tab: new box to the right, connected
+    const m = mpCur(); if (!m || !MP.sel || MP.sel.type !== 'node') return;
+    const p = m.nodes.find(n => n.id === MP.sel.id); if (!p || p.kind === 'group') return;
+    const r = mpRect(p), kids = m.edges.filter(e => e.from === p.id).length;
+    const n = mpAddNode('box', r.x + r.w + 70, r.y + kids * 80, { color: p.color });
+    mpBefore(); m.edges.push({ id: mpId('e'), from: p.id, to: n.id, label: '' }); mpChanged(); mpDrawNodes();
+    mpEditNode(n.id);
+}
+function mpDeleteSel() {
+    const m = mpCur(); if (!m || !MP.sel) return;
+    mpBefore();
+    if (MP.sel.type === 'node') { m.nodes = m.nodes.filter(n => n.id !== MP.sel.id); m.edges = m.edges.filter(e => e.from !== MP.sel.id && e.to !== MP.sel.id); }
+    else m.edges = m.edges.filter(e => e.id !== MP.sel.id);
+    MP.sel = null; mpChanged(); mpDrawNodes();
+}
+// ---------- events ----------
+function mpBindChrome(app) {
+    app.querySelectorAll('.mp-item').forEach(el => el.addEventListener('click', e => { if (e.target.closest('.mp-del')) return; MP.id = el.dataset.id; MP.sel = null; mpRender(); }));
+    app.querySelectorAll('.mp-del').forEach(b => b.addEventListener('click', () => mpDeleteMap(b.dataset.del)));
+    app.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => {
+        const a = b.dataset.act, cv = app.querySelector('.mp-canvas');
+        if (a === 'new') mpNewMap();
+        else if (a === 'delete') mpDeleteSel();
+        else if (a === 'zin' || a === 'zout') mpZoomAt(a === 'zin' ? 1.2 : 1 / 1.2, cv.clientWidth / 2, cv.clientHeight / 2);
+        else if (a === 'fit') mpFit();
+        else if (a === 'undo') mpUndo(false); else if (a === 'redo') mpUndo(true);
+    }));
+    app.querySelectorAll('.mp-tool').forEach(b => b.addEventListener('click', () => { MP.tool = b.dataset.tool; app.querySelectorAll('.mp-tool').forEach(x => x.classList.toggle('on', x === b)); app.querySelector('.mp-canvas')?.classList.toggle('mp-adding', MP.tool !== 'select'); }));
+    app.querySelectorAll('.mp-sw').forEach(b => b.addEventListener('click', () => {
+        MP.lastColor = b.dataset.color; const m = mpCur();
+        if (m && MP.sel && MP.sel.type === 'node') { const n = m.nodes.find(x => x.id === MP.sel.id); if (n) { mpBefore(); n.color = b.dataset.color; mpChanged(); mpDrawNodes(); } }
+    }));
+    const name = app.querySelector('.mp-name'), cat = app.querySelector('.mp-cat');
+    if (name) { name.addEventListener('change', () => { const m = mpCur(); if (m) { m.name = name.value.trim() || m.name; mpChanged(); const it = app.querySelector(`.mp-item[data-id="${m.id}"] b`); if (it) it.textContent = m.name; } }); name.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') name.blur(); }); }
+    if (cat) { cat.addEventListener('change', () => { const m = mpCur(); if (m) { m.category = cat.value.trim().toLowerCase(); mpChanged(); } }); cat.addEventListener('keydown', e => e.stopPropagation()); }
+    const cv = app.querySelector('.mp-canvas'); if (!cv) return;
+    cv.addEventListener('pointerdown', mpDown);
+    cv.addEventListener('dblclick', mpDbl);
+    cv.addEventListener('wheel', e => {
+        e.preventDefault(); const r = cv.getBoundingClientRect();
+        if (e.ctrlKey || e.metaKey) mpZoomAt(Math.exp(-e.deltaY / 300), e.clientX - r.left, e.clientY - r.top);
+        else { const m = mpCur(); m.view.x -= e.deltaX; m.view.y -= e.deltaY; mpApplyView(); mpSave(); }
+    }, { passive: false });
+    cv.addEventListener('keydown', mpKey);
+}
+function mpDown(e) {
+    if (MP.edit) { if (e.target.closest('.mp-ta')) return; mpEndEdit(); }
+    const m = mpCur(); if (!m) return;
+    const cv = e.currentTarget; cv.focus({ preventScroll: true });
+    MP.ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+    if (MP.ptrs.size === 2) { // pinch to zoom
+        const [a, b] = [...MP.ptrs.values()]; MP.pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: m.view.z }; MP.drag = null; return;
+    }
+    const [wx, wy] = mpWorld(e);
+    const nodeEl = e.target.closest('.mp-node'), edgeG = e.target.closest('g.e'), lab = e.target.closest('.mp-elabel');
+    try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+    if (lab) { MP.sel = { type: 'edge', id: lab.dataset.eid }; mpDrawNodes(); mpEditEdge(lab.dataset.eid); return; }
+    if (e.target.dataset.link || (nodeEl && MP.tool === 'arrow')) {
+        MP.drag = { kind: 'link', from: nodeEl.dataset.id }; return;
+    }
+    if (e.target.dataset.rs) {
+        const n = m.nodes.find(x => x.id === nodeEl.dataset.id); const r = mpRect(n);
+        MP.drag = { kind: 'resize', id: n.id, sx: wx, sy: wy, w: r.w, h: r.h, before: JSON.stringify({ nodes: m.nodes, edges: m.edges }) }; return;
+    }
+    if (nodeEl) {
+        const n = m.nodes.find(x => x.id === nodeEl.dataset.id);
+        const moving = [n, ...(n.kind === 'group' ? m.nodes.filter(x => mpInsideGroup(n, x)) : [])];
+        const wasSel = MP.sel && MP.sel.type === 'node' && MP.sel.id === n.id;
+        MP.sel = { type: 'node', id: n.id };
+        if (!wasSel) mpDrawNodes();
+        MP.drag = { kind: 'move', sx: wx, sy: wy, items: moving.map(x => ({ n: x, x: x.x, y: x.y })), moved: false, before: JSON.stringify({ nodes: m.nodes, edges: m.edges }) };
+        return;
+    }
+    if (edgeG) { MP.sel = { type: 'edge', id: edgeG.dataset.id }; mpDrawNodes(); return; }
+    if (MP.tool === 'box' || MP.tool === 'text' || MP.tool === 'group') {
+        const n = mpAddNode(MP.tool, wx - (MP.tool === 'group' ? 20 : 85), wy - 20);
+        MP.tool = 'select'; document.querySelectorAll('#maps-app .mp-tool').forEach(x => x.classList.toggle('on', x.dataset.tool === 'select')); cv.classList.remove('mp-adding');
+        if (n) mpEditNode(n.id); return;
+    }
+    if (MP.sel) { MP.sel = null; mpDrawNodes(); }
+    MP.drag = { kind: 'pan', cx: e.clientX, cy: e.clientY, vx: m.view.x, vy: m.view.y };
+}
+function mpMove(e) {
+    if (!MP.ptrs.has(e.pointerId)) return;
+    MP.ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+    const m = mpCur(); if (!m) return;
+    if (MP.pinch && MP.ptrs.size >= 2) {
+        const [a, b] = [...MP.ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), r = document.querySelector('#maps-app .mp-canvas').getBoundingClientRect();
+        mpZoomAt((MP.pinch.z * d / MP.pinch.d) / m.view.z, (a[0] + b[0]) / 2 - r.left, (a[1] + b[1]) / 2 - r.top); return;
+    }
+    const d = MP.drag; if (!d) return;
+    if (d.kind === 'pan') { m.view.x = d.vx + e.clientX - d.cx; m.view.y = d.vy + e.clientY - d.cy; mpApplyView(); return; }
+    const [wx, wy] = mpWorld(e);
+    if (d.kind === 'move') {
+        const dx = wx - d.sx, dy = wy - d.sy; if (Math.abs(dx) + Math.abs(dy) > 2) d.moved = true;
+        d.items.forEach(it => { it.n.x = Math.round(it.x + dx); it.n.y = Math.round(it.y + dy); const el = document.querySelector(`#maps-app .mp-node[data-id="${it.n.id}"]`); if (el) { el.style.left = it.n.x + 'px'; el.style.top = it.n.y + 'px'; } });
+        mpDrawEdges();
+    } else if (d.kind === 'resize') {
+        const n = m.nodes.find(x => x.id === d.id); n.w = Math.max(80, Math.round(d.w + wx - d.sx)); if (n.kind === 'group') n.h = Math.max(80, Math.round(d.h + wy - d.sy));
+        const el = document.querySelector(`#maps-app .mp-node[data-id="${n.id}"]`); if (el) { el.style.width = n.w + 'px'; if (n.kind === 'group') el.style.height = n.h + 'px'; }
+        mpDrawEdges();
+    } else if (d.kind === 'link') {
+        const a = m.nodes.find(x => x.id === d.from), r = mpRect(a), [x1, y1] = mpBorder(r, wx, wy); mpDrawEdges([x1, y1, wx, wy]);
+    }
+}
+function mpUp(e) {
+    if (!MP.ptrs.has(e.pointerId)) return;
+    MP.ptrs.delete(e.pointerId);
+    if (MP.pinch) { if (MP.ptrs.size < 2) MP.pinch = null; return; }
+    const d = MP.drag; MP.drag = null; const m = mpCur(); if (!d || !m) return;
+    if (d.kind === 'pan') { mpSave(); return; }
+    if ((d.kind === 'move' && d.moved) || d.kind === 'resize') { (MP.undo[m.id] = MP.undo[m.id] || []).push(d.before); MP.redo[m.id] = []; mpChanged(); return; }
+    if (d.kind === 'link') {
+        const t = document.elementFromPoint(e.clientX, e.clientY), tgt = t && t.closest && t.closest('.mp-node');
+        if (tgt && tgt.dataset.id !== d.from && !m.edges.some(x => x.from === d.from && x.to === tgt.dataset.id)) { mpBefore(); m.edges.push({ id: mpId('e'), from: d.from, to: tgt.dataset.id, label: '' }); mpChanged(); }
+        else if (!tgt) { // dropped on empty space: create a new connected box there
+            const [wx, wy] = mpWorld(e); const n = mpAddNode('box', wx - 85, wy - 20); if (n) { mpBefore(); m.edges.push({ id: mpId('e'), from: d.from, to: n.id, label: '' }); mpChanged(); mpDrawNodes(); mpEditNode(n.id); return; }
+        }
+        mpDrawNodes();
+    }
+}
+window.addEventListener('pointermove', mpMove);
+window.addEventListener('pointerup', mpUp);
+window.addEventListener('pointercancel', mpUp);
+function mpDbl(e) {
+    if (MP.edit) return;
+    const nodeEl = e.target.closest('.mp-node'), edgeG = e.target.closest('g.e');
+    if (nodeEl) { MP.sel = { type: 'node', id: nodeEl.dataset.id }; mpDrawNodes(); mpEditNode(nodeEl.dataset.id); return; }
+    if (edgeG) { MP.sel = { type: 'edge', id: edgeG.dataset.id }; mpDrawNodes(); mpEditEdge(edgeG.dataset.id); return; }
+    if (e.target.closest('.mp-zoom, .mp-elabel')) return;
+    const [wx, wy] = mpWorld(e); const n = mpAddNode('box', wx - 85, wy - 20); if (n) mpEditNode(n.id);
+}
+function mpKey(e) {
+    if (MP.edit || e.target.closest('input, textarea')) return;
+    const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
+    if (mod) return;
+    if (k === 'delete' || k === 'backspace') { e.preventDefault(); mpDeleteSel(); }
+    else if (k === 'enter' && MP.sel) { e.preventDefault(); if (MP.sel.type === 'node') mpEditNode(MP.sel.id); else mpEditEdge(MP.sel.id); }
+    else if (k === 'tab') { e.preventDefault(); mpChild(); }
+    else if (k === 'escape') { MP.sel = null; mpDrawNodes(); }
+    else { const t = { v: 'select', b: 'box', a: 'arrow', t: 'text', g: 'group' }[k]; if (t) document.querySelector(`#maps-app .mp-tool[data-tool="${t}"]`)?.click(); }
+}
+// draw once the page is opened
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#beta-rail .beta-rail-item[data-sec="maps"]'); if (b) setTimeout(mpRender, 0); });
+setTimeout(() => { if (document.getElementById('maps-app') && !document.querySelector('#maps-app .mp-side')) mpRender(); }, 0);
