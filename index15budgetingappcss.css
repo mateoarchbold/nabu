@@ -8691,3 +8691,12 @@ html.beta-rail.cal-style-new .matrix-day-col .visual-block.projected, html.beta-
   html.beta-rail #today-sum-toggle { display: block !important; margin: 4px 14px 6px !important; font-size: .74rem !important; padding: 3px 8px !important; width: max-content; }
 }
 .visual-block.stacked { min-width: 0; overflow: hidden; } /* #196 */
+
+/* #197 laptop Timer page: "Show day totals" sits at the very bottom edge, the Today calendar uses the space */
+@media (min-width: 769px) {
+  html.beta-rail #today-strip-section > .details-content { position: relative; }
+  html.beta-rail #today-strip-section .today-strip-grid { height: calc(100vh - 100px) !important; padding-bottom: 22px !important; }
+  html.beta-rail #today-strip-section:has(#today-strip-sum:not(:empty)) .today-strip-grid { height: calc(100vh - 156px) !important; padding-bottom: 8px !important; }
+  html.beta-rail #today-strip-section #today-strip-sum:not(:empty) { padding-bottom: 24px !important; }
+  html.beta-rail #today-sum-toggle { position: absolute; left: 10px; bottom: 2px; margin: 0 !important; z-index: 3; background: var(--card-bg) !important; border-radius: 6px; }
+}
