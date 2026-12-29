@@ -8678,3 +8678,15 @@ html.light-theme.beta-rail.cal-style-new .matrix-day-col .visual-block.projected
 html.beta-rail.cal-style-new .matrix-day-col .visual-block.actual, html.beta-rail.cal-style-new .matrix-day-col .visual-block.live-timer-block,
 html.beta-rail.cal-style-new .matrix-day-col .visual-block.projected, html.beta-rail.cal-style-new .matrix-day-col .visual-block.planned { border-left: none !important; }
 @media (min-width: 769px) { html.beta-rail #planner-chrono-wrap #pci-cat, html.beta-rail #planner-chrono-wrap #pci-desc { width: 165px !important; } } /* #194 same width */
+
+/* #195 laptop Timer page: the Today calendar leaves room for "Show / Hide day totals" and the totals row */
+@media (min-width: 769px) {
+  html.beta-rail #today-strip-section .today-strip-grid { height: calc(100vh - 150px) !important; }
+  html.beta-rail #today-strip-section:has(#today-strip-sum:not(:empty)) .today-strip-grid { height: calc(100vh - 206px) !important; }
+  html.beta-rail #today-strip-section #today-strip-sum:not(:empty) { display: block !important; max-width: none; margin: 0; padding: 6px 14px 0; border-top: 1px solid var(--hair, var(--border-color)); }
+  html.beta-rail #today-strip-sum .mx-sum-today { display: flex !important; flex-direction: row !important; align-items: center; gap: 10px; padding: 2px 0 !important; border: none !important; }
+  html.beta-rail #today-strip-sum .mx-sum-pills { display: flex !important; flex-wrap: nowrap !important; overflow-x: auto; gap: 6px; flex: 1; min-width: 0; scrollbar-width: thin; }
+  html.beta-rail #today-strip-sum .mx-sum-pill { flex: none !important; width: auto !important; height: 30px !important; font-size: .76rem !important; }
+  html.beta-rail #today-strip-sum .mx-sum-total { font-size: 1rem !important; margin: 0 !important; flex: none; white-space: nowrap; }
+  html.beta-rail #today-sum-toggle { display: block !important; margin: 4px 14px 6px !important; font-size: .74rem !important; padding: 3px 8px !important; width: max-content; }
+}
