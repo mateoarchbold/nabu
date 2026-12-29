@@ -16363,33 +16363,35 @@ function startPlannerChronoInline() {
 function setCalStyleNew(on) { try { localStorage.setItem('nabuCalStyleNew', on ? '1' : '0'); } catch (_) {} document.documentElement.classList.toggle('cal-style-new', !!on); }
 (function () { let on = false; try { on = localStorage.getItem('nabuCalStyleNew') === '1'; } catch (_) {} document.documentElement.classList.toggle('cal-style-new', on); })();
 
-// #196 Stacking (like Google Calendar): blocks that share the same time are drawn
-// side by side, each narrower, so all of them stay visible. Pure layout - data untouched.
+// #196/#198 Stacking like Google Calendar: an activity that starts while another is still
+// going is drawn on top, shifted to the right, with a white outline (the earlier one stays
+// visible behind it). Activities that start at about the same time (within 30 min) share the
+// width side by side. Pure layout - data untouched.
 function stackOverlappingBlocks(col) {
-    const els = [...col.querySelectorAll(':scope > .visual-block')].map(el => {
+    const items = [...col.querySelectorAll(':scope > .visual-block')].map(el => {
         const top = parseFloat(el.style.top) || 0, h = parseFloat(el.style.height) || 0;
-        el.style.removeProperty('left'); el.style.removeProperty('width'); el.style.removeProperty('right'); el.classList.remove('stacked');
+        ['left', 'width', 'right', 'z-index'].forEach(p => el.style.removeProperty(p)); el.classList.remove('stacked');
         return { el, top, bot: top + Math.max(h, 18) };
     }).sort((a, b) => a.top - b.top || b.bot - a.bot);
-    let cluster = [], clusterEnd = -1;
-    const flush = () => {
-        if (cluster.length > 1) {
-            const colsEnd = [];
-            cluster.forEach(it => {
-                let c = colsEnd.findIndex(end => end <= it.top + 0.5);
-                if (c < 0) { c = colsEnd.length; colsEnd.push(it.bot); } else colsEnd[c] = it.bot;
-                it.c = c;
-            });
-            const n = colsEnd.length;
-            if (n > 1) cluster.forEach(it => {
-                it.el.style.left = `calc(${(it.c * 100 / n).toFixed(3)}% + 3px)`;
-                it.el.style.width = `calc(${(100 / n).toFixed(3)}% - 5px)`;
-                it.el.style.right = 'auto';
-                it.el.classList.add('stacked');
-            });
-        }
-        cluster = []; clusterEnd = -1;
-    };
-    els.forEach(it => { if (cluster.length && it.top >= clusterEnd - 0.5) flush(); cluster.push(it); clusterEnd = Math.max(clusterEnd, it.bot); });
-    flush();
+    const groups = [];
+    items.forEach(it => {
+        const g = groups[groups.length - 1];
+        if (g && it.top - g.top < 20 && it.top < g.end) { g.m.push(it); g.end = Math.max(g.end, it.bot); }
+        else groups.push({ top: it.top, end: it.bot, m: [it] });
+    });
+    const placed = [];
+    groups.forEach(g => {
+        const active = placed.filter(p => p.m.some(x => x.bot > g.top + 0.5));
+        g.depth = active.length ? Math.max(...active.map(p => p.depth)) + 1 : 0;
+        placed.push(g);
+        if (!g.depth && g.m.length === 1) return; // alone: full width
+        const indent = Math.min(g.depth * 14, 56), n = g.m.length, w = (100 - indent) / n;
+        g.m.forEach((it, i) => {
+            it.el.style.left = `calc(${(indent + i * w).toFixed(3)}% + ${i || g.depth ? 2 : 4}px)`;
+            it.el.style.width = `calc(${w.toFixed(3)}% - ${i || g.depth ? 4 : 6}px)`;
+            it.el.style.right = 'auto';
+            it.el.style.setProperty('z-index', String(13 + 2 * g.depth), 'important');
+            it.el.classList.add('stacked');
+        });
+    });
 }

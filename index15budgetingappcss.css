@@ -8700,3 +8700,7 @@ html.beta-rail.cal-style-new .matrix-day-col .visual-block.projected, html.beta-
   html.beta-rail #today-strip-section #today-strip-sum:not(:empty) { padding-bottom: 24px !important; }
   html.beta-rail #today-sum-toggle { position: absolute; left: 10px; bottom: 2px; margin: 0 !important; z-index: 3; background: var(--card-bg) !important; border-radius: 6px; }
 }
+/* #198 Google-style stacking: white outline so the block on top separates from the one behind */
+.matrix-day-col .visual-block.stacked { box-shadow: 0 0 0 1.5px var(--card-bg, #fff) !important; }
+/* #198 a stacked planned block is opaque (pale solid color) so the block behind doesn't bleed through */
+.matrix-day-col .visual-block.projected.stacked { opacity: 1 !important; background: color-mix(in srgb, var(--block-color, #8e8e93) 55%, var(--card-bg, #fff)) !important; }
