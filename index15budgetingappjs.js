@@ -3482,7 +3482,6 @@ function buildDayColumnEl(dateKey) {
 
             slot.addEventListener('dblclick', (e) => {
                 e.stopPropagation();
-                if (inlineCreateWanted(dayCol)) { openInlineCreate(dayCol, dateKey, h, e.offsetY >= 20 ? 30 : 0); return; } // #205
                 openQuickAddModal(dateKey, h, e);
             });
             addDoubleTapListener(slot, (e) => openQuickAddModal(dateKey, h, e));
@@ -5241,6 +5240,7 @@ function openQuickAddModal(dateKey, hour, clickEvent) {
         modal.style.display = 'block';
         positionModalNearClick(clickEvent);
     }
+    showQuickAddPreview(clickEvent, dateKey); // #208
 }
 
 function openEditModal(dateKey, index, clickEvent) {
@@ -5370,6 +5370,7 @@ function deleteModalActivity() {
 }
 
 function closeQuickAddModal() {
+    removeQuickAddPreview(); // #208
     const modal = document.getElementById('quick-add-modal');
     if (modal) modal.style.display = 'none';
     quickAddSlotInfo = null;
@@ -16642,83 +16643,50 @@ document.addEventListener('keydown', e => {
     if (e.target.id === 'board-add-name') { e.preventDefault(); addBoardItem(); document.getElementById('board-add-category')?.focus(); }
 });
 
-// ===================================================================
-// #205 TEST: double-click an empty spot on the big calendar (laptop) and a new
-// activity appears right there - type the category, Tab/Enter to the notes,
-// Enter to save. Plan/Done, −/+ length and "More…" (the full popup) are on it.
-// Esc cancels; clicking elsewhere saves if something was typed.
-// Turn off: setInlineCreate(false) (then double-click opens the popup again).
-// ===================================================================
-function inlineCreateOn() { try { return localStorage.getItem('nabuInlineCreate') !== '0'; } catch (_) { return true; } }
-function setInlineCreate(on) { try { localStorage.setItem('nabuInlineCreate', on ? '1' : '0'); } catch (_) {} }
-function inlineCreateWanted(dayCol) {
-    return inlineCreateOn() && window.matchMedia('(min-width: 769px)').matches && !!(dayCol && dayCol.closest('#planner-section'))
-        && !document.body.classList.contains('calendar-locked');
-}
-const ICR = { el: null };
-function closeInlineCreate() { if (ICR.el) { ICR.el.remove(); ICR.el = null; } document.removeEventListener('pointerdown', icrOutside, true); }
-function icrOutside(e) {
-    if (!ICR.el || ICR.el.contains(e.target)) return;
-    const cp = document.getElementById('cat-picker'); if (cp && cp.contains(e.target)) return;
-    commitInlineCreate();
-}
-function icrFmt(m) { return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; }
-function openInlineCreate(dayCol, dateKey, h, m) {
-    closeInlineCreate();
-    const es = typeof currentLang !== 'undefined' && currentLang === 'es';
-    const st = { dateKey, start: h * 60 + m, dur: 60, type: defaultEntryType === 'projected' ? 'projected' : 'actual' };
+// #208 Like Google Calendar: while the "add" popup is open, the new activity
+// is already drawn on the calendar where you double-clicked, and it follows
+// what you type (category/color, description, start time and length).
+// Only a preview - nothing is saved until you press Add.
+const QAP = { el: null };
+function removeQuickAddPreview() { if (QAP.el) { QAP.el.remove(); QAP.el = null; } document.getElementById('quick-add-modal')?.classList.remove('qa-has-preview'); }
+function showQuickAddPreview(clickEvent, dateKey) {
+    removeQuickAddPreview();
+    const col = clickEvent && clickEvent.target && clickEvent.target.closest ? clickEvent.target.closest('.matrix-day-col') : null;
+    if (!col || (col.dataset.date && col.dataset.date !== dateKey)) return;
     const el = document.createElement('div');
-    // #206 looks exactly like a normal block (same element class), just with
-    // an empty title and description you type straight into
-    el.className = `visual-block ${st.type} icr`;
-    el.style.top = (st.start / 60 * 40) + 'px';
-    el.style.height = (st.dur / 60 * 40) + 'px';
-    el.innerHTML = `<input class="visual-block-title icr-cat category-combo-input" placeholder="${es ? 'Actividad' : 'Activity'}" autocomplete="off">
-        <textarea class="icr-name" rows="1" placeholder="${es ? 'Descripción' : 'Description'}"></textarea>
-        <div class="visual-block-time"></div><div class="resize-handle icr-rs" title="Drag to change the length"></div>`;
-    ICR.el = el; ICR.st = st; ICR.dayCol = dayCol;
-    const cat = el.querySelector('.icr-cat'), name = el.querySelector('.icr-name');
-    const paint = () => {
-        el.querySelector('.visual-block-time').textContent = `${icrFmt(st.start)} to ${icrFmt(Math.min(st.start + st.dur, 1439))}`;
-        el.style.height = (st.dur / 60 * 40) + 'px';
-        const c = cat.value.trim().toLowerCase(), col = c ? getCategoryColor(c) : '#8e8e93';
-        el.style.backgroundColor = col; el.style.setProperty('--block-color', col); el.style.setProperty('--bk', col);
-    };
-    paint();
-    ['mousedown', 'dblclick', 'click', 'dragstart'].forEach(ev => el.addEventListener(ev, e => e.stopPropagation()));
-    cat.addEventListener('input', paint); cat.addEventListener('change', () => { paint(); setTimeout(() => name.focus(), 0); });
-    // #207 drag the bottom edge right away (description is optional) - 15-min steps
-    const rs = el.querySelector('.icr-rs');
-    rs.addEventListener('pointerdown', e => {
-        e.preventDefault(); e.stopPropagation();
-        const y0 = e.clientY, d0 = st.dur;
-        try { rs.setPointerCapture(e.pointerId); } catch (_) {}
-        const mv = ev => { st.dur = Math.max(15, Math.min(1439 - st.start, Math.round((d0 + (ev.clientY - y0) / 40 * 60) / 15) * 15)); paint(); };
-        const up = () => { rs.removeEventListener('pointermove', mv); rs.removeEventListener('pointerup', up); rs.removeEventListener('pointercancel', up); };
-        rs.addEventListener('pointermove', mv); rs.addEventListener('pointerup', up); rs.addEventListener('pointercancel', up);
-    });
-    el.addEventListener('keydown', e => {
-        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (typeof closeCatPicker === 'function') closeCatPicker(); closeInlineCreate(); return; }
-        if (e.key === 'Enter' && !e.shiftKey) {
-            if (e.target === cat) { const cp = document.getElementById('cat-picker'); if (cp && cp.style.display !== 'none' && cp.querySelector('.cp-row.active')) return; e.preventDefault(); if (typeof closeCatPicker === 'function') closeCatPicker(); name.focus(); return; }
-            if (e.target === name) { e.preventDefault(); commitInlineCreate(); }
-        }
-        e.stopPropagation();
-    });
-    dayCol.appendChild(el);
-    setTimeout(() => { cat.focus(); document.addEventListener('pointerdown', icrOutside, true); }, 0);
+    el.innerHTML = '<div class="visual-block-title"></div><div class="qa-p-name" style="font-size:0.65rem; line-height:1.1;"></div><div class="visual-block-time"></div>';
+    col.appendChild(el); QAP.el = el;
+    updateQuickAddPreview();
+    // put the popup NEXT TO the new block (not on top of it) and don't dim the calendar
+    const modal = document.getElementById('quick-add-modal'), box = document.getElementById('quick-add-modal-content');
+    if (modal) modal.classList.add('qa-has-preview');
+    if (box && window.innerWidth > 768) {
+        const cr = col.getBoundingClientRect(), pr = el.getBoundingClientRect(), br = box.getBoundingClientRect(), m = 10;
+        let x = (window.innerWidth - cr.right - 12 >= br.width + m) ? cr.right + 12 : cr.left - br.width - 12;
+        x = Math.max(m, Math.min(x, window.innerWidth - br.width - m));
+        const y = Math.max(m, Math.min(pr.top - 20, window.innerHeight - br.height - m));
+        box.style.left = x + 'px'; box.style.top = y + 'px';
+    }
 }
-function commitInlineCreate() {
-    if (!ICR.el) return;
-    const el = ICR.el, st = ICR.st;
-    const category = el.querySelector('.icr-cat').value.trim(), name = el.querySelector('.icr-name').value.trim();
-    if (typeof closeCatPicker === 'function') closeCatPicker();
-    closeInlineCreate();
-    if (!category && !name) return; // nothing typed: nothing saved
-    const end = Math.min(st.start + st.dur, 1439);
-    if (!timeData[st.dateKey]) timeData[st.dateKey] = [];
-    timeData[st.dateKey].push({ category: category || 'General', name, hours: Math.round((end - st.start) / 60 * 100) / 100, timeRange: `${icrFmt(st.start)} to ${icrFmt(end)}`, type: st.type });
-    saveData();
-    refreshApp();
-    if (typeof flushCloudSync === 'function') flushCloudSync();
+function updateQuickAddPreview() {
+    const el = QAP.el; if (!el || !quickAddSlotInfo || quickAddSlotInfo.mode !== 'add') return;
+    const es = typeof currentLang !== 'undefined' && currentLang === 'es';
+    const v = id => (document.getElementById(id)?.value || '');
+    const cat = v('modal-category-name').trim(), name = v('modal-activity-name').trim();
+    const [sh, sm] = (v('modal-start-time') || '09:00').split(':').map(Number);
+    let start = sh * 60 + (sm || 0), end;
+    if (typeof modalTimeMode !== 'undefined' && modalTimeMode === 'hours') end = start + Math.round((parseFloat(v('modal-duration-hours')) || 1) * 60);
+    else { const [eh, em] = (v('modal-end-time') || '10:00').split(':').map(Number); end = eh * 60 + (em || 0); }
+    end = Math.min(Math.max(end, start + 15), 1439);
+    const f = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    const col = cat ? getCategoryColor(cat.toLowerCase()) : '#8e8e93';
+    el.className = `visual-block ${modalEntryType === 'projected' ? 'projected' : 'actual'} qa-preview`;
+    el.style.top = (start / 60 * 40) + 'px'; el.style.height = ((end - start) / 60 * 40) + 'px';
+    el.style.backgroundColor = col; el.style.setProperty('--block-color', col); el.style.setProperty('--bk', col);
+    el.querySelector('.visual-block-title').textContent = cat || (es ? '(Sin título)' : '(No title)');
+    el.querySelector('.qa-p-name').textContent = name;
+    el.querySelector('.visual-block-time').textContent = `${f(start)} to ${f(end)}`;
 }
+['input', 'change', 'click'].forEach(ev => document.addEventListener(ev, e => {
+    if (QAP.el && e.target && e.target.closest && (e.target.closest('#quick-add-modal') || e.target.closest('#cat-picker'))) setTimeout(updateQuickAddPreview, 0);
+}, true));
