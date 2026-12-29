@@ -16868,6 +16868,7 @@ function mpRender() {
     const es = mpEs();
     if (!MP.id || !mpCur()) MP.id = studyMaps[0] ? studyMaps[0].id : null;
     const m = mpCur();
+    if (m && m.nodes.some(n => n.live && n.id !== CP.nodeId)) { m.nodes = m.nodes.filter(n => !n.live || n.id === CP.nodeId); mpSave(); } // #219 a live sheet left from an earlier session
     // #216 laid out like Cacoo: tools down the left, undo/zoom bottom-right,
     // titles panel (like Word's navigation pane) on the right.
     const ic = {
@@ -16888,6 +16889,7 @@ function mpRender() {
         unfull: '<svg viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>',
         tools: '<svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>',
         toolsOpen: '<svg viewBox="0 0 24 24"><path d="M5 3l14 8-6 1.5L10 19z"/><path d="M17 17l3 3"/></svg>',
+        cam: '<svg viewBox="0 0 24 24"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg>',
         sheets: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="13" height="15" rx="2"/><path d="M8 5V3.5h11a1.5 1.5 0 0 1 1.5 1.5v12H16.5"/></svg>',
         bg: '<svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="1"/><circle cx="12" cy="6" r="1"/><circle cx="18" cy="6" r="1"/><circle cx="6" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="18" cy="12" r="1"/><circle cx="6" cy="18" r="1"/><circle cx="12" cy="18" r="1"/><circle cx="18" cy="18" r="1"/></svg>'
     };
@@ -16914,6 +16916,7 @@ function mpRender() {
         <div class="mp-lbar"${MP.lbarHidden ? ' hidden' : ''}>
           ${tool('select', es ? 'Seleccionar' : 'Select', 'V')}${tool('title', es ? 'Título (aparece en la navegación)' : 'Title (shows in navigation)', 'H')}${tool('text', es ? 'Texto' : 'Text', 'T')}${tool('box', es ? 'Caja' : 'Box', 'B')}${tool('sticky', es ? 'Nota adhesiva' : 'Sticky note', 'S')}${tool('arrow', es ? 'Flecha (arrastra de una caja a otra)' : 'Arrow (drag from one box to another)', 'A')}${tool('group', es ? 'Grupo' : 'Group', 'G')}
           <button type="button" class="mp-tool" data-act="img" title="${es ? 'Imagen (o pega con Ctrl/Cmd+V)' : 'Image (or paste with Ctrl/Cmd+V)'}">${ic.image}</button>
+          <button type="button" class="mp-tool mp-campen-btn" data-act="campen" title="${es ? 'Cámara-lápiz (prueba): escribe en papel y aparece aquí' : 'Camera pen (test): write on paper, it shows up here'}">${ic.cam}</button>
           <i class="mp-lsep"></i>
           <button type="button" class="mp-tool" data-act="delete" title="${es ? 'Eliminar selección' : 'Delete selection'} (Del)">${ic.del}</button>
           <button type="button" class="mp-tool mp-lbar-close" data-act="tools" title="${es ? 'Ocultar herramientas' : 'Hide tools'}">${ic.tools}</button>
@@ -16975,11 +16978,12 @@ function mpApplyView() {
 function mpNodeHtml(n) {
     const sel = MP.sel && MP.sel.type === 'node' && MP.sel.id === n.id;
     const lines = String(n.text || '').split('\n'), title = lines.shift() || '', rest = lines.join('\n');
-    const inner = n.kind === 'image' ? `<img src="${mpEsc(n.src)}" alt="" draggable="false" onload="mpDrawEdges()">`
+    const inner = n.kind === 'image' && n.live ? `<img class="cp-live-img" src="${CP.lastPng || 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='}" alt="" draggable="false"><div class="cp-live-badge">● ${mpEs() ? 'En vivo' : 'Live'} · ${mpEs() ? 'código' : 'code'} <b>${mpEsc(CP.code || '')}</b></div>`
+        : n.kind === 'image' ? `<img src="${mpEsc(n.src)}" alt="" draggable="false" onload="mpDrawEdges()">`
         : n.kind === 'group' ? `<div class="mp-glabel">${mpEsc(title) || '&nbsp;'}</div>`
         : n.kind === 'text' ? `<div class="mp-ttext">${mpEsc(n.text || '') || '&nbsp;'}</div>`
         : `<b>${mpEsc(title) || '&nbsp;'}</b>${rest ? `<small>${mpEsc(rest)}</small>` : ''}`;
-    return `<div class="mp-node mp-${n.kind}${n.kind === 'sticky' ? ' mp-box' : ''}${n.hl ? ' mp-h' + n.hl : ''} mp-c-${n.color || 'plain'}${sel ? ' sel' : ''}" data-id="${n.id}" style="left:${n.x}px;top:${n.y}px;width:${n.w}px;${n.kind === 'group' ? `height:${n.h}px;` : ''}">${inner}${sel ? `<i class="mp-rs" data-rs="1"></i>${n.kind !== 'group' ? '<i class="mp-link" data-link="1" title="Drag onto another box"></i>' : ''}` : ''}</div>`;
+    return `<div class="mp-node mp-${n.kind}${n.kind === 'sticky' ? ' mp-box' : ''}${n.hl ? ' mp-h' + n.hl : ''}${n.live ? ' live' : ''}${n.ink ? ' mp-ink' : ''} mp-c-${n.color || 'plain'}${sel ? ' sel' : ''}" data-id="${n.id}" style="left:${n.x}px;top:${n.y}px;width:${n.w}px;${n.kind === 'group' ? `height:${n.h}px;` : ''}">${inner}${sel ? `<i class="mp-rs" data-rs="1"></i>${n.kind !== 'group' ? '<i class="mp-link" data-link="1" title="Drag onto another box"></i>' : ''}` : ''}</div>`;
 }
 function mpDrawNodes() {
     const m = mpCur(), st = document.querySelector('#maps-app .mp-stage'); if (!m || !st) return;
@@ -17108,6 +17112,7 @@ function mpBindChrome(app) {
         else if (a === 'fit') mpFit();
         else if (a === 'undo') mpUndo(false); else if (a === 'redo') mpUndo(true);
         else if (a === 'img') app.querySelector('.mp-file')?.click();
+        else if (a === 'campen') { cpOpenChooser(); }
         else if (a === 'full') { mpSetFull(!mpIsFull()); }
         else if (a === 'tools') { MP.lbarHidden = !MP.lbarHidden; try { localStorage.setItem('mpToolsHidden', MP.lbarHidden ? '1' : ''); } catch (_) {} app.querySelector('.mp-lbar').hidden = MP.lbarHidden; app.querySelector('.mp-lbar-open').hidden = !MP.lbarHidden; }
         else if (a === 'maps') { MP.mapsOpen = !MP.mapsOpen; app.querySelector('.mp-maps').hidden = !MP.mapsOpen; }
@@ -17283,7 +17288,7 @@ async function mpAddImages(files, at) {
         const showW = Math.min(520, w);
         const [x, y] = at ? [Math.round(at[0]), Math.round(at[1])] : mpNextImageSpot(showW); at = null;
         let src = null, path = null;
-        if (typeof uploadNoteMediaBlob === 'function') { const up = await uploadNoteMediaBlob(blob, 'jpg'); src = up.url; path = up.path; }
+        if (typeof uploadNoteMediaBlob === 'function') { const up = await uploadNoteMediaBlob(blob, 'jpg'); if (up && typeof up.url === 'string') { src = up.url; path = up.path; } }
         if (!src) src = await blobToDataUrl(blob);
         const n = mpAddNode('image', x, y, { w: showW, ratio: h / w, src, path: path || undefined, text: '' });
         if (n) { n.color = 'plain'; MP.lastImg = n.id; }
@@ -17307,3 +17312,236 @@ document.addEventListener('drop', e => {
     e.preventDefault(); const files = [...(e.dataTransfer?.files || [])]; if (!files.length) return;
     mpAddImages(files, mpWorld(e)); // first image where you dropped it, the rest below it
 });
+
+// ===================================================================
+// #219 CAMERA PEN (test) - write on paper, it appears on the map.
+// The phone looks at the paper through its camera, keeps ONLY the pen
+// marks and sends them live to the map on the laptop. Nothing is
+// recorded: each camera frame is checked and thrown away right away.
+// Phone and laptop talk through a short-lived live channel on your own
+// account (same login on both, plus a 6-character code). Nothing is
+// saved until you press "Done" - then the writing becomes a normal
+// image on the map (see-through background, like ink).
+// ===================================================================
+const CP = { code: null, ch: null, nodeId: null, mapId: null, lastPng: null, phone: null };
+function cpEs() { return mpEs(); }
+function cpChannel(code) {
+    if (!currentUser || !supabaseClient || typeof supabaseClient.channel !== 'function') return null;
+    return supabaseClient.channel('nabu-campen-' + currentUser.id + '-' + code, { config: { broadcast: { self: false, ack: false } } });
+}
+function cpOpenChooser() {
+    const es = cpEs();
+    if (!currentUser) { alert(es ? 'Inicia sesión con la misma cuenta en el teléfono y en el computador para usar la cámara-lápiz.' : 'Log in with the same account on your phone and your laptop to use the camera pen.'); return; }
+    document.getElementById('cp-chooser')?.remove();
+    const d = document.createElement('div'); d.id = 'cp-chooser'; d.className = 'cp-modal';
+    d.innerHTML = `<div class="cp-card"><h3>${es ? 'Cámara-lápiz' : 'Camera pen'} <small>${es ? 'prueba' : 'test'}</small></h3>
+      <p>${es ? 'Pon el teléfono en un soporte mirando tu hoja. Lo que escribas con lápiz oscuro aparece en este mapa.' : 'Put your phone on a stand looking down at your paper. What you write with a dark pen shows up on this map.'}</p>
+      <button type="button" class="cp-big" data-cp="show">🖥  ${es ? 'Mostrar la escritura aquí' : 'Show the writing here'}<span>${es ? 'en este mapa (computador)' : 'on this map (laptop)'}</span></button>
+      <button type="button" class="cp-big" data-cp="camera">📷  ${es ? 'Usar este dispositivo como cámara' : 'Use this device as the camera'}<span>${es ? 'en el teléfono' : 'on the phone'}</span></button>
+      <button type="button" class="cp-x" data-cp="close">${es ? 'Cancelar' : 'Cancel'}</button></div>`;
+    document.body.appendChild(d);
+    d.addEventListener('click', e => { const b = e.target.closest('[data-cp]'); if (!b && e.target !== d) return; d.remove(); if (!b) return;
+        if (b.dataset.cp === 'show') cpStartReceiver(); else if (b.dataset.cp === 'camera') cpStartPhone(); });
+}
+// ---------- laptop side ----------
+function cpStartReceiver() {
+    const m = mpCur(); if (!m) return; const es = cpEs();
+    cpStopReceiver(true);
+    const cv = document.querySelector('#maps-app .mp-canvas'), v = m.view;
+    const code = Math.random().toString(36).slice(2, 8).toUpperCase().replace(/[O0I1L]/g, 'X');
+    CP.code = code; CP.lastPng = null; CP.mapId = m.id;
+    const w = 520, cx = cv ? (cv.clientWidth / 2 - v.x) / v.z - w / 2 : 0, cy = cv ? (80 - v.y) / v.z : 0;
+    const n = mpAddNode('image', cx, cy, { w, ratio: 1.414, src: '', live: true, color: 'plain' });
+    CP.nodeId = n.id;
+    const ch = cpChannel(code); CP.ch = ch;
+    if (ch) {
+        ch.on('broadcast', { event: 'ink' }, ({ payload }) => {
+            if (!payload || !payload.png) return;
+            CP.lastPng = payload.png;
+            const node = mpCur() && mpCur().nodes.find(x => x.id === CP.nodeId);
+            if (node && payload.ratio && Math.abs((node.ratio || 0) - payload.ratio) > .01) { node.ratio = payload.ratio; }
+            const img = document.querySelector(`#maps-app .mp-node[data-id="${CP.nodeId}"] .cp-live-img`); if (img) img.src = payload.png;
+            cpBar('live');
+        }).on('broadcast', { event: 'hello' }, () => cpBar('connected'))
+          .on('broadcast', { event: 'done' }, () => cpFinish())
+          .on('broadcast', { event: 'bye' }, () => cpBar('waiting'))
+          .subscribe();
+    }
+    cpBar('waiting'); mpDrawNodes();
+}
+function cpBar(state) {
+    const es = cpEs(); let bar = document.getElementById('cp-bar');
+    if (!CP.code) { bar?.remove(); return; }
+    if (!bar) { bar = document.createElement('div'); bar.id = 'cp-bar'; document.querySelector('#maps-app .mp-wrap')?.appendChild(bar); }
+    if (!bar.isConnected) document.querySelector('#maps-app .mp-wrap')?.appendChild(bar);
+    const txt = state === 'live' ? (es ? 'Recibiendo tu escritura' : 'Receiving your writing') : state === 'connected' ? (es ? 'Teléfono conectado · empieza a escribir' : 'Phone connected · start writing') : (es ? 'En el teléfono: Mapas → 📷 → "Usar como cámara" → código' : 'On your phone: Maps → 📷 → "Use as the camera" → code');
+    bar.className = 'cp-bar ' + state;
+    bar.innerHTML = `<i></i><span>${txt}</span><b class="cp-code">${CP.code}</b><button type="button" data-cpb="done">${es ? 'Listo' : 'Done'}</button><button type="button" data-cpb="cancel" class="ghost">${es ? 'Cancelar' : 'Cancel'}</button>`;
+    bar.onclick = e => { const b = e.target.closest('[data-cpb]'); if (!b) return; if (b.dataset.cpb === 'done') cpFinish(); else cpStopReceiver(); };
+}
+async function cpFinish() { // turn the live sheet into a normal image on the map
+    const id = CP.nodeId, png = CP.lastPng, mapId = CP.mapId;
+    const m = studyMaps.find(x => x.id === mapId), n = m && m.nodes.find(x => x.id === id);
+    cpStopReceiver(true, true);
+    if (!n) return;
+    if (!png) { m.nodes = m.nodes.filter(x => x !== n); mpChanged(); mpDrawNodes(); return; }
+    let src = null, path = null;
+    try {
+        const blob = await (await fetch(png)).blob();
+        if (typeof uploadNoteMediaBlob === 'function') { const up = await uploadNoteMediaBlob(blob, 'png'); if (up && typeof up.url === 'string') { src = up.url; path = up.path; } }
+    } catch (_) {}
+    n.src = src || png; if (path) n.path = path; delete n.live; n.ink = true;
+    mpChanged(); if (MP.id === mapId) mpDrawNodes();
+}
+function cpStopReceiver(keepNode, keepLive) {
+    if (CP.ch) { try { CP.ch.unsubscribe(); supabaseClient.removeChannel && supabaseClient.removeChannel(CP.ch); } catch (_) {} }
+    if (!keepNode && CP.nodeId) { const m = studyMaps.find(x => x.id === CP.mapId); if (m) { m.nodes = m.nodes.filter(x => x.id !== CP.nodeId); mpChanged(); } }
+    CP.ch = null; CP.code = null; if (!keepLive) { CP.nodeId = null; }
+    document.getElementById('cp-bar')?.remove();
+    if (!keepNode) mpDrawNodes();
+}
+// ---------- phone side ----------
+function cpStartPhone() {
+    const es = cpEs();
+    const code = (prompt(es ? 'Escribe el código que aparece en el computador:' : 'Type the code shown on the laptop:') || '').trim().toUpperCase();
+    if (!code) return;
+    const ov = document.createElement('div'); ov.id = 'cp-phone'; ov.className = 'cp-phone';
+    ov.innerHTML = `<video playsinline muted autoplay></video><canvas class="cp-ov"></canvas>
+      <div class="cp-ptop"><span class="cp-msg">${es ? 'Toca las 4 esquinas de la hoja: arriba-izq, arriba-der, abajo-der, abajo-izq' : 'Tap the 4 corners of the paper: top-left, top-right, bottom-right, bottom-left'}</span></div>
+      <div class="cp-pbot"><button type="button" data-p="redo">${es ? 'Esquinas otra vez' : 'Redo corners'}</button><button type="button" data-p="clear">${es ? 'Borrar' : 'Clear'}</button><button type="button" data-p="view">${es ? 'Ver tinta' : 'Show ink'}</button><button type="button" data-p="done" class="pri">${es ? 'Listo' : 'Done'}</button><button type="button" data-p="close">✕</button></div>`;
+    document.body.appendChild(ov);
+    const P = CP.phone = { ov, code, corners: [], running: true, H: null, out: null, stable: null, ink: null, inkRGB: null, dirty: false, lastSend: 0, showInk: false, video: ov.querySelector('video'), ovc: ov.querySelector('.cp-ov') };
+    P.ch = cpChannel(code); if (P.ch) P.ch.subscribe(st => { if (st === 'SUBSCRIBED') P.ch.send({ type: 'broadcast', event: 'hello', payload: {} }); });
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
+        .then(st => { P.stream = st; P.video.srcObject = st; P.video.play().catch(() => {}); requestAnimationFrame(cpDrawOverlay); })
+        .catch(err => { alert((es ? 'No se pudo abrir la cámara: ' : 'Could not open the camera: ') + (err.message || err)); cpStopPhone(); });
+    P.ovc.addEventListener('pointerdown', e => {
+        if (P.corners.length >= 4) return;
+        const r = P.video.getBoundingClientRect(), vw = P.video.videoWidth, vh = P.video.videoHeight; if (!vw) return;
+        const k = Math.max(r.width / vw, r.height / vh), ox = (r.width - vw * k) / 2, oy = (r.height - vh * k) / 2; // object-fit: cover
+        P.corners.push([(e.clientX - r.left - ox) / k, (e.clientY - r.top - oy) / k]);
+        if (P.corners.length === 4) cpSetup(P);
+    });
+    ov.querySelector('.cp-pbot').addEventListener('click', e => {
+        const b = e.target.closest('[data-p]'); if (!b) return; const a = b.dataset.p;
+        if (a === 'redo') { P.corners = []; P.H = null; ov.querySelector('.cp-msg').textContent = es ? 'Toca las 4 esquinas de la hoja' : 'Tap the 4 corners of the paper'; }
+        else if (a === 'clear') { if (P.ink) { P.ink.fill(0); P.stable.fill(0); P.dirty = true; } }
+        else if (a === 'view') { P.showInk = !P.showInk; b.classList.toggle('on', P.showInk); }
+        else if (a === 'done') { cpSend(P, true).then(() => { P.ch && P.ch.send({ type: 'broadcast', event: 'done', payload: {} }); setTimeout(cpStopPhone, 300); }); }
+        else if (a === 'close') cpStopPhone();
+    });
+}
+function cpStopPhone() {
+    const P = CP.phone; if (!P) return; P.running = false;
+    try { P.ch && P.ch.send({ type: 'broadcast', event: 'bye', payload: {} }); } catch (_) {}
+    setTimeout(() => { try { P.ch && (P.ch.unsubscribe(), supabaseClient.removeChannel && supabaseClient.removeChannel(P.ch)); } catch (_) {} }, 200);
+    if (P.stream) P.stream.getTracks().forEach(t => t.stop());
+    P.ov.remove(); CP.phone = null;
+}
+function cpHomography(src, dst) { // 3x3 matrix mapping dst(u,v) -> src(x,y)
+    const A = [], b = [];
+    for (let i = 0; i < 4; i++) { const [x, y] = src[i], [u, v] = dst[i];
+        A.push([u, v, 1, 0, 0, 0, -u * x, -v * x]); b.push(x);
+        A.push([0, 0, 0, u, v, 1, -u * y, -v * y]); b.push(y); }
+    for (let c = 0; c < 8; c++) { let p = c; for (let r = c + 1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+        [A[c], A[p]] = [A[p], A[c]]; [b[c], b[p]] = [b[p], b[c]];
+        for (let r = 0; r < 8; r++) if (r !== c) { const f = A[r][c] / A[c][c]; for (let k = c; k < 8; k++) A[r][k] -= f * A[c][k]; b[r] -= f * b[c]; } }
+    const h = b.map((v, i) => v / A[i][i]); return [h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7], 1];
+}
+function cpSetup(P) {
+    const es = cpEs(), c = P.corners, d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    const w = (d(c[0], c[1]) + d(c[3], c[2])) / 2, h = (d(c[0], c[3]) + d(c[1], c[2])) / 2;
+    const OW = 760, OH = Math.max(200, Math.min(1400, Math.round(OW * h / w)));
+    P.OW = OW; P.OH = OH; P.H = cpHomography(c, [[0, 0], [OW, 0], [OW, OH], [0, OH]]);
+    const N = OW * OH; P.ink = new Uint8Array(N); P.stable = new Uint8Array(N); P.inkRGB = new Uint8ClampedArray(N * 3);
+    P.L = new Uint8Array(N); P.R = new Uint8Array(N); P.G = new Uint8Array(N); P.B = new Uint8Array(N); P.cand = new Uint8Array(N);
+    P.out = document.createElement('canvas'); P.out.width = OW; P.out.height = OH;
+    P.frame = document.createElement('canvas');
+    P.ov.querySelector('.cp-msg').textContent = es ? 'Listo. Escribe con lápiz oscuro; aparece en el computador cuando apartas la mano.' : 'Ready. Write with a dark pen; it shows on the laptop when your hand moves away.';
+    cpLoop(P);
+}
+function cpLoop(P) {
+    if (!P.running || !P.H) return;
+    const t0 = performance.now();
+    try { cpProcess(P); } catch (e) { console.error('camera pen', e); }
+    const now = performance.now();
+    if (P.dirty && now - P.lastSend > 700) cpSend(P);
+    setTimeout(() => cpLoop(P), Math.max(60, 250 - (now - t0)));
+}
+function cpProcess(P) {
+    const v = P.video, vw = v.videoWidth, vh = v.videoHeight; if (!vw) return;
+    if (P.frame.width !== vw) { P.frame.width = vw; P.frame.height = vh; }
+    const fc = P.frame.getContext('2d', { willReadFrequently: true }); fc.drawImage(v, 0, 0, vw, vh);
+    const src = fc.getImageData(0, 0, vw, vh).data;
+    const { OW, OH, H, L, R, G, B, cand, stable, ink, inkRGB } = P, N = OW * OH;
+    // 1) straighten the paper (perspective) and read each pixel
+    for (let y = 0, i = 0; y < OH; y++) for (let x = 0; x < OW; x++, i++) {
+        const z = H[6] * x + H[7] * y + 1, sx = ((H[0] * x + H[1] * y + H[2]) / z) | 0, sy = ((H[3] * x + H[4] * y + H[5]) / z) | 0;
+        if (sx < 0 || sy < 0 || sx >= vw || sy >= vh) { L[i] = 255; R[i] = G[i] = B[i] = 255; continue; }
+        const j = (sy * vw + sx) * 4, r = src[j], g = src[j + 1], b = src[j + 2];
+        R[i] = r; G[i] = g; B[i] = b; L[i] = (r * 77 + g * 150 + b * 29) >> 8;
+    }
+    // 2) paper brightness around each spot (so shadows don't count as ink)
+    const BS = 32, bw = Math.ceil(OW / BS), bh = Math.ceil(OH / BS), bm = new Float32Array(bw * bh);
+    for (let by = 0; by < bh; by++) for (let bx = 0; bx < bw; bx++) {
+        // the 80th-percentile-ish brightness of the block: average of its brighter half
+        let s = 0, n = 0, s2 = 0, n2 = 0;
+        for (let y = by * BS; y < Math.min(OH, by * BS + BS); y += 2) for (let x = bx * BS; x < Math.min(OW, bx * BS + BS); x += 2) { s += L[y * OW + x]; n++; }
+        const mean = s / n;
+        for (let y = by * BS; y < Math.min(OH, by * BS + BS); y += 2) for (let x = bx * BS; x < Math.min(OW, bx * BS + BS); x += 2) { const l = L[y * OW + x]; if (l >= mean) { s2 += l; n2++; } }
+        bm[by * bw + bx] = n2 ? s2 / n2 : mean;
+    }
+    const sorted = Array.from(bm).sort((a, b) => a - b), paper = sorted[Math.floor(sorted.length * .75)] || 200;
+    // 3) ink candidates: clearly darker than the paper nearby, and not skin-colored
+    for (let y = 0, i = 0; y < OH; y++) { const fy = Math.min(bh - 1.001, Math.max(0, y / BS - .5)), y0 = fy | 0, ty = fy - y0;
+        for (let x = 0; x < OW; x++, i++) { const fx = Math.min(bw - 1.001, Math.max(0, x / BS - .5)), x0 = fx | 0, tx = fx - x0;
+            const bg = (bm[y0 * bw + x0] * (1 - tx) + bm[y0 * bw + x0 + 1] * tx) * (1 - ty) + (bm[(y0 + 1) * bw + x0] * (1 - tx) + bm[(y0 + 1) * bw + x0 + 1] * tx) * ty;
+            const r = R[i], g = G[i], b = B[i];
+            const skin = r > 70 && r > g + 12 && r > b + 18 && (r - Math.min(g, b)) > 22 && Math.abs(r - g) < 120 && !(b > r);
+            const edge = x < 10 || y < 10 || x >= OW - 10 || y >= OH - 10; // the paper's border / desk peeking in
+            cand[i] = (!edge && L[i] < bg * 0.72 && bg > paper * 0.75 && !skin) ? 1 : 0;
+        } }
+    // 4) hand / big shadow: dark areas that are thick (ink lines are thin) - and a margin around them
+    const ii = new Uint32Array((OW + 1) * (OH + 1)), W1 = OW + 1;
+    const integ = (arr, out) => { for (let y = 0; y < OH; y++) { let row = 0; for (let x = 0; x < OW; x++) { row += arr[y * OW + x]; out[(y + 1) * W1 + x + 1] = out[y * W1 + x + 1] + row; } } };
+    let area = 0;
+    const box = (out, x, y, r) => { const xa = x > r ? x - r : 0, ya = y > r ? y - r : 0, xb = x + r + 1 < OW ? x + r + 1 : OW, yb = y + r + 1 < OH ? y + r + 1 : OH; area = (xb - xa) * (yb - ya); return out[yb * W1 + xb] - out[ya * W1 + xb] - out[yb * W1 + xa] + out[ya * W1 + xa]; };
+    // darkness including skin (the hand itself), measured against the whole paper
+    const dark = P.dark || (P.dark = new Uint8Array(N));
+    for (let i = 0; i < N; i++) dark[i] = (L[i] < paper * 0.8 && !ink[i]) ? 1 : 0; // already-kept ink doesn't count as hand
+    integ(dark, ii);
+    const blob = P.blob || (P.blob = new Uint8Array(N));
+    for (let y = 0, i = 0; y < OH; y++) for (let x = 0; x < OW; x++, i++) { const s = box(ii, x, y, 22); blob[i] = s / area > 0.55 ? 1 : 0; } // a hand fills most of a ~1 cm square; writing never does
+    const ib = P.ib || (P.ib = new Uint32Array((OW + 1) * (OH + 1))); integ(blob, ib);
+    // 5) a mark becomes ink once it has stayed the same for ~1 second, away from the hand
+    let changed = false;
+    for (let y = 0, i = 0; y < OH; y++) for (let x = 0; x < OW; x++, i++) {
+        if (ink[i]) continue;
+        if (!cand[i]) { stable[i] = 0; continue; }
+        if (box(ib, x, y, 26) > 0) { stable[i] = 0; continue; }
+        if (++stable[i] >= 4) { ink[i] = 1; inkRGB[i * 3] = R[i] * .6; inkRGB[i * 3 + 1] = G[i] * .6; inkRGB[i * 3 + 2] = B[i] * .6; changed = true; }
+    }
+    if (changed) P.dirty = true;
+}
+function cpInkPng(P) {
+    const { OW, OH, ink, inkRGB } = P, ctx = P.out.getContext('2d'), im = ctx.createImageData(OW, OH), d = im.data;
+    for (let i = 0; i < OW * OH; i++) if (ink[i]) { const j = i * 4; d[j] = inkRGB[i * 3]; d[j + 1] = inkRGB[i * 3 + 1]; d[j + 2] = inkRGB[i * 3 + 2]; d[j + 3] = 255; }
+    ctx.putImageData(im, 0, 0); return P.out.toDataURL('image/png');
+}
+async function cpSend(P) {
+    if (!P.ink) return; P.dirty = false; P.lastSend = performance.now();
+    const png = cpInkPng(P); P.lastPng = png;
+    if (P.ch) { try { await P.ch.send({ type: 'broadcast', event: 'ink', payload: { png, ratio: P.OH / P.OW } }); } catch (e) { console.error('camera pen send', e); } }
+}
+function cpDrawOverlay() {
+    const P = CP.phone; if (!P || !P.running) return;
+    const c = P.ovc, r = P.video.getBoundingClientRect(); if (c.width !== Math.round(r.width)) { c.width = Math.round(r.width); c.height = Math.round(r.height); }
+    const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height);
+    const vw = P.video.videoWidth, vh = P.video.videoHeight;
+    if (vw) { const k = Math.max(r.width / vw, r.height / vh), ox = (r.width - vw * k) / 2, oy = (r.height - vh * k) / 2, pt = p => [p[0] * k + ox, p[1] * k + oy];
+        g.strokeStyle = '#34c759'; g.fillStyle = '#34c759'; g.lineWidth = 3;
+        if (P.corners.length) { g.beginPath(); P.corners.forEach((p, i) => { const [x, y] = pt(p); i ? g.lineTo(x, y) : g.moveTo(x, y); }); if (P.corners.length === 4) g.closePath(); g.stroke(); P.corners.forEach(p => { const [x, y] = pt(p); g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill(); }); }
+        if (P.showInk && P.lastPng) { if (!P.inkImg) P.inkImg = new Image(); if (P.inkImg.src !== P.lastPng) P.inkImg.src = P.lastPng; g.fillStyle = 'rgba(255,255,255,.92)'; const W = c.width * .9, Hh = W * P.OH / P.OW; g.fillRect(c.width * .05, 70, W, Hh); try { g.drawImage(P.inkImg, c.width * .05, 70, W, Hh); } catch (_) {} }
+    }
+    requestAnimationFrame(cpDrawOverlay);
+}
