@@ -2276,6 +2276,7 @@ function renderCalendar() {
 
         grid.appendChild(dayEl);
     }
+    if (typeof renderRailCal === 'function') renderRailCal(); // #209
 }
 
 document.getElementById('prev-month')?.addEventListener('click', () => {
@@ -14907,8 +14908,11 @@ function buildBetaRail() {
     rail.innerHTML = `<div class="beta-rail-logo"><img src="nabu-favicon.svg" alt="">Nabu</div><div class="beta-rail-label">Workspace</div>` +
         BETA_RAIL_ITEMS.map(([id, ic, label]) => `<button type="button" class="beta-rail-item" data-sec="${id}" onclick="betaRailGo('${id}')"><span class="beta-rail-ic">${ic}</span><span class="brl">${label}</span></button>`).join('') +
         `<div class="beta-rail-spacer"></div><button type="button" class="beta-rail-item" data-menu="1" onclick="toggleHeaderMenu()"><span class="beta-rail-ic">${BETA_RAIL_MENU_ICON}</span><span class="brl">Settings & more</span></button>`;
+    const rc = document.createElement('div'); rc.id = 'rail-cal'; rc.className = 'rail-cal'; // #209 mini month calendar
+    rail.insertBefore(rc, rail.querySelector('.beta-rail-spacer'));
     document.body.appendChild(rail);
     updateBetaRailLabels();
+    renderRailCal();
 }
 // #165 side menu in the app's language
 function updateBetaRailLabels() {
@@ -16690,3 +16694,40 @@ function updateQuickAddPreview() {
 ['input', 'change', 'click'].forEach(ev => document.addEventListener(ev, e => {
     if (QAP.el && e.target && e.target.closest && (e.target.closest('#quick-add-modal') || e.target.closest('#cat-picker'))) setTimeout(updateQuickAddPreview, 0);
 }, true));
+
+// #209 Mini month calendar in the laptop side menu (like Google Calendar).
+// Each day is tinted by how many hours you logged (hover shows the exact
+// number); today is circled and the week shown in Plan is highlighted.
+// Tap a day: the Plan calendar jumps to that week (Summary stays on Summary).
+function railCalShift(n) { currentDate.setMonth(currentDate.getMonth() + n); renderCalendar(); }
+function railCalPick(k) {
+    selectedDateStr = k;
+    const [y, m] = k.split('-').map(Number); currentDate = new Date(y, m - 1, 1);
+    if (betaRailSection !== 'log' && betaRailSection !== 'plan') betaRailGo('plan');
+    refreshApp();
+}
+function renderRailCal() {
+    const el = document.getElementById('rail-cal'); if (!el) return;
+    const es = typeof currentLang !== 'undefined' && currentLang === 'es';
+    const y = currentDate.getFullYear(), mo = currentDate.getMonth();
+    const name = t(`months.${mo}`);
+    const W = es ? ['D', 'L', 'M', 'M', 'J', 'V', 'S'] : ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+    const first = new Date(y, mo, 1), start = new Date(first); start.setDate(1 - first.getDay());
+    const todayK = formatDateKey(new Date());
+    const sel = (selectedDateStr || todayK).split('-').map(Number), selD = new Date(sel[0], sel[1] - 1, sel[2]);
+    const wk0 = new Date(selD); wk0.setDate(selD.getDate() - selD.getDay()); const wkA = formatDateKey(wk0); const wk1 = new Date(wk0); wk1.setDate(wk0.getDate() + 6); const wkB = formatDateKey(wk1);
+    let cells = '';
+    const d = new Date(start);
+    for (let i = 0; i < 42; i++) {
+        const k = formatDateKey(d);
+        const hrs = (timeData[k] || []).filter(b => (b.type || 'actual') === 'actual').reduce((s, b) => s + countedHours(b), 0);
+        const lvl = hrs <= 0 ? 0 : hrs < 2 ? 1 : hrs < 4 ? 2 : hrs < 6 ? 3 : 4;
+        const cls = ['rc-d', d.getMonth() !== mo ? 'rc-out' : '', k === todayK ? 'rc-today' : '', k === selectedDateStr ? 'rc-sel' : '', k >= wkA && k <= wkB ? 'rc-wk' : '', lvl ? 'rc-l' + lvl : ''].filter(Boolean).join(' ');
+        const tip = `${d.getDate()} ${name.slice(0, 3)}${hrs > 0 ? ' · ' + Number(hrs.toFixed(1)) + ' h' : ''}`;
+        cells += `<button type="button" class="${cls}" title="${tip}" onclick="railCalPick('${k}')"><span>${d.getDate()}</span></button>`;
+        d.setDate(d.getDate() + 1);
+        if (i === 34 && d.getMonth() !== mo) break; // 5 rows are enough this month
+    }
+    el.innerHTML = `<div class="rc-head"><b>${name.charAt(0).toUpperCase() + name.slice(1)} ${y}</b><span><button type="button" onclick="railCalShift(-1)" aria-label="Previous month">‹</button><button type="button" onclick="railCalShift(1)" aria-label="Next month">›</button></span></div>
+        <div class="rc-grid">${W.map(w => `<i>${w}</i>`).join('')}${cells}</div>`;
+}

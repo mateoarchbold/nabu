@@ -8745,3 +8745,30 @@ html.beta-rail body.calendar-locked #mobile-global-undo.mgu-collapsed #mgu-handl
 /* #208 preview block while the add popup is open (not saved yet) */
 .matrix-day-col .visual-block.qa-preview { z-index: 40; pointer-events: none; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
 @media (min-width: 769px) { #quick-add-modal.qa-has-preview { background: transparent !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; } }
+/* #209 mini month calendar in the laptop side menu; Summary's big one is hidden on the laptop */
+.rail-cal { display: none; }
+@media (min-width: 769px) {
+  html.beta-rail .rail-cal { display: block; margin: 18px 6px 0; user-select: none; }
+  html.beta-rail #calendar-card { display: none !important; }
+}
+.rc-head { display: flex; align-items: center; justify-content: space-between; padding: 0 2px 6px 6px; }
+.rc-head b { font-size: .82rem; font-weight: 600; color: var(--ink, var(--text)); }
+.rc-head button { border: 0; background: none; color: var(--ink-2, var(--text)); font-size: 1.05rem; width: 24px; height: 24px; border-radius: 50%; cursor: pointer; line-height: 1; }
+.rc-head button:hover { background: var(--mac-fill, rgba(120,120,128,.12)); }
+.rc-grid { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 2px; }
+.rc-grid i { font-style: normal; text-align: center; font-size: .62rem; font-weight: 600; color: var(--ink-3, var(--text-muted)); padding-bottom: 3px; }
+.rc-d { position: relative; border: 0; background: none; padding: 0; height: 26px; cursor: pointer; display: grid; place-items: center; color: var(--ink, var(--text)); font: inherit; font-size: .7rem; }
+.rc-d span { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; position: relative; z-index: 1; }
+.rc-d.rc-wk::before { content: ''; position: absolute; inset: 2px 0; background: var(--mac-fill, rgba(120,120,128,.1)); }
+.rc-d.rc-wk:nth-child(7n+1)::before { border-radius: 11px 0 0 11px; left: 2px; } /* weekday labels take 7 cells, so Sunday = 7n+1 */
+.rc-d.rc-wk:nth-child(7n)::before { border-radius: 0 11px 11px 0; right: 2px; }
+.rc-d.rc-out { color: var(--ink-3, var(--text-muted)); opacity: .55; }
+.rc-l1 span { background: color-mix(in srgb, var(--accent, #3d5a4c) 14%, transparent); }
+.rc-l2 span { background: color-mix(in srgb, var(--accent, #3d5a4c) 30%, transparent); }
+.rc-l3 span { background: color-mix(in srgb, var(--accent, #3d5a4c) 50%, transparent); }
+.rc-l4 span { background: color-mix(in srgb, var(--accent, #3d5a4c) 72%, transparent); color: #fff; }
+.rc-d:hover span { box-shadow: inset 0 0 0 1px var(--ink-3, #999); }
+.rc-today span { box-shadow: inset 0 0 0 1.5px #ff3b30 !important; color: #ff3b30; font-weight: 700; }
+.rc-l4.rc-today span { color: #fff; }
+.rc-sel span { outline: 2px solid var(--ink, #1c1c1e); outline-offset: 0; font-weight: 700; }
+@media (min-width: 769px) { html.beta-rail #summary-section .grid-3col { grid-template-columns: minmax(0, 860px) !important; } html.beta-rail #summary-section #day-schedule-card { width: auto !important; max-width: none !important; } }
