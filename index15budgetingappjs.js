@@ -14926,6 +14926,7 @@ function betaRailGo(sec) {
     document.getElementById('all-sessions-details-section')?.classList.remove('shown-on-demand'); // #159
     betaRailSection = sec;
     document.documentElement.classList.toggle('tm-page', sec === 'timer'); // #166
+    document.documentElement.dataset.rsec = sec; // #211
     if (sec === 'timer') setTimeout(tmScrollToNow, 30);
     try { localStorage.setItem('nabuBetaRailSection', sec); } catch (e) {}
     if (!document.documentElement.classList.contains('beta-rail')) return;
