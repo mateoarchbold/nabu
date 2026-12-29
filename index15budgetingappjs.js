@@ -16789,7 +16789,7 @@ function mpBefore() { // snapshot for undo, call BEFORE changing the map
 function mpChanged() {
     const m = mpCur(); if (m) m.updated = Date.now(); mpSave(); MP.sig = JSON.stringify(studyMaps);
     const it = m && document.querySelector(`#maps-app .mp-item[data-id="${m.id}"] span`);
-    if (it) it.textContent = `${m.nodes.filter(n => n.kind !== 'group').length} ${mpEs() ? 'cajas' : 'boxes'}${m.category ? ' · ' + m.category : ''}`;
+    if (it) it.textContent = `${m.nodes.filter(n => n.kind !== 'group').length} ${mpEs() ? 'elementos' : 'items'}${m.category ? ' · ' + m.category : ''}`;
 }
 function mpUndo(redo) {
     const m = mpCur(); if (!m) return;
@@ -16813,9 +16813,10 @@ function goMapsPage() {
 }
 function mpNewMap() {
     const es = mpEs();
-    const m = { id: mpId('map_'), name: es ? 'Mapa sin título' : 'Untitled map', category: '', nodes: [], edges: [], view: { x: 60, y: 60, z: 1 }, created: Date.now(), updated: Date.now() };
+    MP.mapsOpen = false;
+    const m = { id: mpId('map_'), name: es ? 'Mapa sin título' : 'Untitled map', bg: 'dots', category: '', nodes: [], edges: [], view: { x: 60, y: 60, z: 1 }, created: Date.now(), updated: Date.now() };
     studyMaps.unshift(m); MP.id = m.id; MP.sel = null; mpSave(); mpRender();
-    setTimeout(() => { const t = document.querySelector('#maps-app .mp-name'); if (t) { t.focus(); t.select(); } }, 30);
+    setTimeout(() => { const t = document.querySelector('#maps-app .mp-name'); if (t) { t.focus({ preventScroll: true }); t.select(); } }, 30);
 }
 function mpDeleteMap(id) {
     const m = studyMaps.find(x => x.id === id); if (!m) return;
@@ -16830,21 +16831,88 @@ function mpRender() {
     const es = mpEs();
     if (!MP.id || !mpCur()) MP.id = studyMaps[0] ? studyMaps[0].id : null;
     const m = mpCur();
-    const list = studyMaps.map(x => `<div class="mp-item${x.id === MP.id ? ' on' : ''}" data-id="${x.id}"><b>${mpEsc(x.name)}</b><span>${x.nodes.filter(n => n.kind !== 'group').length} ${es ? 'cajas' : 'boxes'}${x.category ? ' · ' + mpEsc(x.category) : ''}</span><button type="button" class="mp-del" data-del="${x.id}" title="${es ? 'Eliminar' : 'Delete'}">✕</button></div>`).join('');
-    const tool = (t, ic, lb, key) => `<button type="button" class="mp-tool${MP.tool === t ? ' on' : ''}" data-tool="${t}" title="${lb} (${key})">${ic}<span>${lb}</span></button>`;
-    app.innerHTML = `<div class="mp-side"><div class="mp-side-h">${es ? 'Mapas' : 'Maps'}</div><div class="mp-list">${list}</div><button type="button" class="mp-new" data-act="new">+ ${es ? 'Nuevo mapa' : 'New map'}</button></div>
-      <div class="mp-main">${m ? `
-        <div class="mp-top"><input class="mp-name" value="${mpEsc(m.name)}" aria-label="Map name"><input class="mp-cat category-combo-input" value="${mpEsc(m.category || '')}" placeholder="${es ? 'Categoría' : 'Category'}" autocomplete="off">
-          <div class="mp-tools">${tool('select', '↖', es ? 'Mover' : 'Select', 'V')}${tool('box', '▢', es ? 'Caja' : 'Box', 'B')}${tool('arrow', '→', es ? 'Flecha' : 'Arrow', 'A')}${tool('text', 'T', es ? 'Texto' : 'Text', 'T')}${tool('group', '⬚', es ? 'Grupo' : 'Group', 'G')}<button type="button" class="mp-tool" data-act="img" title="${es ? 'Imagen (o pega con Ctrl+V)' : 'Image (or paste with Ctrl+V)'}">🖼<span>${es ? 'Imagen' : 'Image'}</span></button></div><input type="file" accept="image/*" multiple class="mp-file" hidden>
-          <div class="mp-colors">${MP_COLORS.map(c => `<button type="button" class="mp-sw mp-c-${c}" data-color="${c}" title="${c}"></button>`).join('')}</div>
-          <button type="button" class="mp-btn" data-act="delete" title="${es ? 'Eliminar selección' : 'Delete selection'} (Del)">🗑</button>
+    // #216 laid out like Cacoo: tools down the left, undo/zoom bottom-right,
+    // titles panel (like Word's navigation pane) on the right.
+    const ic = {
+        select: '<svg viewBox="0 0 24 24"><path d="M5 3l14 8-6 1.5L10 19z"/></svg>',
+        title: '<svg viewBox="0 0 24 24"><path d="M5 5v14M15 5v14M5 12h10M19 9l2-1v11"/></svg>',
+        text: '<svg viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>',
+        box: '<svg viewBox="0 0 24 24"><rect x="3.5" y="6" width="17" height="12" rx="2.5"/></svg>',
+        sticky: '<svg viewBox="0 0 24 24"><path d="M4 4h16v10l-6 6H4z"/><path d="M14 20v-6h6"/></svg>',
+        arrow: '<svg viewBox="0 0 24 24"><path d="M4 20L20 4M11 4h9v9"/></svg>',
+        group: '<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="2" stroke-dasharray="3 2.5"/></svg>',
+        image: '<svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M20.5 16l-5-5-9 8.5"/></svg>',
+        del: '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+        undo: '<svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>',
+        redo: '<svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg>',
+        fit: '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+        nav: '<svg viewBox="0 0 24 24"><path d="M4 6h16M8 12h12M8 18h12M4 12h.01M4 18h.01"/></svg>',
+        bg: '<svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="1"/><circle cx="12" cy="6" r="1"/><circle cx="18" cy="6" r="1"/><circle cx="6" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="18" cy="12" r="1"/><circle cx="6" cy="18" r="1"/><circle cx="12" cy="18" r="1"/><circle cx="18" cy="18" r="1"/></svg>'
+    };
+    const tool = (t, lb, key) => `<button type="button" class="mp-tool${MP.tool === t ? ' on' : ''}" data-tool="${t}" title="${lb} (${key})">${ic[t]}</button>`;
+    const list = studyMaps.map(x => `<div class="mp-item${x.id === MP.id ? ' on' : ''}" data-id="${x.id}"><b>${mpEsc(x.name)}</b><span>${x.nodes.filter(n => n.kind !== 'group').length} ${es ? 'elementos' : 'items'}${x.category ? ' · ' + mpEsc(x.category) : ''}</span><button type="button" class="mp-del" data-del="${x.id}" title="${es ? 'Eliminar' : 'Delete'}">✕</button></div>`).join('');
+    app.innerHTML = m ? `
+      <div class="mp-top">
+        <button type="button" class="mp-crumb" data-act="maps">${es ? 'Mapas' : 'Maps'} <span>▾</span></button><span class="mp-slash">/</span>
+        <input class="mp-name" value="${mpEsc(m.name)}" aria-label="Map name">
+        <input class="mp-cat category-combo-input" value="${mpEsc(m.category || '')}" placeholder="${es ? 'Categoría' : 'Category'}" autocomplete="off">
+        <div class="mp-topr">
+          <button type="button" class="mp-ibtn${m.bg === 'white' ? '' : ' on'}" data-act="bg" title="${es ? 'Fondo con puntos / blanco' : 'Dotted / white background'}">${ic.bg}</button>
+          <button type="button" class="mp-ibtn${MP.nav ? ' on' : ''}" data-act="nav" title="${es ? 'Títulos (navegación)' : 'Titles (navigation)'}">${ic.nav}</button>
         </div>
-        <div class="mp-canvas" tabindex="0"><div class="mp-stage"><svg class="mp-edges"><defs><marker id="mp-arrow" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" fill="#8e8e93"/></marker><marker id="mp-arrow-sel" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" fill="#3d5a4c"/></marker></defs></svg></div>
-          ${m.nodes.length ? '' : `<div class="mp-hint">${es ? 'Doble clic en cualquier parte para crear una caja.<br>Selecciona una caja y arrastra su punto ● hasta otra para unirlas con una flecha.<br><b>Tab</b> crea una caja conectada.' : 'Double-click anywhere to add a box.<br>Select a box and drag its ● dot onto another box to connect them.<br><b>Tab</b> adds a connected box.'}</div>`}
-          <div class="mp-zoom"><button type="button" data-act="zout">−</button><span class="mp-zl">${Math.round((m.view?.z || 1) * 100)}%</span><button type="button" data-act="zin">+</button><button type="button" data-act="fit" title="${es ? 'Ver todo' : 'Fit'}">⤢</button><button type="button" data-act="undo" title="Ctrl+Z">↶</button><button type="button" data-act="redo" title="Ctrl+Shift+Z">↷</button></div>
-        </div>` : `<div class="mp-empty"><h3>${es ? 'Mapas para estudiar' : 'Study maps'}</h3><p>${es ? 'Dibuja cajas y flechas para entender un tema, comparar opciones o planear un proyecto.' : 'Draw boxes and arrows to understand a topic, compare options or plan a project.'}</p><button type="button" class="mp-new big" data-act="new">+ ${es ? 'Crear mi primer mapa' : 'Create my first map'}</button></div>`}</div>`;
+        <div class="mp-maps"${MP.mapsOpen ? '' : ' hidden'}><div class="mp-list">${list}</div><button type="button" class="mp-new" data-act="new">+ ${es ? 'Nuevo mapa' : 'New map'}</button></div>
+      </div>
+      <div class="mp-wrap">
+        <div class="mp-canvas${m.bg === 'white' ? ' white' : ''}" tabindex="0"><div class="mp-stage"><svg class="mp-edges"><defs><marker id="mp-arrow" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" fill="#8e8e93"/></marker><marker id="mp-arrow-sel" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" fill="#3d5a4c"/></marker></defs></svg></div>
+          ${m.nodes.length ? '' : `<div class="mp-hint">${es ? 'Pega capturas con <b>Ctrl/Cmd+V</b> · doble clic para una caja<br>La herramienta <b>Título</b> crea títulos que aparecen en la navegación' : 'Paste screenshots with <b>Ctrl/Cmd+V</b> · double-click for a box<br>The <b>Title</b> tool adds titles that show up in the navigation'}</div>`}
+        </div>
+        <div class="mp-lbar">
+          ${tool('select', es ? 'Seleccionar' : 'Select', 'V')}${tool('title', es ? 'Título (aparece en la navegación)' : 'Title (shows in navigation)', 'H')}${tool('text', es ? 'Texto' : 'Text', 'T')}${tool('box', es ? 'Caja' : 'Box', 'B')}${tool('sticky', es ? 'Nota adhesiva' : 'Sticky note', 'S')}${tool('arrow', es ? 'Flecha (arrastra de una caja a otra)' : 'Arrow (drag from one box to another)', 'A')}${tool('group', es ? 'Grupo' : 'Group', 'G')}
+          <button type="button" class="mp-tool" data-act="img" title="${es ? 'Imagen (o pega con Ctrl/Cmd+V)' : 'Image (or paste with Ctrl/Cmd+V)'}">${ic.image}</button>
+          <i class="mp-lsep"></i>
+          <button type="button" class="mp-tool" data-act="delete" title="${es ? 'Eliminar selección' : 'Delete selection'} (Del)">${ic.del}</button>
+        </div>
+        <div class="mp-ctx" hidden>
+          <span class="mp-ctx-h"><button type="button" data-hl="1">${es ? 'Título' : 'Title'}</button><button type="button" data-hl="2">${es ? 'Subtítulo' : 'Subtitle'}</button><button type="button" data-hl="0">${es ? 'Normal' : 'Normal'}</button><i class="mp-lsep v"></i></span>
+          ${MP_COLORS.map(c => `<button type="button" class="mp-sw mp-c-${c}" data-color="${c}" title="${c}"></button>`).join('')}
+        </div>
+        <div class="mp-br">
+          <div class="mp-grp"><button type="button" data-act="undo" title="${es ? 'Deshacer' : 'Undo'} (Ctrl+Z)">${ic.undo}</button><button type="button" data-act="redo" title="${es ? 'Rehacer' : 'Redo'} (Ctrl+Shift+Z)">${ic.redo}</button></div>
+          <div class="mp-grp"><button type="button" data-act="zout" title="Zoom out">−</button><span class="mp-zl">${Math.round((m.view?.z || 1) * 100)}%</span><button type="button" data-act="zin" title="Zoom in">+</button></div>
+          <div class="mp-grp"><button type="button" data-act="fit" title="${es ? 'Ver todo' : 'Fit to screen'}">${ic.fit}</button></div>
+        </div>
+        <div class="mp-nav"${MP.nav ? '' : ' hidden'}><div class="mp-nav-h">${es ? 'Navegación' : 'Navigation'}</div><div class="mp-nav-list"></div></div>
+        <input type="file" accept="image/*" multiple class="mp-file" hidden>
+      </div>` : `<div class="mp-empty"><h3>${es ? 'Mapas para estudiar' : 'Study maps'}</h3><p>${es ? 'Pega capturas, dibuja cajas y flechas para entender un tema, comparar opciones o planear un proyecto.' : 'Paste screenshots, draw boxes and arrows to understand a topic, compare options or plan a project.'}</p><button type="button" class="mp-new big" data-act="new">+ ${es ? 'Crear mi primer mapa' : 'Create my first map'}</button></div>`;
     mpBindChrome(app);
     if (m) { mpDrawNodes(); mpApplyView(); }
+}
+// Titles panel + the color/heading bar for the selected item
+function mpTitles(m) {
+    return m.nodes.filter(n => n.kind === 'text' && n.hl && String(n.text || '').trim()).sort((a, b) => (a.y - b.y) || (a.x - b.x));
+}
+function mpAfterDraw() {
+    const m = mpCur(); if (!m) return;
+    const nav = document.querySelector('#maps-app .mp-nav-list');
+    if (nav) {
+        const ts = mpTitles(m);
+        nav.innerHTML = ts.length ? ts.map(n => `<button type="button" class="mp-nav-i h${n.hl}" data-go="${n.id}">${mpEsc(String(n.text).split('\n')[0])}</button>`).join('')
+            : `<p class="mp-nav-empty">${mpEs() ? 'Usa la herramienta <b>Título</b> (H) para crear títulos. Aparecerán aquí y podrás saltar a ellos.' : 'Use the <b>Title</b> tool (H) to add titles. They show up here so you can jump to them.'}</p>`;
+    }
+    const ctx = document.querySelector('#maps-app .mp-ctx');
+    if (ctx) {
+        const n = MP.sel && MP.sel.type === 'node' && m.nodes.find(x => x.id === MP.sel.id);
+        ctx.hidden = !n || n.kind === 'image';
+        const h = ctx.querySelector('.mp-ctx-h'); if (h) h.style.display = n && n.kind === 'text' ? '' : 'none';
+        if (n) { ctx.querySelectorAll('[data-hl]').forEach(b => b.classList.toggle('on', +b.dataset.hl === (n.hl || 0))); ctx.querySelectorAll('.mp-sw').forEach(b => b.classList.toggle('on', b.dataset.color === (n.color || 'plain'))); }
+    }
+}
+function mpGoTo(id) { // jump to a title, like clicking a heading in Word's navigation pane
+    const m = mpCur(), n = m && m.nodes.find(x => x.id === id), cv = document.querySelector('#maps-app .mp-canvas'), st = document.querySelector('#maps-app .mp-stage'); if (!n || !cv) return;
+    const v = m.view, z = v.z < 0.6 ? 1 : v.z, r = mpRect(n);
+    m.view = { z, x: Math.round(cv.clientWidth / 2 - (r.x + r.w / 2) * z), y: Math.round(70 - r.y * z) };
+    if (st) { st.style.transition = 'transform .35s ease'; setTimeout(() => { st.style.transition = ''; }, 380); }
+    MP.sel = { type: 'node', id: n.id }; mpDrawNodes(); mpApplyView(); mpSave();
 }
 function mpApplyView() {
     const m = mpCur(), st = document.querySelector('#maps-app .mp-stage'); if (!m || !st) return;
@@ -16860,7 +16928,7 @@ function mpNodeHtml(n) {
         : n.kind === 'group' ? `<div class="mp-glabel">${mpEsc(title) || '&nbsp;'}</div>`
         : n.kind === 'text' ? `<div class="mp-ttext">${mpEsc(n.text || '') || '&nbsp;'}</div>`
         : `<b>${mpEsc(title) || '&nbsp;'}</b>${rest ? `<small>${mpEsc(rest)}</small>` : ''}`;
-    return `<div class="mp-node mp-${n.kind} mp-c-${n.color || 'plain'}${sel ? ' sel' : ''}" data-id="${n.id}" style="left:${n.x}px;top:${n.y}px;width:${n.w}px;${n.kind === 'group' ? `height:${n.h}px;` : ''}">${inner}${sel ? `<i class="mp-rs" data-rs="1"></i>${n.kind !== 'group' ? '<i class="mp-link" data-link="1" title="Drag onto another box"></i>' : ''}` : ''}</div>`;
+    return `<div class="mp-node mp-${n.kind}${n.kind === 'sticky' ? ' mp-box' : ''}${n.hl ? ' mp-h' + n.hl : ''} mp-c-${n.color || 'plain'}${sel ? ' sel' : ''}" data-id="${n.id}" style="left:${n.x}px;top:${n.y}px;width:${n.w}px;${n.kind === 'group' ? `height:${n.h}px;` : ''}">${inner}${sel ? `<i class="mp-rs" data-rs="1"></i>${n.kind !== 'group' ? '<i class="mp-link" data-link="1" title="Drag onto another box"></i>' : ''}` : ''}</div>`;
 }
 function mpDrawNodes() {
     const m = mpCur(), st = document.querySelector('#maps-app .mp-stage'); if (!m || !st) return;
@@ -16868,6 +16936,7 @@ function mpDrawNodes() {
     const order = [...m.nodes.filter(n => n.kind === 'group'), ...m.nodes.filter(n => n.kind !== 'group')];
     st.insertAdjacentHTML('beforeend', order.map(mpNodeHtml).join(''));
     mpDrawEdges();
+    mpAfterDraw();
 }
 function mpRect(n) {
     const el = document.querySelector(`#maps-app .mp-node[data-id="${n.id}"]`);
@@ -16913,14 +16982,14 @@ function mpAddNode(kind, x, y, extra) {
 function mpInsideGroup(g, n) { const r = mpRect(n), cx = r.x + r.w / 2, cy = r.y + r.h / 2; return n !== g && n.kind !== 'group' && cx > g.x && cx < g.x + g.w && cy > g.y && cy < g.y + g.h; }
 function mpZoomAt(f, cx, cy) {
     const m = mpCur(); if (!m) return; const v = m.view;
-    const nz = Math.max(0.25, Math.min(2.5, v.z * f)); const k = nz / v.z;
+    const nz = Math.max(0.05, Math.min(3, v.z * f)); const k = nz / v.z;
     v.x = cx - (cx - v.x) * k; v.y = cy - (cy - v.y) * k; v.z = nz; mpApplyView(); mpSave();
 }
 function mpFit() {
     const m = mpCur(), cv = document.querySelector('#maps-app .mp-canvas'); if (!m || !cv) return;
     if (!m.nodes.length) { m.view = { x: 60, y: 60, z: 1 }; mpApplyView(); return; }
     const rs = m.nodes.map(mpRect), x0 = Math.min(...rs.map(r => r.x)), y0 = Math.min(...rs.map(r => r.y)), x1 = Math.max(...rs.map(r => r.x + r.w)), y1 = Math.max(...rs.map(r => r.y + r.h));
-    const z = Math.max(0.25, Math.min(1.5, Math.min((cv.clientWidth - 80) / (x1 - x0 || 1), (cv.clientHeight - 80) / (y1 - y0 || 1))));
+    const z = Math.max(0.05, Math.min(1.5, Math.min((cv.clientWidth - 80) / (x1 - x0 || 1), (cv.clientHeight - 80) / (y1 - y0 || 1))));
     m.view = { z, x: (cv.clientWidth - (x1 - x0) * z) / 2 - x0 * z, y: (cv.clientHeight - (y1 - y0) * z) / 2 - y0 * z }; mpApplyView(); mpSave();
 }
 // ---------- editing text ----------
@@ -16942,7 +17011,7 @@ function mpEditNode(id) {
     ta.addEventListener('pointerdown', e => e.stopPropagation());
     ta.addEventListener('blur', () => setTimeout(() => { if (MP.edit && MP.edit.ta === ta) mpEndEdit(); }, 0));
     MP.edit = { id, ta, before: n.text || '' };
-    ta.focus(); ta.select();
+    ta.focus({ preventScroll: true }); ta.select();
 }
 function mpEndEdit() {
     const ed = MP.edit; if (!ed) return; MP.edit = null;
@@ -16954,7 +17023,7 @@ function mpEndEdit() {
 function mpEditEdge(id) {
     const m = mpCur(), e = m && m.edges.find(x => x.id === id), lb = document.querySelector(`#maps-app .mp-elabel[data-eid="${id}"]`); if (!e || !lb) return;
     const inp = document.createElement('input'); inp.className = 'mp-ein'; inp.value = e.label || ''; inp.placeholder = mpEs() ? 'texto de la flecha' : 'arrow label';
-    lb.textContent = ''; lb.classList.remove('empty'); lb.appendChild(inp); inp.focus();
+    lb.textContent = ''; lb.classList.remove('empty'); lb.appendChild(inp); inp.focus({ preventScroll: true });
     const done = () => { if (inp.value !== (e.label || '')) { mpBefore(); e.label = inp.value.trim(); mpChanged(); } mpDrawEdges(); };
     inp.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter' || ev.key === 'Escape') { ev.preventDefault(); inp.blur(); } });
     inp.addEventListener('pointerdown', ev => ev.stopPropagation());
@@ -16977,7 +17046,7 @@ function mpDeleteSel() {
 }
 // ---------- events ----------
 function mpBindChrome(app) {
-    app.querySelectorAll('.mp-item').forEach(el => el.addEventListener('click', e => { if (e.target.closest('.mp-del')) return; MP.id = el.dataset.id; MP.sel = null; mpRender(); }));
+    app.querySelectorAll('.mp-item').forEach(el => el.addEventListener('click', e => { if (e.target.closest('.mp-del')) return; MP.id = el.dataset.id; MP.sel = null; MP.lastImg = null; MP.mapsOpen = false; mpRender(); }));
     app.querySelectorAll('.mp-del').forEach(b => b.addEventListener('click', () => mpDeleteMap(b.dataset.del)));
     app.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => {
         const a = b.dataset.act, cv = app.querySelector('.mp-canvas');
@@ -16987,9 +17056,17 @@ function mpBindChrome(app) {
         else if (a === 'fit') mpFit();
         else if (a === 'undo') mpUndo(false); else if (a === 'redo') mpUndo(true);
         else if (a === 'img') app.querySelector('.mp-file')?.click();
+        else if (a === 'maps') { MP.mapsOpen = !MP.mapsOpen; app.querySelector('.mp-maps').hidden = !MP.mapsOpen; }
+        else if (a === 'nav') { MP.nav = !MP.nav; app.querySelector('.mp-nav').hidden = !MP.nav; b.classList.toggle('on', MP.nav); mpAfterDraw(); }
+        else if (a === 'bg') { const m = mpCur(); m.bg = m.bg === 'white' ? 'dots' : 'white'; app.querySelector('.mp-canvas').classList.toggle('white', m.bg === 'white'); b.classList.toggle('on', m.bg !== 'white'); mpChanged(); }
+    }));
+    app.querySelector('.mp-nav-list')?.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) mpGoTo(g.dataset.go); });
+    app.querySelectorAll('[data-hl]').forEach(b => b.addEventListener('click', () => {
+        const m = mpCur(), n = m && MP.sel && m.nodes.find(x => x.id === MP.sel.id); if (!n || n.kind !== 'text') return;
+        mpBefore(); const v = +b.dataset.hl; if (v) { n.hl = v; if (n.w < 300) n.w = v === 1 ? 420 : 340; } else delete n.hl; mpChanged(); mpDrawNodes();
     }));
     const fi = app.querySelector('.mp-file'); if (fi) fi.addEventListener('change', () => { mpAddImages([...fi.files]); fi.value = ''; });
-    app.querySelectorAll('.mp-tool').forEach(b => b.addEventListener('click', () => { MP.tool = b.dataset.tool; app.querySelectorAll('.mp-tool').forEach(x => x.classList.toggle('on', x === b)); app.querySelector('.mp-canvas')?.classList.toggle('mp-adding', MP.tool !== 'select'); }));
+    app.querySelectorAll('.mp-tool[data-tool]').forEach(b => b.addEventListener('click', () => { MP.tool = b.dataset.tool; app.querySelectorAll('.mp-tool[data-tool]').forEach(x => x.classList.toggle('on', x === b)); app.querySelector('.mp-canvas')?.classList.toggle('mp-adding', MP.tool !== 'select'); }));
     app.querySelectorAll('.mp-sw').forEach(b => b.addEventListener('click', () => {
         MP.lastColor = b.dataset.color; const m = mpCur();
         if (m && MP.sel && MP.sel.type === 'node') { const n = m.nodes.find(x => x.id === MP.sel.id); if (n) { mpBefore(); n.color = b.dataset.color; mpChanged(); mpDrawNodes(); } }
@@ -17008,6 +17085,7 @@ function mpBindChrome(app) {
     cv.addEventListener('keydown', mpKey);
 }
 function mpDown(e) {
+    if (MP.mapsOpen) { MP.mapsOpen = false; const pm = document.querySelector('#maps-app .mp-maps'); if (pm) pm.hidden = true; }
     if (MP.edit) { if (e.target.closest('.mp-ta')) return; mpEndEdit(); }
     const m = mpCur(); if (!m) return;
     const cv = e.currentTarget; cv.focus({ preventScroll: true });
@@ -17018,7 +17096,7 @@ function mpDown(e) {
     const [wx, wy] = mpWorld(e);
     const nodeEl = e.target.closest('.mp-node'), edgeG = e.target.closest('g.e'), lab = e.target.closest('.mp-elabel');
     try { cv.setPointerCapture(e.pointerId); } catch (_) {}
-    if (lab) { MP.sel = { type: 'edge', id: lab.dataset.eid }; mpDrawNodes(); mpEditEdge(lab.dataset.eid); return; }
+    if (lab) { e.preventDefault(); const eid = lab.dataset.eid; MP.sel = { type: 'edge', id: eid }; mpDrawNodes(); setTimeout(() => mpEditEdge(eid), 0); return; }
     if (e.target.dataset.link || (nodeEl && MP.tool === 'arrow')) {
         MP.drag = { kind: 'link', from: nodeEl.dataset.id }; return;
     }
@@ -17036,9 +17114,13 @@ function mpDown(e) {
         return;
     }
     if (edgeG) { MP.sel = { type: 'edge', id: edgeG.dataset.id }; mpDrawNodes(); return; }
-    if (MP.tool === 'box' || MP.tool === 'text' || MP.tool === 'group') {
-        const n = mpAddNode(MP.tool, wx - (MP.tool === 'group' ? 20 : 85), wy - 20);
-        MP.tool = 'select'; document.querySelectorAll('#maps-app .mp-tool').forEach(x => x.classList.toggle('on', x.dataset.tool === 'select')); cv.classList.remove('mp-adding');
+    if (['box', 'text', 'group', 'title', 'sticky'].includes(MP.tool)) {
+        const t = MP.tool;
+        const n = t === 'title' ? mpAddNode('text', wx - 10, wy - 20, { hl: 1, w: 420, color: MP.lastColor && MP.lastColor !== 'plain' ? MP.lastColor : 'plain' })
+            : t === 'sticky' ? mpAddNode('sticky', wx - 80, wy - 20, { color: 'yellow', w: 170 })
+            : mpAddNode(t, wx - (t === 'group' ? 20 : 85), wy - 20);
+        MP.tool = 'select'; document.querySelectorAll('#maps-app .mp-tool[data-tool]').forEach(x => x.classList.toggle('on', x.dataset.tool === 'select')); cv.classList.remove('mp-adding');
+        e.preventDefault(); // keep the typing box focused (the press would otherwise move focus to the canvas)
         if (n) mpEditNode(n.id); return;
     }
     if (MP.sel) { MP.sel = null; mpDrawNodes(); }
@@ -17098,12 +17180,13 @@ function mpKey(e) {
     if (MP.edit || e.target.closest('input, textarea')) return;
     const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
     if (mod) return;
+    if (k === ' ' || k.startsWith('arrow') || k === 'pageup' || k === 'pagedown') { e.preventDefault(); return; } // never scroll the page
     if (k === 'delete' || k === 'backspace') { e.preventDefault(); mpDeleteSel(); }
     else if (k === 'escape' && MP.sel) { MP.sel = null; mpDrawNodes(); }
     else if (k === 'enter' && MP.sel) { e.preventDefault(); if (MP.sel.type === 'node') mpEditNode(MP.sel.id); else mpEditEdge(MP.sel.id); }
     else if (k === 'tab') { e.preventDefault(); mpChild(); }
     else if (k === 'escape') { MP.sel = null; mpDrawNodes(); }
-    else { const t = { v: 'select', b: 'box', a: 'arrow', t: 'text', g: 'group' }[k]; if (t) document.querySelector(`#maps-app .mp-tool[data-tool="${t}"]`)?.click(); }
+    else { const t = { v: 'select', b: 'box', a: 'arrow', t: 'text', g: 'group', h: 'title', s: 'sticky' }[k]; if (t) document.querySelector(`#maps-app .mp-tool[data-tool="${t}"]`)?.click(); }
 }
 // draw once the page is opened
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#beta-rail .beta-rail-item[data-sec="maps"]'); if (b) setTimeout(mpRender, 0); });
