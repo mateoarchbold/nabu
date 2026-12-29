@@ -16815,6 +16815,27 @@ function mpSetFull(on) {
     window.dispatchEvent(new Event('resize'));
 }
 try { if (localStorage.getItem('mpFull')) document.documentElement.classList.add('mp-full'); } catch (_) {}
+// #218 right panel listing your maps with a small preview (like Cacoo's Sheets)
+MP.sheets = (() => { try { return !!localStorage.getItem('mpSheetsOpen'); } catch (_) { return false; } })();
+function mpPanels(app) {
+    try { localStorage.setItem('mpSheetsOpen', MP.sheets ? '1' : ''); } catch (_) {}
+    app.querySelector('.mp-nav').hidden = !MP.nav; app.querySelector('.mp-sheets').hidden = !MP.sheets;
+    app.querySelector('[data-act="nav"].mp-ibtn')?.classList.toggle('on', !!MP.nav);
+    app.querySelector('[data-act="sheets"].mp-ibtn')?.classList.toggle('on', !!MP.sheets);
+}
+function mpThumb(m) { // tiny drawing of the map: gray = images, colored = boxes, dark lines = text
+    const ns = (m.nodes || []).filter(n => n.x != null); if (!ns.length) return '';
+    const hOf = n => n.kind === 'image' ? n.w * (n.ratio || .6) : n.kind === 'group' ? (n.h || 200) : n.kind === 'text' ? (n.hl ? 34 : 22) : n.kind === 'sticky' ? 110 : 50;
+    const x0 = Math.min(...ns.map(n => n.x)), y0 = Math.min(...ns.map(n => n.y)), x1 = Math.max(...ns.map(n => n.x + n.w)), y1 = Math.max(...ns.map(n => n.y + hOf(n)));
+    const W = 240, H = 120, k = Math.min((W - 16) / (x1 - x0 || 1), (H - 16) / (y1 - y0 || 1)), ox = (W - (x1 - x0) * k) / 2, oy = (H - (y1 - y0) * k) / 2;
+    const fill = { yellow: '#f5c84c', blue: '#5b8def', purple: '#b06ad9', green: '#34a853', red: '#e5484d', dark: '#3d5a4c' };
+    const r = n => { const x = ox + (n.x - x0) * k, y = oy + (n.y - y0) * k, w = Math.max(1, n.w * k), h = Math.max(1, hOf(n) * k);
+        if (n.kind === 'image') return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#dcdcdc"/>`;
+        if (n.kind === 'group') return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="#bbb" stroke-dasharray="2 2"/>`;
+        if (n.kind === 'text') return `<rect x="${x}" y="${y}" width="${Math.min(w, String(n.text || '').length * (n.hl ? 14 : 7) * k + 2)}" height="${Math.max(1.5, h * .45)}" fill="${fill[n.color] || '#555'}" rx="1"/>`;
+        return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill[n.color] ? fill[n.color] + '33' : '#fff'}" stroke="${fill[n.color] || '#bbb'}" stroke-width=".8" rx="2"/>`; };
+    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${ns.map(r).join('')}</svg>`;
+}
 function mpActive() { const s = document.getElementById('maps-section'); return !!(s && s.offsetParent && mpCur()); }
 function mpRefreshIfShown() { // after data loads/syncs: redraw, unless you're in the middle of editing or dragging
     const s = document.getElementById('maps-section'); if (!s || !s.offsetParent || MP.edit || MP.drag) return;
@@ -16867,6 +16888,7 @@ function mpRender() {
         unfull: '<svg viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>',
         tools: '<svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>',
         toolsOpen: '<svg viewBox="0 0 24 24"><path d="M5 3l14 8-6 1.5L10 19z"/><path d="M17 17l3 3"/></svg>',
+        sheets: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="13" height="15" rx="2"/><path d="M8 5V3.5h11a1.5 1.5 0 0 1 1.5 1.5v12H16.5"/></svg>',
         bg: '<svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="1"/><circle cx="12" cy="6" r="1"/><circle cx="18" cy="6" r="1"/><circle cx="6" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="18" cy="12" r="1"/><circle cx="6" cy="18" r="1"/><circle cx="12" cy="18" r="1"/><circle cx="18" cy="18" r="1"/></svg>'
     };
     const tool = (t, lb, key) => `<button type="button" class="mp-tool${MP.tool === t ? ' on' : ''}" data-tool="${t}" title="${lb} (${key})">${ic[t]}</button>`;
@@ -16879,6 +16901,7 @@ function mpRender() {
         <div class="mp-topr">
           <button type="button" class="mp-ibtn${m.bg === 'white' ? '' : ' on'}" data-act="bg" title="${es ? 'Fondo con puntos / blanco' : 'Dotted / white background'}">${ic.bg}</button>
           <button type="button" class="mp-ibtn mp-fullbtn${mpIsFull() ? ' on' : ''}" data-act="full" title="${mpIsFull() ? (es ? 'Salir de pantalla completa' : 'Exit full screen') : (es ? 'Pantalla completa' : 'Full screen')}">${mpIsFull() ? ic.unfull : ic.full}</button>
+          <button type="button" class="mp-ibtn${MP.sheets ? ' on' : ''}" data-act="sheets" title="${es ? 'Mis mapas' : 'My maps'}">${ic.sheets}</button>
           <button type="button" class="mp-ibtn${MP.nav ? ' on' : ''}" data-act="nav" title="${es ? 'Títulos (navegación)' : 'Titles (navigation)'}">${ic.nav}</button>
         </div>
         <div class="mp-maps"${MP.mapsOpen ? '' : ' hidden'}><div class="mp-list">${list}</div><button type="button" class="mp-new" data-act="new">+ ${es ? 'Nuevo mapa' : 'New map'}</button></div>
@@ -16903,6 +16926,11 @@ function mpRender() {
           <div class="mp-grp"><button type="button" data-act="undo" title="${es ? 'Deshacer' : 'Undo'} (Ctrl+Z)">${ic.undo}</button><button type="button" data-act="redo" title="${es ? 'Rehacer' : 'Redo'} (Ctrl+Shift+Z)">${ic.redo}</button></div>
           <div class="mp-grp"><button type="button" data-act="zout" title="Zoom out">−</button><span class="mp-zl">${Math.round((m.view?.z || 1) * 100)}%</span><button type="button" data-act="zin" title="Zoom in">+</button></div>
           <div class="mp-grp"><button type="button" data-act="fit" title="${es ? 'Ver todo' : 'Fit to screen'}">${ic.fit}</button></div>
+        </div>
+        <div class="mp-sheets"${MP.sheets ? '' : ' hidden'}>
+          <div class="mp-sh-top"><b>${es ? 'Mapas' : 'Maps'} (${studyMaps.length})</b><button type="button" class="mp-sh-x" data-act="sheets" title="${es ? 'Cerrar' : 'Close'}">✕</button></div>
+          <button type="button" class="mp-sh-add" data-act="new">+ ${es ? 'Nuevo mapa' : 'Add map'}</button>
+          <div class="mp-sh-list">${studyMaps.map(x => `<div class="mp-sh${x.id === MP.id ? ' on' : ''}" data-id="${x.id}"><div class="mp-sh-pv">${mpThumb(x)}</div><div class="mp-sh-ft"><b>${mpEsc(x.name)}</b><span>${x.nodes.filter(n => n.kind !== 'group').length}</span></div><button type="button" class="mp-del" data-del="${x.id}" title="${es ? 'Eliminar' : 'Delete'}">✕</button></div>`).join('')}</div>
         </div>
         <div class="mp-nav"${MP.nav ? '' : ' hidden'}><div class="mp-nav-h">${es ? 'Navegación' : 'Navigation'}</div><div class="mp-nav-list"></div></div>
         <input type="file" accept="image/*" multiple class="mp-file" hidden>
@@ -17069,6 +17097,7 @@ function mpDeleteSel() {
 }
 // ---------- events ----------
 function mpBindChrome(app) {
+    app.querySelectorAll('.mp-sh').forEach(el => el.addEventListener('click', e => { if (e.target.closest('.mp-del')) return; if (el.dataset.id === MP.id) return; MP.id = el.dataset.id; MP.sel = null; MP.lastImg = null; mpRender(); }));
     app.querySelectorAll('.mp-item').forEach(el => el.addEventListener('click', e => { if (e.target.closest('.mp-del')) return; MP.id = el.dataset.id; MP.sel = null; MP.lastImg = null; MP.mapsOpen = false; mpRender(); }));
     app.querySelectorAll('.mp-del').forEach(b => b.addEventListener('click', () => mpDeleteMap(b.dataset.del)));
     app.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => {
@@ -17082,7 +17111,8 @@ function mpBindChrome(app) {
         else if (a === 'full') { mpSetFull(!mpIsFull()); }
         else if (a === 'tools') { MP.lbarHidden = !MP.lbarHidden; try { localStorage.setItem('mpToolsHidden', MP.lbarHidden ? '1' : ''); } catch (_) {} app.querySelector('.mp-lbar').hidden = MP.lbarHidden; app.querySelector('.mp-lbar-open').hidden = !MP.lbarHidden; }
         else if (a === 'maps') { MP.mapsOpen = !MP.mapsOpen; app.querySelector('.mp-maps').hidden = !MP.mapsOpen; }
-        else if (a === 'nav') { MP.nav = !MP.nav; app.querySelector('.mp-nav').hidden = !MP.nav; b.classList.toggle('on', MP.nav); mpAfterDraw(); }
+        else if (a === 'nav') { MP.nav = !MP.nav; if (MP.nav) MP.sheets = false; mpPanels(app); mpAfterDraw(); }
+        else if (a === 'sheets') { MP.sheets = !MP.sheets; if (MP.sheets) MP.nav = false; mpPanels(app); }
         else if (a === 'bg') { const m = mpCur(); m.bg = m.bg === 'white' ? 'dots' : 'white'; app.querySelector('.mp-canvas').classList.toggle('white', m.bg === 'white'); b.classList.toggle('on', m.bg !== 'white'); mpChanged(); }
     }));
     app.querySelector('.mp-nav-list')?.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) mpGoTo(g.dataset.go); });
