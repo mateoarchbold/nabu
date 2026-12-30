@@ -16954,7 +16954,7 @@ function mpRender() {
         <div class="mp-lbar"${MP.lbarHidden ? ' hidden' : ''}>
           ${tool('select', es ? 'Seleccionar' : 'Select', 'V')}${tool('title', es ? 'Título (aparece en la navegación)' : 'Title (shows in navigation)', 'H')}${tool('text', es ? 'Texto' : 'Text', 'T')}${tool('box', es ? 'Caja' : 'Box', 'B')}${tool('sticky', es ? 'Nota adhesiva' : 'Sticky note', 'S')}${tool('arrow', es ? 'Flecha (arrastra de una caja a otra)' : 'Arrow (drag from one box to another)', 'A')}${tool('group', es ? 'Grupo' : 'Group', 'G')}
           <button type="button" class="mp-tool" data-act="img" title="${es ? 'Imagen (o pega con Ctrl/Cmd+V)' : 'Image (or paste with Ctrl/Cmd+V)'}">${ic.image}</button>
-          <button type="button" class="mp-tool mp-campen-btn" data-act="campen" title="${es ? 'Cámara-lápiz (prueba): escribe en papel y aparece aquí' : 'Camera pen (test): write on paper, it shows up here'}">${ic.cam}</button>
+          <button type="button" class="mp-tool mp-campen-btn" data-act="campen" title="${es ? 'Cámara de escritorio: tu teléfono mira tu hoja y tomas fotos desde aquí' : 'Desk camera: your phone watches your paper, you take pictures from here'}">${ic.cam}</button>
           <i class="mp-lsep"></i>
           <button type="button" class="mp-tool" data-act="delete" title="${es ? 'Eliminar selección' : 'Delete selection'} (Del)">${ic.del}</button>
           <button type="button" class="mp-tool mp-lbar-close" data-act="tools" title="${es ? 'Ocultar herramientas' : 'Hide tools'}">${ic.tools}</button>
@@ -16978,6 +16978,7 @@ function mpRender() {
       </div>` : `<div class="mp-empty"><h3>${es ? 'Mapas para estudiar' : 'Study maps'}</h3><p>${es ? 'Pega capturas, dibuja cajas y flechas para entender un tema, comparar opciones o planear un proyecto.' : 'Paste screenshots, draw boxes and arrows to understand a topic, compare options or plan a project.'}</p><button type="button" class="mp-new big" data-act="new">+ ${es ? 'Crear mi primer mapa' : 'Create my first map'}</button></div>`;
     mpBindChrome(app);
     if (m) { mpDrawNodes(); mpApplyView(); }
+    if (typeof dcMount === 'function') dcMount();
 }
 // Titles panel + the color/heading bar for the selected item
 function mpTitles(m) {
@@ -17151,7 +17152,7 @@ function mpBindChrome(app) {
         else if (a === 'fit') mpFit();
         else if (a === 'undo') mpUndo(false); else if (a === 'redo') mpUndo(true);
         else if (a === 'img') app.querySelector('.mp-file')?.click();
-        else if (a === 'campen') { cpOpenChooser(); }
+        else if (a === 'campen') { dcOpen(); } // #226 desk camera (the live-writing test is hidden)
         else if (a === 'full') { mpSetFull(!mpIsFull()); }
         else if (a === 'tools') { MP.lbarHidden = !MP.lbarHidden; try { localStorage.setItem('mpToolsHidden', MP.lbarHidden ? '1' : ''); } catch (_) {} app.querySelector('.mp-lbar').hidden = MP.lbarHidden; app.querySelector('.mp-lbar-open').hidden = !MP.lbarHidden; }
         else if (a === 'maps') { MP.mapsOpen = !MP.mapsOpen; app.querySelector('.mp-maps').hidden = !MP.mapsOpen; }
@@ -17668,10 +17669,187 @@ async function cpSend(P) {
 }
 // #221 opened from the QR code (…?campen=CODE): the phone starts the camera right away
 (function cpFromLink() {
-    let code = null; try { code = new URLSearchParams(location.search).get('campen'); } catch (_) {}
+    let code = null, desk = false; try { const q = new URLSearchParams(location.search); desk = !!q.get('deskcam'); code = q.get('deskcam') || q.get('campen'); } catch (_) {}
     if (!code || !/^[A-Z0-9]{4,8}$/i.test(code)) return;
-    try { const u = new URL(location.href); u.searchParams.delete('campen'); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (_) {}
+    // #226 a desk-camera link stays in the address, so if the phone reloads it reconnects by itself
+    if (!desk) try { const u = new URL(location.href); u.searchParams.delete('campen'); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (_) {}
     let tries = 0;
-    const go = () => { if (typeof supabaseClient === 'undefined' || !supabaseClient) { if (++tries < 40) setTimeout(go, 250); return; } cpStartPhone(code); };
+    const go = () => { if (typeof supabaseClient === 'undefined' || !supabaseClient) { if (++tries < 40) setTimeout(go, 250); return; } dcStartPhone(code.toUpperCase()); };
     setTimeout(go, 300);
 })();
+
+
+// ===================================================================
+// #226 DESK CAMERA - an (extra) phone stays pointed at your paper and
+// streams to the laptop. Nothing is recorded or saved on the phone.
+// Whenever you want, click "Take picture" on the laptop (or drag over
+// the live view to take only that part): the phone sends a sharp photo
+// and it lands on the map, stacked below your last image.
+// The laptop remembers the phone (same QR code every time), and the
+// phone sends live pictures only while your laptop is watching.
+// ===================================================================
+const DC = { code: null, ch: null, open: false, lastFrame: 0, frame: null, parts: {}, wait: null, beat: null, qr: null, err: '' };
+function dcCode(fresh) {
+    let c = null; try { c = !fresh && localStorage.getItem('nabuDeskCam'); } catch (_) {}
+    if (!c || !/^[A-Z0-9]{6}$/.test(c)) { const AL = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; c = ''; for (let i = 0; i < 6; i++) c += AL[Math.floor(Math.random() * AL.length)]; try { localStorage.setItem('nabuDeskCam', c); } catch (_) {} }
+    return c;
+}
+function dcOpen(fresh) {
+    if (DC.open && !fresh) { dcClose(); return; } // the 📷 button opens and closes it
+    dcClose(true);
+    DC.code = dcCode(fresh); DC.open = true; DC.frame = null; DC.lastFrame = 0; DC.parts = {}; DC.err = ''; DC.qr = null;
+    const ch = DC.ch = cpChannel(DC.code);
+    if (ch) {
+        ch.on('broadcast', { event: 'frame' }, ({ payload }) => { if (!payload || !payload.jpg) return; const was = dcLive(); DC.frame = payload; DC.lastFrame = Date.now(); if (!was) dcDraw(); else { const im = document.querySelector('#dc-panel .dc-view img'); if (im) im.src = payload.jpg; } })
+          .on('broadcast', { event: 'part' }, ({ payload }) => dcPart(payload))
+          .on('broadcast', { event: 'hello' }, () => cpSendMsg(DC.ch, 'watch'))
+          .on('broadcast', { event: 'bye' }, () => { DC.lastFrame = 0; dcDraw(); })
+          .subscribe(st => { if (st === 'SUBSCRIBED') cpSendMsg(DC.ch, 'watch'); });
+    }
+    // tell the phone every few seconds that you're watching (it only streams while you are)
+    DC.beat = setInterval(() => { cpSendMsg(DC.ch, 'watch'); if (DC.lastFrame && Date.now() - DC.lastFrame > 7000) { DC.lastFrame = 0; dcDraw(); } }, 2500);
+    const url = location.origin + location.pathname + '?deskcam=' + DC.code;
+    cpLoadQR().then(() => { const q = qrcode(0, 'M'); q.addData(url); q.make(); DC.qr = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); dcDraw(); }).catch(() => {});
+    dcDraw();
+}
+function dcClose(quiet) {
+    if (DC.ch) { const ch = DC.ch; cpSendMsg(ch, 'unwatch'); setTimeout(() => { try { ch.unsubscribe(); supabaseClient.removeChannel && supabaseClient.removeChannel(ch); } catch (_) {} }, 300); }
+    clearInterval(DC.beat); clearTimeout(DC.wait);
+    DC.ch = null; DC.open = false; DC.beat = null; DC.wait = null; DC.busy = false;
+    document.getElementById('dc-panel')?.remove();
+}
+function dcLive() { return DC.lastFrame && Date.now() - DC.lastFrame < 7000; }
+function dcMount() { const p = document.getElementById('dc-panel'), w = document.querySelector('#maps-app .mp-wrap'); if (DC.open && w && (!p || !w.contains(p))) dcDraw(); }
+function dcDraw() {
+    if (!DC.open) return;
+    const es = mpEs(), w = document.querySelector('#maps-app .mp-wrap'); if (!w) return;
+    let p = document.getElementById('dc-panel');
+    if (!p) { p = document.createElement('div'); p.id = 'dc-panel'; p.className = 'dc-panel'; }
+    if (!w.contains(p)) w.appendChild(p);
+    const live = dcLive();
+    p.classList.toggle('live', !!live);
+    p.innerHTML = `<div class="dc-h"><i></i><b>${es ? 'Cámara de escritorio' : 'Desk camera'}</b><span>${live ? (es ? 'En vivo' : 'Live') : (es ? 'Esperando el teléfono' : 'Waiting for phone')}</span><button type="button" class="dc-x" data-dc="close" title="${es ? 'Cerrar' : 'Close'}">✕</button></div>`
+      + (live ? `<div class="dc-view" title="${es ? 'Arrastra para tomar solo una parte' : 'Drag to take only a part'}"><img src="${DC.frame.jpg}" alt="" draggable="false"><div class="dc-sel" hidden></div><div class="dc-flash"></div></div>
+          <button type="button" class="dc-snap" data-dc="snap">${DC.busy ? (es ? 'Tomando…' : 'Taking…') : '📸 ' + (es ? 'Tomar foto' : 'Take picture')}</button>
+          <p class="dc-tip">${DC.err ? `<span class="dc-err">${mpEsc(DC.err)}</span>` : (es ? 'O arrastra sobre la imagen para tomar solo esa parte.' : 'Or drag over the picture to take just that part.')}</p>`
+        : `<div class="dc-qr">${DC.qr || ''}</div>
+          <p class="dc-tip">${es ? 'Escanea con el teléfono que usarás como cámara y apúntalo a tu hoja. Puedes dejarlo conectado: la próxima vez se vuelve a conectar solo.' : 'Scan with the phone you\u2019ll use as a camera and point it at your paper. You can leave it plugged in: next time it reconnects by itself.'}</p>
+          <p class="dc-code">${es ? 'Código' : 'Code'} <b>${DC.code}</b> · <button type="button" data-dc="fresh">${es ? 'Nuevo QR' : 'New QR'}</button></p>`);
+    p.onclick = e => { const b = e.target.closest('[data-dc]'); if (!b) return; const a = b.dataset.dc;
+        if (a === 'close') dcClose(); else if (a === 'snap') dcSnap(); else if (a === 'fresh') dcOpen(true); };
+    const view = p.querySelector('.dc-view');
+    if (view) { // drag a box over the live picture = take only that part
+        const sel = view.querySelector('.dc-sel'); let st = null;
+        view.addEventListener('pointerdown', e => { const r = view.querySelector('img').getBoundingClientRect(); st = { r, x: e.clientX, y: e.clientY }; try { view.setPointerCapture(e.pointerId); } catch (_) {} e.preventDefault(); });
+        view.addEventListener('pointermove', e => { if (!st) return; const x1 = Math.max(st.r.left, Math.min(e.clientX, st.r.right)), y1 = Math.max(st.r.top, Math.min(e.clientY, st.r.bottom));
+            const L = Math.min(st.x, x1), T = Math.min(st.y, y1), W = Math.abs(x1 - st.x), H = Math.abs(y1 - st.y); st.box = [L, T, W, H];
+            const vr = view.getBoundingClientRect(); Object.assign(sel.style, { left: L - vr.left + 'px', top: T - vr.top + 'px', width: W + 'px', height: H + 'px' }); sel.hidden = W < 4 || H < 4; });
+        const up = () => { if (!st) return; const b = st.box, r = st.r; st = null; sel.hidden = true;
+            if (b && b[2] > 14 && b[3] > 14) dcSnap([(b[0] - r.left) / r.width, (b[1] - r.top) / r.height, b[2] / r.width, b[3] / r.height]); };
+        view.addEventListener('pointerup', up); view.addEventListener('pointercancel', () => { st = null; sel.hidden = true; });
+    }
+}
+function dcSnap(crop) {
+    if (!DC.ch || DC.busy) return;
+    const id = Math.random().toString(36).slice(2, 9);
+    DC.busy = id; DC.err = ''; dcDraw();
+    const f = document.querySelector('#dc-panel .dc-flash'); if (f) { f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
+    cpSendMsg(DC.ch, 'snap', { id, crop: crop || null });
+    clearTimeout(DC.wait);
+    DC.wait = setTimeout(() => { if (DC.busy !== id) return; DC.busy = false; DC.err = mpEs() ? 'El teléfono no respondió. Revisa que siga abierto.' : 'The phone didn\u2019t answer. Check that it\u2019s still open.'; dcDraw(); }, 15000);
+}
+async function dcPart(p) {
+    if (!p || !p.id || typeof p.data !== 'string') return;
+    const a = DC.parts[p.id] = DC.parts[p.id] || { n: p.n, got: 0, d: [] };
+    if (a.d[p.i] == null) { a.d[p.i] = p.data; a.got++; }
+    if (DC.busy === p.id) clearTimeout(DC.wait), DC.wait = setTimeout(() => { if (DC.busy === p.id) { DC.busy = false; DC.err = mpEs() ? 'La foto llegó incompleta. Intenta de nuevo.' : 'The picture arrived incomplete. Try again.'; dcDraw(); } }, 8000);
+    if (a.got < a.n) return;
+    delete DC.parts[p.id];
+    try {
+        const blob = await (await fetch(a.d.join(''))).blob();
+        const file = new File([blob], 'desk-camera.jpg', { type: 'image/jpeg' });
+        if (DC.busy === p.id || p.fromPhone) { DC.busy = false; clearTimeout(DC.wait); }
+        await mpAddImages([file]);
+    } catch (e) { DC.busy = false; DC.err = mpEs() ? 'No se pudo agregar la foto.' : 'Could not add the picture.'; }
+    dcDraw();
+}
+// ---------- phone: just the camera, left pointing at the paper ----------
+function dcStartPhone(code) {
+    const es = mpEs();
+    document.getElementById('dc-phone')?.remove();
+    const ov = document.createElement('div'); ov.id = 'dc-phone'; ov.className = 'cp-phone dc-phone';
+    ov.innerHTML = `<video playsinline muted autoplay></video><div class="dc-pflash"></div>
+      <div class="cp-ptop"><b class="cp-dot"></b><span class="cp-msg">${es ? 'Conectando…' : 'Connecting…'}</span></div>
+      <button type="button" class="cp-tapstart" hidden>📷 ${es ? 'Toca para iniciar la cámara' : 'Tap to start the camera'}</button>
+      <div class="cp-pbot dc-pbot"><button type="button" data-p="stop">${es ? 'Detener' : 'Stop'}</button><button type="button" class="dc-shutter" data-p="shot" aria-label="${es ? 'Tomar foto' : 'Take picture'}"></button><span></span></div>`;
+    document.body.appendChild(ov);
+    const v = ov.querySelector('video'); v.muted = true; v.defaultMuted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
+    const P = { ov, v, code, running: true, watch: 0, joined: false, sent: 0 };
+    DC.phone = P;
+    const msg = t => { ov.querySelector('.cp-msg').textContent = t; };
+    const status = () => { const w = Date.now() - P.watch < 7000; ov.classList.toggle('rec', w); msg(!P.stream ? (es ? 'Abriendo la cámara…' : 'Opening the camera…') : w ? (es ? 'Tu computador está mirando · deja el teléfono apuntando a tu hoja' : 'Your laptop is watching · keep the phone pointed at your paper') : (es ? 'Listo · esperando tu computador (Mapas → 📷)' : 'Ready · waiting for your laptop (Maps → 📷)')); };
+    P.status = status;
+    const ch = P.ch = cpChannel(code);
+    if (ch) {
+        ch.on('broadcast', { event: 'watch' }, () => { const was = Date.now() - P.watch < 7000; P.watch = Date.now(); if (!was) { status(); dcPhoneFrame(P); } })
+          .on('broadcast', { event: 'unwatch' }, () => { P.watch = 0; status(); })
+          .on('broadcast', { event: 'snap' }, ({ payload }) => dcPhoneShot(P, payload && payload.id, payload && payload.crop))
+          .subscribe(st => { if (st === 'SUBSCRIBED') { P.joined = true; cpSendMsg(ch, 'hello'); } });
+    }
+    const wakeLock = () => { try { navigator.wakeLock && navigator.wakeLock.request('screen').then(l => { P.lock = l; }).catch(() => {}); } catch (_) {} };
+    P.onVis = () => { if (document.visibilityState === 'visible' && P.running) { v.play().catch(() => {}); wakeLock(); } };
+    document.addEventListener('visibilitychange', P.onVis);
+    const start = () => {
+        navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
+            .then(st => {
+                P.stream = st; v.srcObject = st;
+                const tb = ov.querySelector('.cp-tapstart');
+                v.play().then(() => { tb.hidden = true; }).catch(() => { tb.hidden = false; tb.onclick = () => v.play().then(() => { tb.hidden = true; }).catch(() => {}); });
+                wakeLock(); status(); dcPhoneLoop(P);
+            })
+            .catch(err => {
+                if (err && err.name === 'NotAllowedError' && !P.askedTap) { P.askedTap = true; const b = ov.querySelector('.cp-tapstart'); b.hidden = false; b.onclick = () => start(); msg(es ? 'Permite usar la cámara' : 'Allow the camera'); return; }
+                msg((es ? 'No se pudo abrir la cámara: ' : 'Could not open the camera: ') + (err && err.message || err));
+            });
+    };
+    start();
+    ov.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) { v.play().catch(() => {}); return; }
+        if (b.dataset.p === 'shot') dcPhoneShot(P, null, null, true); else dcStopPhone(P); });
+}
+function dcPhoneLoop(P) {
+    if (!P.running) return;
+    if (Date.now() - P.watch < 7000) dcPhoneFrame(P); else if (P.ov.classList.contains('rec')) P.status();
+    setTimeout(() => dcPhoneLoop(P), 1000);
+}
+function dcPhoneFrame(P) { // small live picture, only while the laptop is watching
+    const v = P.v, vw = v.videoWidth, vh = v.videoHeight; if (!vw || !P.joined || P.shooting) return;
+    const k = 520 / Math.max(vw, vh), c = P.fc || (P.fc = document.createElement('canvas'));
+    c.width = Math.round(vw * k); c.height = Math.round(vh * k); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+    cpSendMsg(P.ch, 'frame', { jpg: c.toDataURL('image/jpeg', .6), w: vw, h: vh });
+}
+async function dcPhoneShot(P, id, crop, fromPhone) { // a sharp photo, sent in pieces
+    const v = P.v, vw = v.videoWidth, vh = v.videoHeight; if (!vw || !P.running) return;
+    P.shooting = true;
+    const f = P.ov.querySelector('.dc-pflash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
+    let sx = 0, sy = 0, sw = vw, sh = vh;
+    if (crop && crop.length === 4) { sx = Math.max(0, crop[0] * vw); sy = Math.max(0, crop[1] * vh); sw = Math.min(vw - sx, crop[2] * vw); sh = Math.min(vh - sy, crop[3] * vh); }
+    const k = Math.min(1, 1600 / Math.max(sw, sh)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(sw * k)); c.height = Math.max(1, Math.round(sh * k));
+    c.getContext('2d').drawImage(v, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    const url = c.toDataURL('image/jpeg', .86), CH = 60000, n = Math.ceil(url.length / CH);
+    id = id || Math.random().toString(36).slice(2, 9);
+    for (let i = 0; i < n; i++) { await cpSendMsg(P.ch, 'part', { id, i, n, data: url.slice(i * CH, (i + 1) * CH), fromPhone: !!fromPhone }); await new Promise(r => setTimeout(r, 40)); }
+    P.shooting = false;
+    const es = mpEs(); P.ov.querySelector('.cp-msg').textContent = es ? 'Foto enviada ✓' : 'Picture sent ✓'; setTimeout(() => P.running && P.status(), 1800);
+}
+function dcStopPhone(P) {
+    P.running = false; document.removeEventListener('visibilitychange', P.onVis);
+    try { P.ch && (P.ch.unsubscribe(), supabaseClient.removeChannel && supabaseClient.removeChannel(P.ch)); } catch (_) {}
+    if (P.stream) P.stream.getTracks().forEach(t => t.stop());
+    try { P.lock && P.lock.release(); } catch (_) {}
+    try { const u = new URL(location.href); u.searchParams.delete('deskcam'); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (_) {}
+    DC.phone = null;
+    const es = mpEs();
+    P.ov.innerHTML = `<div class="cp-fin"><b>✓</b><p>${es ? 'Cámara detenida.' : 'Camera stopped.'}</p><button type="button">${es ? 'Cerrar' : 'Close'}</button></div>`;
+    P.ov.querySelector('button').onclick = () => P.ov.remove();
+}
