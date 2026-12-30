@@ -16090,6 +16090,8 @@ function renderHabitsToday() {
     if (typeof currentMobileSection !== 'undefined' && currentMobileSection === 'timer' && typeof layoutTimerPageForMobile === 'function') layoutTimerPageForMobile();
 }
 
+let HB_MOFF = 0; // #228 months away from this month in the habit calendars (0 = now)
+function hbMonth(d) { HB_MOFF = d ? Math.max(-120, Math.min(12, HB_MOFF + d)) : 0; renderHabitsBoard(); }
 function renderHabitsBoard() {
     const el = document.getElementById('habits-board'); if (!el) return;
     const es = hbEs();
@@ -16110,13 +16112,19 @@ function renderHabitsBoard() {
         let first = mon(hbDateOf(h.start || tk));
         const todayMon = mon(today);
         if (Math.round((todayMon - first) / 604800000) > 3) { first = new Date(todayMon); first.setDate(first.getDate() - 21); }
+        // #228 ‹ › month arrows: another month shows that whole calendar month (all habits move together)
+        const off = HB_MOFF, shown = new Date(today.getFullYear(), today.getMonth() + off, 1);
+        let nCells = 35;
+        if (off) { first = mon(shown); const dim = new Date(shown.getFullYear(), shown.getMonth() + 1, 0).getDate(); nCells = Math.ceil((Math.round((shown - first) / 86400000) + dim) / 7) * 7; }
+        const mLong = es ? ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'] : ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+        const monthNav = `<div class="hb-mnav"><button type="button" onclick="hbMonth(-1)" title="${es ? 'Mes anterior' : 'Previous month'}">‹</button><span>${mLong[shown.getMonth()]} ${shown.getFullYear()}</span>${off ? `<button type="button" class="hb-mnow" onclick="hbMonth(0)">${es ? 'Hoy' : 'Today'}</button>` : ''}<button type="button" onclick="hbMonth(1)" title="${es ? 'Mes siguiente' : 'Next month'}">›</button></div>`;
         const mShort = es ? ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'] : ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
         let cells = wd.map(x => `<b>${x}</b>`).join('');
-        for (let i = 0; i < 35; i++) {
+        for (let i = 0; i < nCells; i++) {
             const d = new Date(first); d.setDate(first.getDate() + i);
             const k = hbKey(d), fut = k > tk, c = hbCount(h, k), due = (!h.days || !h.days.length || h.days.includes(d.getDay()));
             const pre = k < (h.start || tk);
-            const cls = ['hbd', fut ? 'fut' : '', pre ? 'pre' : '', k === tk ? 'today' : '', !due ? 'rest' : '', c >= per ? 'full' : c ? 'part' : ''].join(' ');
+            const cls = ['hbd', off && d.getMonth() !== shown.getMonth() ? 'out' : '', fut ? 'fut' : '', pre ? 'pre' : '', k === tk ? 'today' : '', !due ? 'rest' : '', c >= per ? 'full' : c ? 'part' : ''].join(' ');
             const lbl = (d.getDate() === 1 || i === 0) ? `${d.getDate()}<small>${mShort[d.getMonth()]}</small>` : d.getDate();
             cells += `<button type="button" class="${cls}" style="--hc:${col}" ${fut ? 'disabled' : `onclick="habitDayClick('${h.id}','${k}',this)"`} title="${k}${c ? ' · ' + c + '/' + per : ''}">${lbl}</button>`;
         }
@@ -16128,7 +16136,7 @@ function renderHabitsBoard() {
             <button type="button" class="hb-more" onclick="openHabitEditor('${h.id}')" title="${es ? 'Editar' : 'Edit'}">•••</button></div>
             ${(() => { const L = hbLevel(st.xp); return `<div class="hb-hlv"><span class="hb-hlv-b" style="background:${col}">${L.level}</span><div class="hb-hlv-t"><div><b>${es ? 'Nivel' : 'Level'} ${L.level}</b> · ${st.xp} XP<span>${L.to - st.xp} XP ${es ? 'para el' : 'to'} ${L.level + 1}</span></div><div class="hb-bar"><i style="width:${Math.round((st.xp - L.from) / (L.to - L.from) * 100)}%;background:${col}"></i></div></div></div>`; })()}
             ${todayDots ? `<div class="hb-today-row"><span>${es ? 'Hoy' : 'Today'} · ${tc}/${per}</span><span class="hb-dots">${todayDots}</span></div>` : `<div class="hb-today-row hb-today-rest"><span>${es ? 'Hoy' : 'Today'} · ${es ? 'día libre' : 'rest day'}</span></div>`}
-            <div class="hb-month">${cells}</div>
+            ${monthNav}<div class="hb-month">${cells}</div>
             ${st.weekly ? `<div class="hb-stats"><div><b>🔥 ${st.streak}</b>${es ? 'semanas seguidas' : 'week streak'}</div><div><b>${st.thisWeek}/${st.weekly}</b>${es ? 'esta semana' : 'this week'}</div><div><b>${st.pct30 == null ? '–' : st.pct30 + ' %'}</b>${es ? 'últimas 4 semanas' : 'last 4 weeks'}</div></div>` : `<div class="hb-stats"><div><b>🔥 ${st.streak}</b>${es ? 'días seguidos' : 'day streak'}</div><div><b>${st.pct30 == null ? '–' : st.pct30 + ' %'}</b>${es ? 'últimos 30 días' : 'last 30 days'}</div><div><b>${mins ? (mins >= 60 ? Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm' : mins + 'm') : (es ? 'mejor ' : 'best ') + st.best}</b>${mins ? (es ? 'en total' : 'in total') : (es ? 'racha' : 'streak')}</div></div>`}
             ${st.badges.length ? `<div class="hb-badges">${st.badges.map(b => `<span>🏅 ${hbBadgeName(b)}</span>`).join('')}</div>` : ''}</div>`;
     });

@@ -9092,3 +9092,11 @@ html.light-theme .dc-code b { color: #f2f2f7; }
 .dc-shutter { width: 70px !important; height: 70px; border-radius: 50% !important; background: #fff !important; border: 4px solid rgba(255,255,255,.45) !important; background-clip: padding-box !important; box-shadow: 0 0 0 2px rgba(0,0,0,.25); padding: 0 !important; }
 .dc-shutter:active { transform: scale(.94); }
 .dc-phone.rec .cp-dot, .dc-phone .cp-dot { background: #34c759 !important; animation: none !important; } .dc-phone:not(.rec) .cp-dot { background: #8e8e93 !important; }
+/* #228 habit calendar month arrows */
+.hb-mnav { display: flex; align-items: center; gap: 6px; margin-top: 12px; }
+.hb-mnav span { flex: 1; text-align: center; font-size: .8rem; font-weight: 600; color: var(--ink-2, var(--text-color)); }
+.hb-mnav button { border: 0; background: var(--mac-fill, #f2f2f7); color: var(--ink-2, var(--text-color)); width: 28px; height: 26px; border-radius: 8px; font-size: 1.05rem; line-height: 1; cursor: pointer; }
+.hb-mnav button:hover { filter: brightness(.96); }
+.hb-mnav .hb-mnow { width: auto; padding: 0 9px; font-size: .72rem; font-weight: 600; }
+.hb-mnav + .hb-month { margin-top: 8px; }
+.hb-month .hbd.out { opacity: .35; }
