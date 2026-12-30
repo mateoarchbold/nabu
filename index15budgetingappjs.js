@@ -2478,6 +2478,14 @@ function renderDayJournal() {
         ta.addEventListener('blur', () => { ta.readOnly = true; ta.classList.remove('dj-editing'); if (!ta.value.trim()) ta.classList.add('dj-text-empty'); });
         ta.addEventListener('input', () => grow(ta));
         ta.addEventListener('click', () => { if (!ta.readOnly) return; ta.readOnly = false; ta.classList.remove('dj-text-empty'); ta.classList.add('dj-editing'); grow(ta); ta.focus(); }); // #183 click the text to edit it
+        // #223 phones (iPhone): unlock the box as the finger touches it, BEFORE the tap focuses it -
+        // a box that is still locked when it gets focus never brings up the keyboard.
+        ta.addEventListener('pointerdown', e => {
+            if (!ta.readOnly || e.pointerType === 'mouse') return;
+            ta.readOnly = false;
+            setTimeout(() => { if (document.activeElement !== ta) ta.readOnly = true; }, 800); // it was a scroll, not a tap: lock again
+        });
+        ta.addEventListener('focus', () => { if (ta.readOnly) return; ta.classList.remove('dj-text-empty'); ta.classList.add('dj-editing'); grow(ta); });
         ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ta.blur(); } });
         ta.addEventListener('change', () => {
             const b = (timeData[ta.dataset.k] || [])[+ta.dataset.i];
