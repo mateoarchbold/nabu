@@ -9057,3 +9057,5 @@ html.beta-rail #kanban-section .board-projects-row.kb-hide, #kanban-section .boa
 .cp-pvwait { position: absolute; inset: 0; display: grid; place-items: center; color: #aaa; font-size: .9rem; }
 .cp-crow { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
 .cp-crow .cp-x { width: auto; }
+/* #224 camera pen: black-picture warning */
+.cp-dark { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: #fff4e0; color: #8a5300; font-size: .86rem; line-height: 1.45; }

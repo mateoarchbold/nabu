@@ -17190,7 +17190,9 @@ function mpDown(e) {
     const cv = e.currentTarget; cv.focus({ preventScroll: true });
     MP.ptrs.set(e.pointerId, [e.clientX, e.clientY]);
     if (MP.ptrs.size === 2) { // pinch to zoom
-        const [a, b] = [...MP.ptrs.values()]; MP.pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: m.view.z }; MP.drag = null; return;
+        try { cv.setPointerCapture(e.pointerId); } catch (_) {} // #225 keep following the 2nd finger too
+        if (MP.drag && MP.drag.kind === 'move' && MP.drag.moved) MP.drag.items.forEach(it => { it.n.x = it.x; it.n.y = it.y; }); // undo the tiny drag the 1st finger made
+        const [a, b] = [...MP.ptrs.values()]; MP.pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: m.view.z }; MP.drag = null; mpDrawNodes(); return;
     }
     const [wx, wy] = mpWorld(e);
     const nodeEl = e.target.closest('.mp-node'), edgeG = e.target.closest('g.e'), lab = e.target.closest('.mp-elabel');
@@ -17208,8 +17210,10 @@ function mpDown(e) {
         const moving = [n, ...(n.kind === 'group' ? m.nodes.filter(x => mpInsideGroup(n, x)) : [])];
         const wasSel = MP.sel && MP.sel.type === 'node' && MP.sel.id === n.id;
         MP.sel = { type: 'node', id: n.id };
-        if (!wasSel) mpDrawNodes();
-        MP.drag = { kind: 'move', sx: wx, sy: wy, items: moving.map(x => ({ n: x, x: x.x, y: x.y })), moved: false, before: JSON.stringify({ nodes: m.nodes, edges: m.edges }) };
+        // #225 on touch, don't redraw under the finger now (an iPhone loses the touch, so pinch-zoom failed) - redraw when the finger lifts
+        const later = !wasSel && e.pointerType === 'touch';
+        if (!wasSel && !later) mpDrawNodes();
+        MP.drag = { pendingSel: later, kind: 'move', sx: wx, sy: wy, items: moving.map(x => ({ n: x, x: x.x, y: x.y })), moved: false, before: JSON.stringify({ nodes: m.nodes, edges: m.edges }) };
         return;
     }
     if (edgeG) { MP.sel = { type: 'edge', id: edgeG.dataset.id }; mpDrawNodes(); return; }
@@ -17253,6 +17257,7 @@ function mpUp(e) {
     MP.ptrs.delete(e.pointerId);
     if (MP.pinch) { if (MP.ptrs.size < 2) MP.pinch = null; return; }
     const d = MP.drag; MP.drag = null; const m = mpCur(); if (!d || !m) return;
+    if (d.pendingSel) mpDrawNodes();
     if (d.kind === 'pan') { mpSave(); return; }
     if ((d.kind === 'move' && d.moved) || d.kind === 'resize') { (MP.undo[m.id] = MP.undo[m.id] || []).push(d.before); MP.redo[m.id] = []; mpChanged(); return; }
     if (d.kind === 'link') {
@@ -17450,6 +17455,9 @@ function cpDrawPts(d) {
 function cpPreview(p) {
     CP.lastPreview = p;
     const d = document.getElementById('cp-corners'); if (!d) return;
+    let warn = d.querySelector('.cp-dark'); if (!warn) { warn = document.createElement('p'); warn.className = 'cp-dark'; d.querySelector('.cp-pv').after(warn); }
+    const es = cpEs(); warn.innerHTML = p.dark ? (es ? '⚠️ La imagen del teléfono está negra. <b>Toca la pantalla del teléfono una vez</b> y revisa que nada tape la cámara (y que el teléfono no esté bloqueado).' : '⚠️ The picture from your phone is black. <b>Tap your phone\'s screen once</b>, and check that nothing covers the camera (and that the phone isn\'t locked).') : '';
+    warn.style.display = p.dark ? '' : 'none';
     const img = d.querySelector('.cp-pv img'); if (!img.naturalWidth) img.onload = () => { img.onload = null; cpDrawPts(d); }; img.src = p.jpg; d.querySelector('.cp-pvwait').style.display = 'none';
 }
 function cpBar(state) {
@@ -17500,7 +17508,11 @@ function cpStartPhone(given) {
       <button type="button" class="cp-tapstart" hidden>📷 ${es ? 'Toca para iniciar la cámara' : 'Tap to start the camera'}</button>
       <div class="cp-pbot"><button type="button" data-p="stop">${es ? 'Detener' : 'Stop'}</button></div>`;
     document.body.appendChild(ov);
-    const P = CP.phone = { ov, code, running: true, H: null, lastSend: 0, lastPrev: 0, dirty: false, video: ov.querySelector('video') };
+    const P = CP.phone = { ov, code, running: true, H: null, lastSend: 0, lastPrev: 0, dirty: false, video: ov.querySelector('video'), dark: 0 };
+    // #224 iPhone: set these as properties too (the HTML attributes alone are not always applied), or the video stays black
+    P.video.muted = true; P.video.defaultMuted = true; P.video.playsInline = true; P.video.setAttribute('playsinline', ''); P.video.setAttribute('webkit-playsinline', '');
+    const wake = () => { P.video.play().catch(() => {}); };
+    ov.addEventListener('click', e => { if (!e.target.closest('[data-p]')) wake(); }); // any tap on the phone restarts the video
     const msg = t => { ov.querySelector('.cp-msg').textContent = t; };
     P.msg = msg;
     P.ch = cpChannel(code);
@@ -17514,8 +17526,9 @@ function cpStartPhone(given) {
     const start = () => {
         navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
             .then(st => {
-                P.stream = st; P.video.srcObject = st; P.video.play().catch(() => {});
-                ov.querySelector('.cp-tapstart').hidden = true;
+                P.stream = st; P.video.srcObject = st;
+                const tb = ov.querySelector('.cp-tapstart');
+                P.video.play().then(() => { tb.hidden = true; }).catch(() => { tb.hidden = false; tb.onclick = () => P.video.play().then(() => { tb.hidden = true; }).catch(() => {}); });
                 msg(es ? 'Conectado · mira tu computador y marca las 4 esquinas' : 'Connected · look at your laptop and click the 4 corners');
                 try { navigator.wakeLock && navigator.wakeLock.request('screen').then(l => { P.lock = l; }).catch(() => {}); } catch (_) {}
                 if (P.joined) cpSendMsg(P.ch, 'hello');
@@ -17579,8 +17592,14 @@ function cpSendPreview(P) { // a small picture so you can mark the corners on th
     const v = P.video, vw = v.videoWidth, vh = v.videoHeight; if (!vw || !P.joined) return;
     P.lastPrev = performance.now();
     const k = 560 / Math.max(vw, vh), c = P.pc || (P.pc = document.createElement('canvas'));
-    c.width = Math.round(vw * k); c.height = Math.round(vh * k); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
-    cpSendMsg(P.ch, 'preview', { jpg: c.toDataURL('image/jpeg', .62), w: vw, h: vh });
+    c.width = Math.round(vw * k); c.height = Math.round(vh * k); const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(v, 0, 0, c.width, c.height);
+    // #224 is the picture black? (video not really playing, or the lens is covered)
+    const px = g.getImageData(0, 0, c.width, c.height).data; let sum = 0, n = 0; for (let i = 0; i < px.length; i += 40) { sum += px[i] + px[i + 1] + px[i + 2]; n += 3; }
+    const dark = sum / n < 14; P.dark = dark ? P.dark + 1 : 0;
+    const es = cpEs(), tb = P.ov.querySelector('.cp-tapstart');
+    if (P.dark >= 3) { v.play().catch(() => {}); tb.hidden = false; tb.textContent = es ? '📷 Toca aquí para activar la cámara' : '📷 Tap here to wake the camera'; tb.onclick = () => { v.play().catch(() => {}); }; }
+    else if (!P.dark && tb.textContent.includes(es ? 'activar' : 'wake')) tb.hidden = true;
+    cpSendMsg(P.ch, 'preview', { jpg: c.toDataURL('image/jpeg', .62), w: vw, h: vh, dark: P.dark >= 3 });
 }
 function cpProcess(P) {
     const v = P.video, vw = v.videoWidth, vh = v.videoHeight; if (!vw) return;
