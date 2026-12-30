@@ -17008,7 +17008,8 @@ function mpApplyView() {
 function mpNodeHtml(n) {
     const sel = MP.sel && MP.sel.type === 'node' && MP.sel.id === n.id;
     const lines = String(n.text || '').split('\n'), title = lines.shift() || '', rest = lines.join('\n');
-    const inner = n.kind === 'image' && n.live ? `<img class="cp-live-img" src="${CP.lastPng || 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='}" alt="" draggable="false"><div class="cp-live-badge">● ${mpEs() ? 'En vivo' : 'Live'} · ${mpEs() ? 'código' : 'code'} <b>${mpEsc(CP.code || '')}</b></div>`
+    const inner = n.kind === 'image' && n.live && !CP.lastPng ? `<div class="cp-qrbox"><div class="cp-qr">${CP.qrSvg || ''}</div><b>${mpEs() ? 'Escanea con la cámara de tu teléfono' : 'Scan with your phone camera'}</b><span>${mpEs() ? 'o en el teléfono: Mapas → 📷 → código' : 'or on the phone: Maps → 📷 → code'} <b>${mpEsc(CP.code || '')}</b></span></div><div class="cp-live-badge">● ${mpEs() ? 'Esperando el teléfono' : 'Waiting for phone'}</div>`
+        : n.kind === 'image' && n.live ? `<img class="cp-live-img" src="${CP.lastPng || 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='}" alt="" draggable="false"><div class="cp-live-badge">● ${mpEs() ? 'En vivo' : 'Live'} · ${mpEs() ? 'código' : 'code'} <b>${mpEsc(CP.code || '')}</b></div>`
         : n.kind === 'image' ? `<img src="${mpEsc(n.src)}" alt="" draggable="false" onload="mpDrawEdges()">`
         : n.kind === 'group' ? `<div class="mp-glabel">${mpEsc(title) || '&nbsp;'}</div>`
         : n.kind === 'text' ? `<div class="mp-ttext">${mpEsc(n.text || '') || '&nbsp;'}</div>`
@@ -17390,7 +17391,7 @@ function cpStartReceiver() {
             CP.lastPng = payload.png;
             const node = mpCur() && mpCur().nodes.find(x => x.id === CP.nodeId);
             if (node && payload.ratio && Math.abs((node.ratio || 0) - payload.ratio) > .01) { node.ratio = payload.ratio; }
-            const img = document.querySelector(`#maps-app .mp-node[data-id="${CP.nodeId}"] .cp-live-img`); if (img) img.src = payload.png;
+            const img = document.querySelector(`#maps-app .mp-node[data-id="${CP.nodeId}"] .cp-live-img`); if (img) img.src = payload.png; else mpDrawNodes();
             cpBar('live');
         }).on('broadcast', { event: 'hello' }, () => cpBar('connected'))
           .on('broadcast', { event: 'done' }, () => cpFinish())
@@ -17398,13 +17399,20 @@ function cpStartReceiver() {
           .subscribe();
     }
     cpBar('waiting'); mpDrawNodes();
+    // #221 QR code: the phone opens NABU straight into camera mode with this code
+    const url = location.origin + location.pathname + '?campen=' + code;
+    cpLoadQR().then(() => { if (CP.code !== code) return; const q = qrcode(0, 'M'); q.addData(url); q.make(); CP.qrSvg = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); mpDrawNodes(); }).catch(() => {});
+}
+function cpLoadQR() {
+    if (window.qrcode) return Promise.resolve();
+    return new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'nabu-qrcode.js?v=1'; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
 }
 function cpBar(state) {
     const es = cpEs(); let bar = document.getElementById('cp-bar');
     if (!CP.code) { bar?.remove(); return; }
     if (!bar) { bar = document.createElement('div'); bar.id = 'cp-bar'; document.querySelector('#maps-app .mp-wrap')?.appendChild(bar); }
     if (!bar.isConnected) document.querySelector('#maps-app .mp-wrap')?.appendChild(bar);
-    const txt = state === 'live' ? (es ? 'Recibiendo tu escritura' : 'Receiving your writing') : state === 'connected' ? (es ? 'Teléfono conectado · empieza a escribir' : 'Phone connected · start writing') : (es ? 'En el teléfono: Mapas → 📷 → "Usar como cámara" → código' : 'On your phone: Maps → 📷 → "Use as the camera" → code');
+    const txt = state === 'live' ? (es ? 'Recibiendo tu escritura' : 'Receiving your writing') : state === 'connected' ? (es ? 'Teléfono conectado · empieza a escribir' : 'Phone connected · start writing') : (es ? 'Escanea el código QR con tu teléfono · o código' : 'Scan the QR code with your phone · or code');
     bar.className = 'cp-bar ' + state;
     bar.innerHTML = `<i></i><span>${txt}</span><b class="cp-code">${CP.code}</b><button type="button" data-cpb="done">${es ? 'Listo' : 'Done'}</button><button type="button" data-cpb="cancel" class="ghost">${es ? 'Cancelar' : 'Cancel'}</button>`;
     bar.onclick = e => { const b = e.target.closest('[data-cpb]'); if (!b) return; if (b.dataset.cpb === 'done') cpFinish(); else cpStopReceiver(); };
@@ -17426,14 +17434,14 @@ async function cpFinish() { // turn the live sheet into a normal image on the ma
 function cpStopReceiver(keepNode, keepLive) {
     if (CP.ch) { try { CP.ch.unsubscribe(); supabaseClient.removeChannel && supabaseClient.removeChannel(CP.ch); } catch (_) {} }
     if (!keepNode && CP.nodeId) { const m = studyMaps.find(x => x.id === CP.mapId); if (m) { m.nodes = m.nodes.filter(x => x.id !== CP.nodeId); mpChanged(); } }
-    CP.ch = null; CP.code = null; if (!keepLive) { CP.nodeId = null; }
+    CP.ch = null; CP.code = null; CP.qrSvg = null; if (!keepLive) { CP.nodeId = null; }
     document.getElementById('cp-bar')?.remove();
     if (!keepNode) mpDrawNodes();
 }
 // ---------- phone side ----------
-function cpStartPhone() {
+function cpStartPhone(given) {
     const es = cpEs();
-    const code = (prompt(es ? 'Escribe el código que aparece en el computador:' : 'Type the code shown on the laptop:') || '').trim().toUpperCase();
+    const code = (given || prompt(es ? 'Escribe el código que aparece en el computador:' : 'Type the code shown on the laptop:') || '').trim().toUpperCase();
     if (!code) return;
     const ov = document.createElement('div'); ov.id = 'cp-phone'; ov.className = 'cp-phone';
     ov.innerHTML = `<video playsinline muted autoplay></video><canvas class="cp-ov"></canvas>
@@ -17575,3 +17583,21 @@ function cpDrawOverlay() {
     }
     requestAnimationFrame(cpDrawOverlay);
 }
+
+// #221 opened from the QR code (…?campen=CODE): one tap to start the camera
+(function cpFromLink() {
+    let code = null; try { code = new URLSearchParams(location.search).get('campen'); } catch (_) {}
+    if (!code || !/^[A-Z0-9]{4,8}$/i.test(code)) return;
+    try { const u = new URL(location.href); u.searchParams.delete('campen'); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (_) {}
+    let tries = 0;
+    const show = () => {
+        if (typeof currentUser === 'undefined' || !currentUser) { if (++tries < 40) return setTimeout(show, 500); } // wait for your login to load (max ~20 s)
+        const es = cpEs(), d = document.createElement('div'); d.className = 'cp-modal'; d.id = 'cp-link';
+        d.innerHTML = currentUser ? `<div class="cp-card"><h3>${es ? 'Cámara-lápiz' : 'Camera pen'} <small>${es ? 'prueba' : 'test'}</small></h3><p>${es ? 'Pon el teléfono mirando tu hoja y toca para empezar.' : 'Point your phone at your paper and tap to start.'}</p><button type="button" class="cp-start">📷 ${es ? 'Iniciar cámara' : 'Start camera'}</button><button type="button" class="cp-x">${es ? 'Cancelar' : 'Cancel'}</button></div>`
+            : `<div class="cp-card"><h3>${es ? 'Inicia sesión primero' : 'Log in first'}</h3><p>${es ? 'Inicia sesión en este teléfono con la misma cuenta del computador y vuelve a escanear el código.' : 'Log in on this phone with the same account as your laptop, then scan the code again.'}</p><button type="button" class="cp-x">OK</button></div>`;
+        document.body.appendChild(d);
+        d.querySelector('.cp-start')?.addEventListener('click', () => { d.remove(); cpStartPhone(code); });
+        d.querySelector('.cp-x').addEventListener('click', () => d.remove());
+    };
+    setTimeout(show, 800);
+})();

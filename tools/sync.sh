@@ -7,7 +7,7 @@ SRC="${1:-../lodge-repository-1}"
 DST="$(cd "$(dirname "$0")/.." && pwd)"
 for f in index15budgetingappcss.css index15budgetingappjs.js nabu-sw.js nabu-manifest.webmanifest \
          nabu-favicon.svg nabu-icon-180.png nabu-icon-192.png nabu-icon-512.png nabu-icon-maskable-512.png \
-         pricing.html terms.html privacy.html; do
+         nabu-qrcode.js pricing.html terms.html privacy.html; do
   cp "$SRC/$f" "$DST/$f"
 done
 cp "$SRC/index15budgetingapphtml.html" "$DST/app.html"
