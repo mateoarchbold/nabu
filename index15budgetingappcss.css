@@ -9039,3 +9039,21 @@ html.beta-rail #kanban-section .board-projects-row.kb-hide, #kanban-section .boa
 .cp-qrbox > b { font-size: 16px; color: #1c1c1e; } .cp-qrbox > span { font-size: 12px; color: #6b6b70; } .cp-qrbox > span b { font-family: ui-monospace, Menlo, monospace; letter-spacing: .1em; color: #1c1c1e; }
 .mp-image.live { min-height: 200px; aspect-ratio: 1 / 1.414; }
 .cp-start { display: block; width: 100%; border: 0; border-radius: 12px; background: var(--accent, #3d5a4c); color: #fff; font: inherit; font-weight: 600; font-size: 1rem; padding: 14px; margin-bottom: 6px; cursor: pointer; }
+/* #222 Camera pen: laptop controls everything; phone is only the camera */
+.cp-phone { z-index: 2147483000 !important; }
+.cp-ptop { display: flex; align-items: center; gap: 10px; }
+.cp-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: #ff9500; }
+.cp-phone.rec .cp-dot { background: #ff3b30; animation: cpPulse 1s infinite; }
+.cp-tapstart { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border: 0; border-radius: 14px; background: #34c759; color: #fff; font: inherit; font-weight: 700; font-size: 1.05rem; padding: 16px 22px; }
+.cp-tapstart[hidden] { display: none; }
+.cp-fin { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #fff; text-align: center; padding: 30px; }
+.cp-fin b { font-size: 3rem; color: #34c759; } .cp-fin p { margin: 0; font-size: 1rem; }
+.cp-fin button { border: 0; border-radius: 10px; background: #fff; color: #111; font: inherit; font-weight: 600; padding: 10px 22px; margin-top: 8px; }
+.cp-card.cp-cc { width: min(720px, 100%); }
+.cp-cstep { min-height: 1.3em; }
+.cp-pv { position: relative; background: #111; border-radius: 10px; overflow: hidden; min-height: 240px; cursor: crosshair; display: flex; justify-content: center; }
+.cp-pv img { display: block; max-width: 100%; max-height: 62vh; }
+.cp-pvsvg { position: absolute; pointer-events: none; }
+.cp-pvwait { position: absolute; inset: 0; display: grid; place-items: center; color: #aaa; font-size: .9rem; }
+.cp-crow { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+.cp-crow .cp-x { width: auto; }

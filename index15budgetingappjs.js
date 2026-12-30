@@ -17354,52 +17354,54 @@ document.addEventListener('drop', e => {
 // saved until you press "Done" - then the writing becomes a normal
 // image on the map (see-through background, like ink).
 // ===================================================================
-const CP = { code: null, ch: null, nodeId: null, mapId: null, lastPng: null, phone: null };
+const CP = { code: null, ch: null, nodeId: null, mapId: null, lastPng: null, phone: null, qrSvg: null, corners: null };
 function cpEs() { return mpEs(); }
+// The QR code / 6-letter code alone links the two devices (no login needed on the phone).
 function cpChannel(code) {
-    if (!currentUser || !supabaseClient || typeof supabaseClient.channel !== 'function') return null;
-    return supabaseClient.channel('nabu-campen-' + currentUser.id + '-' + code, { config: { broadcast: { self: false, ack: false } } });
+    if (typeof supabaseClient === 'undefined' || !supabaseClient || typeof supabaseClient.channel !== 'function') return null;
+    return supabaseClient.channel('nabu-campen-' + code, { config: { broadcast: { self: false, ack: false } } });
 }
+function cpSendMsg(ch, event, payload) { try { return ch ? ch.send({ type: 'broadcast', event, payload: payload || {} }) : Promise.resolve(); } catch (e) { return Promise.resolve(); } }
 function cpOpenChooser() {
     const es = cpEs();
-    if (!currentUser) { alert(es ? 'Inicia sesión con la misma cuenta en el teléfono y en el computador para usar la cámara-lápiz.' : 'Log in with the same account on your phone and your laptop to use the camera pen.'); return; }
     document.getElementById('cp-chooser')?.remove();
     const d = document.createElement('div'); d.id = 'cp-chooser'; d.className = 'cp-modal';
     d.innerHTML = `<div class="cp-card"><h3>${es ? 'Cámara-lápiz' : 'Camera pen'} <small>${es ? 'prueba' : 'test'}</small></h3>
-      <p>${es ? 'Pon el teléfono en un soporte mirando tu hoja. Lo que escribas con lápiz oscuro aparece en este mapa.' : 'Put your phone on a stand looking down at your paper. What you write with a dark pen shows up on this map.'}</p>
-      <button type="button" class="cp-big" data-cp="show">🖥  ${es ? 'Mostrar la escritura aquí' : 'Show the writing here'}<span>${es ? 'en este mapa (computador)' : 'on this map (laptop)'}</span></button>
-      <button type="button" class="cp-big" data-cp="camera">📷  ${es ? 'Usar este dispositivo como cámara' : 'Use this device as the camera'}<span>${es ? 'en el teléfono' : 'on the phone'}</span></button>
+      <p>${es ? 'Tu teléfono graba la hoja y tú ves todo aquí. Pon el teléfono en un soporte mirando el papel.' : 'Your phone films the paper and you see everything here. Put the phone on a stand looking down at the paper.'}</p>
+      <button type="button" class="cp-big" data-cp="show">🖥  ${es ? 'Empezar aquí' : 'Start here'}<span>${es ? 'aparece un código QR para el teléfono' : 'shows a QR code for your phone'}</span></button>
+      <button type="button" class="cp-big" data-cp="camera">📷  ${es ? 'Este dispositivo es la cámara' : 'This device is the camera'}<span>${es ? 'si no puedes escanear: escribe el código' : "if you can't scan: type the code"}</span></button>
       <button type="button" class="cp-x" data-cp="close">${es ? 'Cancelar' : 'Cancel'}</button></div>`;
     document.body.appendChild(d);
     d.addEventListener('click', e => { const b = e.target.closest('[data-cp]'); if (!b && e.target !== d) return; d.remove(); if (!b) return;
         if (b.dataset.cp === 'show') cpStartReceiver(); else if (b.dataset.cp === 'camera') cpStartPhone(); });
 }
-// ---------- laptop side ----------
+// ---------- laptop: you see and control everything here ----------
 function cpStartReceiver() {
-    const m = mpCur(); if (!m) return; const es = cpEs();
+    const m = mpCur(); if (!m) return;
     cpStopReceiver(true);
     const cv = document.querySelector('#maps-app .mp-canvas'), v = m.view;
-    const code = Math.random().toString(36).slice(2, 8).toUpperCase().replace(/[O0I1L]/g, 'X');
-    CP.code = code; CP.lastPng = null; CP.mapId = m.id;
+    const AL = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let code = ''; for (let i = 0; i < 6; i++) code += AL[Math.floor(Math.random() * AL.length)];
+    CP.code = code; CP.lastPng = null; CP.mapId = m.id; CP.corners = null; CP.state = 'waiting';
     const w = 520, cx = cv ? (cv.clientWidth / 2 - v.x) / v.z - w / 2 : 0, cy = cv ? (80 - v.y) / v.z : 0;
     const n = mpAddNode('image', cx, cy, { w, ratio: 1.414, src: '', live: true, color: 'plain' });
     CP.nodeId = n.id;
     const ch = cpChannel(code); CP.ch = ch;
     if (ch) {
-        ch.on('broadcast', { event: 'ink' }, ({ payload }) => {
-            if (!payload || !payload.png) return;
-            CP.lastPng = payload.png;
-            const node = mpCur() && mpCur().nodes.find(x => x.id === CP.nodeId);
-            if (node && payload.ratio && Math.abs((node.ratio || 0) - payload.ratio) > .01) { node.ratio = payload.ratio; }
-            const img = document.querySelector(`#maps-app .mp-node[data-id="${CP.nodeId}"] .cp-live-img`); if (img) img.src = payload.png; else mpDrawNodes();
-            cpBar('live');
-        }).on('broadcast', { event: 'hello' }, () => cpBar('connected'))
-          .on('broadcast', { event: 'done' }, () => cpFinish())
-          .on('broadcast', { event: 'bye' }, () => cpBar('waiting'))
+        ch.on('broadcast', { event: 'hello' }, () => { if (!CP.corners) cpCornerModal(); else cpSendMsg(CP.ch, 'corners', { pts: CP.corners }); cpBar(CP.corners ? 'live' : 'connected'); })
+          .on('broadcast', { event: 'preview' }, ({ payload }) => { if (payload && payload.jpg) cpPreview(payload); })
+          .on('broadcast', { event: 'ink' }, ({ payload }) => {
+              if (!payload || !payload.png) return;
+              const first = !CP.lastPng; CP.lastPng = payload.png;
+              const node = mpCur() && mpCur().nodes.find(x => x.id === CP.nodeId);
+              if (node && payload.ratio && Math.abs((node.ratio || 0) - payload.ratio) > .01) node.ratio = payload.ratio;
+              const img = document.querySelector(`#maps-app .mp-node[data-id="${CP.nodeId}"] .cp-live-img`);
+              if (img && !first) img.src = payload.png; else mpDrawNodes();
+              cpBar('live');
+          })
+          .on('broadcast', { event: 'bye' }, () => { CP.corners = null; document.getElementById('cp-corners')?.remove(); cpBar('waiting'); })
           .subscribe();
     }
     cpBar('waiting'); mpDrawNodes();
-    // #221 QR code: the phone opens NABU straight into camera mode with this code
     const url = location.origin + location.pathname + '?campen=' + code;
     cpLoadQR().then(() => { if (CP.code !== code) return; const q = qrcode(0, 'M'); q.addData(url); q.make(); CP.qrSvg = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); mpDrawNodes(); }).catch(() => {});
 }
@@ -17407,17 +17409,56 @@ function cpLoadQR() {
     if (window.qrcode) return Promise.resolve();
     return new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'nabu-qrcode.js?v=1'; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
 }
+// Click the 4 corners of the paper on the laptop, on the phone's live picture
+function cpCornerModal() {
+    const es = cpEs(); if (document.getElementById('cp-corners')) return;
+    const d = document.createElement('div'); d.id = 'cp-corners'; d.className = 'cp-modal';
+    d.innerHTML = `<div class="cp-card cp-cc"><h3>${es ? 'Marca las 4 esquinas de tu hoja' : 'Click the 4 corners of your paper'}</h3>
+      <p class="cp-cstep"></p>
+      <div class="cp-pv"><img alt=""><svg class="cp-pvsvg"></svg><span class="cp-pvwait">${es ? 'Esperando la imagen del teléfono…' : 'Waiting for the picture from your phone…'}</span></div>
+      <div class="cp-crow"><button type="button" class="cp-x" data-c="reset">${es ? 'Empezar de nuevo' : 'Start over'}</button><button type="button" class="cp-x" data-c="close">${es ? 'Cancelar' : 'Cancel'}</button></div></div>`;
+    document.body.appendChild(d);
+    const pts = []; d._pts = pts;
+    const names = es ? ['arriba-izquierda', 'arriba-derecha', 'abajo-derecha', 'abajo-izquierda'] : ['top-left', 'top-right', 'bottom-right', 'bottom-left'];
+    const step = () => { d.querySelector('.cp-cstep').innerHTML = pts.length < 4 ? `${es ? 'Esquina' : 'Corner'} <b>${pts.length + 1}</b> ${es ? 'de 4' : 'of 4'}: <b>${names[pts.length]}</b>` : ''; cpDrawPts(d); };
+    step();
+    d.querySelector('.cp-pv').addEventListener('click', e => {
+        const img = d.querySelector('.cp-pv img'); if (!img.naturalWidth || pts.length >= 4) return;
+        const r = img.getBoundingClientRect(); pts.push([(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]); step();
+        if (pts.length === 4) { CP.corners = pts.slice(); cpSendMsg(CP.ch, 'corners', { pts: CP.corners }); setTimeout(() => { d.remove(); cpBar('live'); }, 350); }
+    });
+    d.querySelector('[data-c="reset"]').addEventListener('click', () => { pts.length = 0; step(); });
+    d.querySelector('[data-c="close"]').addEventListener('click', () => d.remove());
+    if (CP.lastPreview) cpPreview(CP.lastPreview);
+}
+function cpDrawPts(d) {
+    const svg = d.querySelector('.cp-pvsvg'), pts = d._pts || [], im = d.querySelector('.cp-pv img'); if (!svg) return;
+    if (im) Object.assign(svg.style, { left: im.offsetLeft + 'px', top: im.offsetTop + 'px', width: im.offsetWidth + 'px', height: im.offsetHeight + 'px' });
+    const P = pts.map(p => `${p[0] * 100},${p[1] * 100}`).join(' ');
+    svg.setAttribute('viewBox', '0 0 100 100'); svg.setAttribute('preserveAspectRatio', 'none');
+    svg.innerHTML = (pts.length > 1 ? `<polyline points="${P}${pts.length === 4 ? ' ' + pts[0][0] * 100 + ',' + pts[0][1] * 100 : ''}" fill="${pts.length === 4 ? 'rgba(52,199,89,.15)' : 'none'}" stroke="#34c759" stroke-width=".6" vector-effect="non-scaling-stroke"/>` : '')
+        + pts.map((p, i) => `<circle cx="${p[0] * 100}" cy="${p[1] * 100}" r="1.4" fill="#34c759"/><text x="${p[0] * 100 + 2}" y="${p[1] * 100 - 2}" font-size="3.5" fill="#34c759" font-weight="700">${i + 1}</text>`).join('');
+}
+function cpPreview(p) {
+    CP.lastPreview = p;
+    const d = document.getElementById('cp-corners'); if (!d) return;
+    const img = d.querySelector('.cp-pv img'); if (!img.naturalWidth) img.onload = () => { img.onload = null; cpDrawPts(d); }; img.src = p.jpg; d.querySelector('.cp-pvwait').style.display = 'none';
+}
 function cpBar(state) {
     const es = cpEs(); let bar = document.getElementById('cp-bar');
     if (!CP.code) { bar?.remove(); return; }
-    if (!bar) { bar = document.createElement('div'); bar.id = 'cp-bar'; document.querySelector('#maps-app .mp-wrap')?.appendChild(bar); }
+    CP.state = state;
+    if (!bar) bar = document.createElement('div'); bar.id = 'cp-bar';
     if (!bar.isConnected) document.querySelector('#maps-app .mp-wrap')?.appendChild(bar);
-    const txt = state === 'live' ? (es ? 'Recibiendo tu escritura' : 'Receiving your writing') : state === 'connected' ? (es ? 'Teléfono conectado · empieza a escribir' : 'Phone connected · start writing') : (es ? 'Escanea el código QR con tu teléfono · o código' : 'Scan the QR code with your phone · or code');
+    const txt = state === 'live' ? (es ? 'Grabando tu hoja' : 'Recording your paper') : state === 'connected' ? (es ? 'Teléfono conectado · marca las esquinas' : 'Phone connected · mark the corners') : (es ? 'Escanea el QR con tu teléfono · o código' : 'Scan the QR with your phone · or code');
     bar.className = 'cp-bar ' + state;
-    bar.innerHTML = `<i></i><span>${txt}</span><b class="cp-code">${CP.code}</b><button type="button" data-cpb="done">${es ? 'Listo' : 'Done'}</button><button type="button" data-cpb="cancel" class="ghost">${es ? 'Cancelar' : 'Cancel'}</button>`;
-    bar.onclick = e => { const b = e.target.closest('[data-cpb]'); if (!b) return; if (b.dataset.cpb === 'done') cpFinish(); else cpStopReceiver(); };
+    bar.innerHTML = `<i></i><span>${txt}</span>${state === 'waiting' ? `<b class="cp-code">${CP.code}</b>` : ''}${state !== 'waiting' ? `<button type="button" data-cpb="corners" class="ghost">${es ? 'Esquinas' : 'Corners'}</button><button type="button" data-cpb="clear" class="ghost">${es ? 'Borrar' : 'Clear'}</button>` : ''}<button type="button" data-cpb="done">${es ? 'Listo' : 'Done'}</button><button type="button" data-cpb="cancel" class="ghost">${es ? 'Cancelar' : 'Cancel'}</button>`;
+    bar.onclick = e => { const b = e.target.closest('[data-cpb]'); if (!b) return; const a = b.dataset.cpb;
+        if (a === 'done') cpFinish(); else if (a === 'cancel') cpStopReceiver();
+        else if (a === 'clear') { cpSendMsg(CP.ch, 'clear'); CP.lastPng = null; mpDrawNodes(); }
+        else if (a === 'corners') { CP.corners = null; cpSendMsg(CP.ch, 'redo'); cpCornerModal(); cpBar('connected'); } };
 }
-async function cpFinish() { // turn the live sheet into a normal image on the map
+async function cpFinish() { // turn the live sheet into a normal image on the map; the phone stops
     const id = CP.nodeId, png = CP.lastPng, mapId = CP.mapId;
     const m = studyMaps.find(x => x.id === mapId), n = m && m.nodes.find(x => x.id === id);
     cpStopReceiver(true, true);
@@ -17432,49 +17473,65 @@ async function cpFinish() { // turn the live sheet into a normal image on the ma
     mpChanged(); if (MP.id === mapId) mpDrawNodes();
 }
 function cpStopReceiver(keepNode, keepLive) {
-    if (CP.ch) { try { CP.ch.unsubscribe(); supabaseClient.removeChannel && supabaseClient.removeChannel(CP.ch); } catch (_) {} }
+    const ch = CP.ch;
+    if (ch) { cpSendMsg(ch, 'stop'); setTimeout(() => { try { ch.unsubscribe(); supabaseClient.removeChannel && supabaseClient.removeChannel(ch); } catch (_) {} }, 300); }
     if (!keepNode && CP.nodeId) { const m = studyMaps.find(x => x.id === CP.mapId); if (m) { m.nodes = m.nodes.filter(x => x.id !== CP.nodeId); mpChanged(); } }
-    CP.ch = null; CP.code = null; CP.qrSvg = null; if (!keepLive) { CP.nodeId = null; }
-    document.getElementById('cp-bar')?.remove();
+    CP.ch = null; CP.code = null; CP.qrSvg = null; CP.corners = null; CP.lastPreview = null; if (!keepLive) { CP.nodeId = null; }
+    document.getElementById('cp-bar')?.remove(); document.getElementById('cp-corners')?.remove();
     if (!keepNode) mpDrawNodes();
 }
-// ---------- phone side ----------
+// ---------- phone: only the camera ----------
 function cpStartPhone(given) {
     const es = cpEs();
     const code = (given || prompt(es ? 'Escribe el código que aparece en el computador:' : 'Type the code shown on the laptop:') || '').trim().toUpperCase();
     if (!code) return;
+    if (CP.phone) cpStopPhone(true);
     const ov = document.createElement('div'); ov.id = 'cp-phone'; ov.className = 'cp-phone';
-    ov.innerHTML = `<video playsinline muted autoplay></video><canvas class="cp-ov"></canvas>
-      <div class="cp-ptop"><span class="cp-msg">${es ? 'Toca las 4 esquinas de la hoja: arriba-izq, arriba-der, abajo-der, abajo-izq' : 'Tap the 4 corners of the paper: top-left, top-right, bottom-right, bottom-left'}</span></div>
-      <div class="cp-pbot"><button type="button" data-p="redo">${es ? 'Esquinas otra vez' : 'Redo corners'}</button><button type="button" data-p="clear">${es ? 'Borrar' : 'Clear'}</button><button type="button" data-p="view">${es ? 'Ver tinta' : 'Show ink'}</button><button type="button" data-p="done" class="pri">${es ? 'Listo' : 'Done'}</button><button type="button" data-p="close">✕</button></div>`;
+    ov.innerHTML = `<video playsinline muted autoplay></video>
+      <div class="cp-ptop"><b class="cp-dot"></b><span class="cp-msg">${es ? 'Conectando…' : 'Connecting…'}</span></div>
+      <button type="button" class="cp-tapstart" hidden>📷 ${es ? 'Toca para iniciar la cámara' : 'Tap to start the camera'}</button>
+      <div class="cp-pbot"><button type="button" data-p="stop">${es ? 'Detener' : 'Stop'}</button></div>`;
     document.body.appendChild(ov);
-    const P = CP.phone = { ov, code, corners: [], running: true, H: null, out: null, stable: null, ink: null, inkRGB: null, dirty: false, lastSend: 0, showInk: false, video: ov.querySelector('video'), ovc: ov.querySelector('.cp-ov') };
-    P.ch = cpChannel(code); if (P.ch) P.ch.subscribe(st => { if (st === 'SUBSCRIBED') P.ch.send({ type: 'broadcast', event: 'hello', payload: {} }); });
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
-        .then(st => { P.stream = st; P.video.srcObject = st; P.video.play().catch(() => {}); requestAnimationFrame(cpDrawOverlay); })
-        .catch(err => { alert((es ? 'No se pudo abrir la cámara: ' : 'Could not open the camera: ') + (err.message || err)); cpStopPhone(); });
-    P.ovc.addEventListener('pointerdown', e => {
-        if (P.corners.length >= 4) return;
-        const r = P.video.getBoundingClientRect(), vw = P.video.videoWidth, vh = P.video.videoHeight; if (!vw) return;
-        const k = Math.max(r.width / vw, r.height / vh), ox = (r.width - vw * k) / 2, oy = (r.height - vh * k) / 2; // object-fit: cover
-        P.corners.push([(e.clientX - r.left - ox) / k, (e.clientY - r.top - oy) / k]);
-        if (P.corners.length === 4) cpSetup(P);
-    });
-    ov.querySelector('.cp-pbot').addEventListener('click', e => {
-        const b = e.target.closest('[data-p]'); if (!b) return; const a = b.dataset.p;
-        if (a === 'redo') { P.corners = []; P.H = null; ov.querySelector('.cp-msg').textContent = es ? 'Toca las 4 esquinas de la hoja' : 'Tap the 4 corners of the paper'; }
-        else if (a === 'clear') { if (P.ink) { P.ink.fill(0); P.stable.fill(0); P.dirty = true; } }
-        else if (a === 'view') { P.showInk = !P.showInk; b.classList.toggle('on', P.showInk); }
-        else if (a === 'done') { cpSend(P, true).then(() => { P.ch && P.ch.send({ type: 'broadcast', event: 'done', payload: {} }); setTimeout(cpStopPhone, 300); }); }
-        else if (a === 'close') cpStopPhone();
-    });
+    const P = CP.phone = { ov, code, running: true, H: null, lastSend: 0, lastPrev: 0, dirty: false, video: ov.querySelector('video') };
+    const msg = t => { ov.querySelector('.cp-msg').textContent = t; };
+    P.msg = msg;
+    P.ch = cpChannel(code);
+    if (P.ch) {
+        P.ch.on('broadcast', { event: 'corners' }, ({ payload }) => { if (payload && payload.pts && payload.pts.length === 4) cpSetup(P, payload.pts); })
+            .on('broadcast', { event: 'redo' }, () => { P.H = null; ov.classList.remove('rec'); msg(es ? 'Marca las esquinas en el computador' : 'Mark the corners on your laptop'); })
+            .on('broadcast', { event: 'clear' }, () => { if (P.ink) { P.ink.fill(0); P.stable.fill(0); P.dirty = true; } })
+            .on('broadcast', { event: 'stop' }, () => cpStopPhone(false, true))
+            .subscribe(st => { if (st === 'SUBSCRIBED') { P.joined = true; cpSendMsg(P.ch, 'hello'); } });
+    }
+    const start = () => {
+        navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
+            .then(st => {
+                P.stream = st; P.video.srcObject = st; P.video.play().catch(() => {});
+                ov.querySelector('.cp-tapstart').hidden = true;
+                msg(es ? 'Conectado · mira tu computador y marca las 4 esquinas' : 'Connected · look at your laptop and click the 4 corners');
+                try { navigator.wakeLock && navigator.wakeLock.request('screen').then(l => { P.lock = l; }).catch(() => {}); } catch (_) {}
+                if (P.joined) cpSendMsg(P.ch, 'hello');
+                cpLoop(P);
+            })
+            .catch(err => {
+                if (err && err.name === 'NotAllowedError' && !P.askedTap) { P.askedTap = true; const b = ov.querySelector('.cp-tapstart'); b.hidden = false; b.onclick = () => start(); msg(es ? 'Permite usar la cámara' : 'Allow the camera'); return; }
+                msg((es ? 'No se pudo abrir la cámara: ' : 'Could not open the camera: ') + (err && err.message || err));
+            });
+    };
+    start();
+    ov.querySelector('[data-p="stop"]').addEventListener('click', () => cpStopPhone());
 }
-function cpStopPhone() {
+function cpStopPhone(silent, fromLaptop) {
     const P = CP.phone; if (!P) return; P.running = false;
-    try { P.ch && P.ch.send({ type: 'broadcast', event: 'bye', payload: {} }); } catch (_) {}
-    setTimeout(() => { try { P.ch && (P.ch.unsubscribe(), supabaseClient.removeChannel && supabaseClient.removeChannel(P.ch)); } catch (_) {} }, 200);
+    if (!fromLaptop) cpSendMsg(P.ch, 'bye');
+    setTimeout(() => { try { P.ch && (P.ch.unsubscribe(), supabaseClient.removeChannel && supabaseClient.removeChannel(P.ch)); } catch (_) {} }, 250);
     if (P.stream) P.stream.getTracks().forEach(t => t.stop());
-    P.ov.remove(); CP.phone = null;
+    try { P.lock && P.lock.release(); } catch (_) {}
+    CP.phone = null;
+    if (silent) { P.ov.remove(); return; }
+    const es = cpEs();
+    P.ov.innerHTML = `<div class="cp-fin"><b>✓</b><p>${fromLaptop ? (es ? 'Listo. Tu escritura quedó en el mapa.' : 'Done. Your writing is on the map.') : (es ? 'Cámara detenida.' : 'Camera stopped.')}</p><button type="button">${es ? 'Cerrar' : 'Close'}</button></div>`;
+    P.ov.querySelector('button').onclick = () => P.ov.remove();
 }
 function cpHomography(src, dst) { // 3x3 matrix mapping dst(u,v) -> src(x,y)
     const A = [], b = [];
@@ -17486,25 +17543,36 @@ function cpHomography(src, dst) { // 3x3 matrix mapping dst(u,v) -> src(x,y)
         for (let r = 0; r < 8; r++) if (r !== c) { const f = A[r][c] / A[c][c]; for (let k = c; k < 8; k++) A[r][k] -= f * A[c][k]; b[r] -= f * b[c]; } }
     const h = b.map((v, i) => v / A[i][i]); return [h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7], 1];
 }
-function cpSetup(P) {
-    const es = cpEs(), c = P.corners, d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+function cpSetup(P, pts) { // pts: the 4 corners as fractions of the picture (from the laptop)
+    const es = cpEs(), vw = P.video.videoWidth, vh = P.video.videoHeight; if (!vw) return;
+    const c = pts.map(p => [p[0] * vw, p[1] * vh]), d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
     const w = (d(c[0], c[1]) + d(c[3], c[2])) / 2, h = (d(c[0], c[3]) + d(c[1], c[2])) / 2;
     const OW = 760, OH = Math.max(200, Math.min(1400, Math.round(OW * h / w)));
     P.OW = OW; P.OH = OH; P.H = cpHomography(c, [[0, 0], [OW, 0], [OW, OH], [0, OH]]);
     const N = OW * OH; P.ink = new Uint8Array(N); P.stable = new Uint8Array(N); P.inkRGB = new Uint8ClampedArray(N * 3);
     P.L = new Uint8Array(N); P.R = new Uint8Array(N); P.G = new Uint8Array(N); P.B = new Uint8Array(N); P.cand = new Uint8Array(N);
+    P.dark = null; P.blob = null; P.ib = null;
     P.out = document.createElement('canvas'); P.out.width = OW; P.out.height = OH;
-    P.frame = document.createElement('canvas');
-    P.ov.querySelector('.cp-msg').textContent = es ? 'Listo. Escribe con lápiz oscuro; aparece en el computador cuando apartas la mano.' : 'Ready. Write with a dark pen; it shows on the laptop when your hand moves away.';
-    cpLoop(P);
+    if (!P.frame) P.frame = document.createElement('canvas');
+    P.ov.classList.add('rec');
+    P.msg(es ? 'Grabando · deja el teléfono quieto y escribe. Mira tu computador.' : 'Recording · keep the phone still and write. Watch your laptop.');
+    P.dirty = true;
 }
 function cpLoop(P) {
-    if (!P.running || !P.H) return;
+    if (!P.running) return;
     const t0 = performance.now();
-    try { cpProcess(P); } catch (e) { console.error('camera pen', e); }
-    const now = performance.now();
-    if (P.dirty && now - P.lastSend > 700) cpSend(P);
-    setTimeout(() => cpLoop(P), Math.max(60, 250 - (now - t0)));
+    if (P.H) {
+        try { cpProcess(P); } catch (e) { console.error('camera pen', e); }
+        if (P.dirty && performance.now() - P.lastSend > 700) cpSend(P);
+    } else if (t0 - P.lastPrev > 700) cpSendPreview(P);
+    setTimeout(() => cpLoop(P), Math.max(60, 250 - (performance.now() - t0)));
+}
+function cpSendPreview(P) { // a small picture so you can mark the corners on the laptop
+    const v = P.video, vw = v.videoWidth, vh = v.videoHeight; if (!vw || !P.joined) return;
+    P.lastPrev = performance.now();
+    const k = 560 / Math.max(vw, vh), c = P.pc || (P.pc = document.createElement('canvas'));
+    c.width = Math.round(vw * k); c.height = Math.round(vh * k); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+    cpSendMsg(P.ch, 'preview', { jpg: c.toDataURL('image/jpeg', .62), w: vw, h: vh });
 }
 function cpProcess(P) {
     const v = P.video, vw = v.videoWidth, vh = v.videoHeight; if (!vw) return;
@@ -17568,36 +17636,15 @@ function cpInkPng(P) {
 }
 async function cpSend(P) {
     if (!P.ink) return; P.dirty = false; P.lastSend = performance.now();
-    const png = cpInkPng(P); P.lastPng = png;
-    if (P.ch) { try { await P.ch.send({ type: 'broadcast', event: 'ink', payload: { png, ratio: P.OH / P.OW } }); } catch (e) { console.error('camera pen send', e); } }
+    const png = cpInkPng(P);
+    await cpSendMsg(P.ch, 'ink', { png, ratio: P.OH / P.OW });
 }
-function cpDrawOverlay() {
-    const P = CP.phone; if (!P || !P.running) return;
-    const c = P.ovc, r = P.video.getBoundingClientRect(); if (c.width !== Math.round(r.width)) { c.width = Math.round(r.width); c.height = Math.round(r.height); }
-    const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height);
-    const vw = P.video.videoWidth, vh = P.video.videoHeight;
-    if (vw) { const k = Math.max(r.width / vw, r.height / vh), ox = (r.width - vw * k) / 2, oy = (r.height - vh * k) / 2, pt = p => [p[0] * k + ox, p[1] * k + oy];
-        g.strokeStyle = '#34c759'; g.fillStyle = '#34c759'; g.lineWidth = 3;
-        if (P.corners.length) { g.beginPath(); P.corners.forEach((p, i) => { const [x, y] = pt(p); i ? g.lineTo(x, y) : g.moveTo(x, y); }); if (P.corners.length === 4) g.closePath(); g.stroke(); P.corners.forEach(p => { const [x, y] = pt(p); g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill(); }); }
-        if (P.showInk && P.lastPng) { if (!P.inkImg) P.inkImg = new Image(); if (P.inkImg.src !== P.lastPng) P.inkImg.src = P.lastPng; g.fillStyle = 'rgba(255,255,255,.92)'; const W = c.width * .9, Hh = W * P.OH / P.OW; g.fillRect(c.width * .05, 70, W, Hh); try { g.drawImage(P.inkImg, c.width * .05, 70, W, Hh); } catch (_) {} }
-    }
-    requestAnimationFrame(cpDrawOverlay);
-}
-
-// #221 opened from the QR code (…?campen=CODE): one tap to start the camera
+// #221 opened from the QR code (…?campen=CODE): the phone starts the camera right away
 (function cpFromLink() {
     let code = null; try { code = new URLSearchParams(location.search).get('campen'); } catch (_) {}
     if (!code || !/^[A-Z0-9]{4,8}$/i.test(code)) return;
     try { const u = new URL(location.href); u.searchParams.delete('campen'); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (_) {}
     let tries = 0;
-    const show = () => {
-        if (typeof currentUser === 'undefined' || !currentUser) { if (++tries < 40) return setTimeout(show, 500); } // wait for your login to load (max ~20 s)
-        const es = cpEs(), d = document.createElement('div'); d.className = 'cp-modal'; d.id = 'cp-link';
-        d.innerHTML = currentUser ? `<div class="cp-card"><h3>${es ? 'Cámara-lápiz' : 'Camera pen'} <small>${es ? 'prueba' : 'test'}</small></h3><p>${es ? 'Pon el teléfono mirando tu hoja y toca para empezar.' : 'Point your phone at your paper and tap to start.'}</p><button type="button" class="cp-start">📷 ${es ? 'Iniciar cámara' : 'Start camera'}</button><button type="button" class="cp-x">${es ? 'Cancelar' : 'Cancel'}</button></div>`
-            : `<div class="cp-card"><h3>${es ? 'Inicia sesión primero' : 'Log in first'}</h3><p>${es ? 'Inicia sesión en este teléfono con la misma cuenta del computador y vuelve a escanear el código.' : 'Log in on this phone with the same account as your laptop, then scan the code again.'}</p><button type="button" class="cp-x">OK</button></div>`;
-        document.body.appendChild(d);
-        d.querySelector('.cp-start')?.addEventListener('click', () => { d.remove(); cpStartPhone(code); });
-        d.querySelector('.cp-x').addEventListener('click', () => d.remove());
-    };
-    setTimeout(show, 800);
+    const go = () => { if (typeof supabaseClient === 'undefined' || !supabaseClient) { if (++tries < 40) setTimeout(go, 250); return; } cpStartPhone(code); };
+    setTimeout(go, 300);
 })();
