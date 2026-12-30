@@ -17708,7 +17708,8 @@ function dcOpen(fresh) {
     }
     // tell the phone every few seconds that you're watching (it only streams while you are)
     DC.beat = setInterval(() => { cpSendMsg(DC.ch, 'watch'); if (DC.lastFrame && Date.now() - DC.lastFrame > 7000) { DC.lastFrame = 0; dcDraw(); } }, 2500);
-    const url = location.origin + location.pathname + '?deskcam=' + DC.code;
+    // #227 the QR opens a tiny camera-only page (fast, never an old saved copy of the app)
+    const url = location.origin + location.pathname.replace(/[^/]*$/, '') + 'cam.html?c=' + DC.code;
     cpLoadQR().then(() => { const q = qrcode(0, 'M'); q.addData(url); q.make(); DC.qr = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); dcDraw(); }).catch(() => {});
     dcDraw();
 }

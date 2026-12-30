@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#000000">
+<title>Nabu · Desk camera</title>
+<link rel="icon" type="image/svg+xml" href="nabu-favicon.svg">
+<!-- #227 Desk camera phone page: opens straight into the camera (no login, no app). -->
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #fff; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, sans-serif; overflow: hidden; -webkit-user-select: none; user-select: none; }
+  video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+  .top { position: fixed; left: 10px; right: 10px; top: calc(10px + env(safe-area-inset-top)); display: flex; gap: 9px; align-items: center; padding: 10px 13px; border-radius: 13px; background: rgba(30,30,30,.72); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); font-size: 14px; line-height: 1.35; z-index: 3; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #8e8e93; flex: none; }
+  body.watched .dot { background: #34c759; box-shadow: 0 0 0 3px rgba(52,199,89,.25); }
+  .bot { position: fixed; left: 0; right: 0; bottom: calc(18px + env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: space-between; padding: 0 28px; z-index: 3; }
+  .bot > span, .stop { width: 64px; }
+  .stop { border: 0; border-radius: 10px; background: rgba(255,255,255,.88); color: #111; font: inherit; font-size: 14px; font-weight: 600; padding: 10px 0; }
+  .shutter { width: 70px; height: 70px; border-radius: 50%; background: #fff; border: 4px solid rgba(255,255,255,.45); background-clip: padding-box; box-shadow: 0 0 0 2px rgba(0,0,0,.3); padding: 0; }
+  .shutter:active { transform: scale(.94); }
+  .flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 4; }
+  .flash.on { animation: fl .45s ease-out; } @keyframes fl { 0% { opacity: .85; } 100% { opacity: 0; } }
+  .tap { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); z-index: 5; border: 0; border-radius: 14px; background: #fff; color: #111; font: inherit; font-size: 17px; font-weight: 600; padding: 16px 22px; }
+  .fin { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; z-index: 6; background: #000; font-size: 16px; text-align: center; padding: 24px; }
+  .fin b { font-size: 40px; }
+  .fin button { border: 0; border-radius: 10px; background: #fff; color: #111; font: inherit; font-weight: 600; padding: 11px 20px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<video playsinline webkit-playsinline muted autoplay></video>
+<div class="flash"></div>
+<div class="top"><i class="dot"></i><span id="msg">…</span></div>
+<button type="button" class="tap" hidden></button>
+<div class="bot"><button type="button" class="stop"></button><button type="button" class="shutter" aria-label="Take picture"></button><span></span></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(function () {
+  const ES = /^es/i.test(navigator.language || '');
+  const T = ES ? {
+    connecting: 'Conectando…', opening: 'Abriendo la cámara…', allow: 'Permite usar la cámara', tapStart: '📷 Toca para iniciar la cámara', wake: '📷 Toca para activar la cámara',
+    watched: 'Tu computador está mirando · deja el teléfono apuntando a tu hoja', ready: 'Cámara lista · en el computador abre Mapas → 📷',
+    sent: 'Foto enviada ✓', stop: 'Detener', stopped: 'Cámara detenida.', again: 'Volver a encender', noCam: 'No se pudo abrir la cámara: ', code: 'Escribe el código que aparece en el computador:', offline: 'Sin conexión · reintentando…'
+  } : {
+    connecting: 'Connecting…', opening: 'Opening the camera…', allow: 'Allow the camera', tapStart: '📷 Tap to start the camera', wake: '📷 Tap to wake the camera',
+    watched: 'Your laptop is watching · keep the phone pointed at your paper', ready: 'Camera ready · on your laptop open Maps → 📷',
+    sent: 'Picture sent ✓', stop: 'Stop', stopped: 'Camera stopped.', again: 'Turn back on', noCam: 'Could not open the camera: ', code: 'Type the code shown on the laptop:', offline: 'No connection · retrying…'
+  };
+  const $ = s => document.querySelector(s);
+  const v = $('video'), msgEl = $('#msg'), tap = $('.tap');
+  v.muted = true; v.defaultMuted = true; v.playsInline = true;
+  $('.stop').textContent = T.stop;
+  let code = (new URLSearchParams(location.search).get('c') || '').trim().toUpperCase();
+  if (!/^[A-Z0-9]{4,8}$/.test(code)) { code = (prompt(T.code) || '').trim().toUpperCase(); if (code) history.replaceState(null, '', '?c=' + code); }
+  const S = { stream: null, watch: 0, joined: false, shooting: false, running: true, lock: null, note: '' };
+  const watched = () => Date.now() - S.watch < 7000;
+  const status = () => { document.body.classList.toggle('watched', watched()); msgEl.textContent = S.note || (!S.stream ? T.opening : !S.joined ? T.connecting : watched() ? T.watched : T.ready); };
+  const send = (event, payload) => { try { return S.ch ? S.ch.send({ type: 'broadcast', event, payload: payload || {} }) : Promise.resolve(); } catch (e) { return Promise.resolve(); } };
+
+  // live link to the laptop (the code alone links them; no login)
+  try {
+    const sb = supabase.createClient('https://icjhcoxjxpwohbnuejnr.supabase.co', 'sb_publishable_aXiCqpts_u0Apyf7hbyHEg_ZYcwmoiy', { auth: { persistSession: false, autoRefreshToken: false } });
+    S.ch = sb.channel('nabu-campen-' + code, { config: { broadcast: { self: false, ack: false } } });
+    S.ch.on('broadcast', { event: 'watch' }, () => { const was = watched(); S.watch = Date.now(); if (!was) { status(); frame(); } })
+        .on('broadcast', { event: 'unwatch' }, () => { S.watch = 0; status(); })
+        .on('broadcast', { event: 'snap' }, ({ payload }) => shot(payload && payload.id, payload && payload.crop))
+        .subscribe(st => { S.joined = st === 'SUBSCRIBED'; if (S.joined) send('hello'); status(); });
+  } catch (e) { msgEl.textContent = T.offline; }
+
+  const wakeLock = () => { try { navigator.wakeLock && navigator.wakeLock.request('screen').then(l => { S.lock = l; }).catch(() => {}); } catch (_) {} };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.running) { v.play().catch(() => {}); wakeLock(); } });
+  const playIt = () => v.play().then(() => { tap.hidden = true; }).catch(() => { tap.hidden = false; tap.textContent = T.wake; tap.onclick = playIt; });
+  let askedTap = false;
+  function start() {
+    status();
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
+      .then(st => { S.stream = st; v.srcObject = st; playIt(); wakeLock(); status(); })
+      .catch(err => {
+        if (err && err.name === 'NotAllowedError' && !askedTap) { askedTap = true; tap.hidden = false; tap.textContent = T.tapStart; tap.onclick = () => { tap.hidden = true; start(); }; msgEl.textContent = T.allow; return; }
+        msgEl.textContent = T.noCam + (err && err.message || err);
+      });
+  }
+  // small live picture, once a second, only while the laptop is watching
+  const fc = document.createElement('canvas');
+  function frame() {
+    const vw = v.videoWidth, vh = v.videoHeight; if (!vw || !S.joined || S.shooting || !watched()) return;
+    const k = 520 / Math.max(vw, vh); fc.width = Math.round(vw * k); fc.height = Math.round(vh * k);
+    fc.getContext('2d').drawImage(v, 0, 0, fc.width, fc.height);
+    send('frame', { jpg: fc.toDataURL('image/jpeg', .6), w: vw, h: vh });
+  }
+  setInterval(() => { if (!S.running) return; frame(); status(); }, 1000);
+  // a sharp picture (the whole view, or the part you dragged on the laptop), sent in pieces
+  async function shot(id, crop, fromPhone) {
+    const vw = v.videoWidth, vh = v.videoHeight; if (!vw || !S.running) return;
+    S.shooting = true;
+    const f = $('.flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
+    let sx = 0, sy = 0, sw = vw, sh = vh;
+    if (crop && crop.length === 4) { sx = Math.max(0, crop[0] * vw); sy = Math.max(0, crop[1] * vh); sw = Math.min(vw - sx, crop[2] * vw); sh = Math.min(vh - sy, crop[3] * vh); }
+    const k = Math.min(1, 1600 / Math.max(sw, sh)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(sw * k)); c.height = Math.max(1, Math.round(sh * k));
+    c.getContext('2d').drawImage(v, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    const url = c.toDataURL('image/jpeg', .86), CH = 60000, n = Math.ceil(url.length / CH);
+    id = id || Math.random().toString(36).slice(2, 9);
+    for (let i = 0; i < n; i++) { await send('part', { id, i, n, data: url.slice(i * CH, (i + 1) * CH), fromPhone: !!fromPhone }); await new Promise(r => setTimeout(r, 40)); }
+    S.shooting = false; S.note = T.sent; status(); setTimeout(() => { S.note = ''; status(); }, 1800);
+  }
+  $('.shutter').onclick = () => shot(null, null, true);
+  v.addEventListener('click', () => v.play().catch(() => {}));
+  $('.stop').onclick = () => {
+    S.running = false; send('bye');
+    if (S.stream) S.stream.getTracks().forEach(t => t.stop());
+    try { S.lock && S.lock.release(); } catch (_) {}
+    const d = document.createElement('div'); d.className = 'fin';
+    d.innerHTML = `<b>✓</b><p>${T.stopped}</p><button type="button">${T.again}</button>`;
+    d.querySelector('button').onclick = () => location.reload();
+    document.body.appendChild(d);
+  };
+  if (code) start(); else msgEl.textContent = T.code;
+})();
+</script>
+</body>
+</html>
