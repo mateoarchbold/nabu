@@ -9009,3 +9009,27 @@ html.light-theme .mp-sh-pv { background: #1f1f21; }
 .cp-pbot { position: absolute; left: 8px; right: 8px; bottom: calc(10px + env(safe-area-inset-bottom)); display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
 .cp-pbot button { border: 0; border-radius: 10px; background: rgba(255,255,255,.88); color: #111; font: inherit; font-size: .84rem; font-weight: 600; padding: 10px 12px; }
 .cp-pbot button.pri { background: #34c759; color: #fff; } .cp-pbot button.on { background: #fff; outline: 2px solid #34c759; }
+/* #220 Kanban "By category": no top option bar; "+ New category" column; phone looks like the laptop */
+.kbc-projchip { display: inline-flex; align-items: center; gap: 6px; font-size: .8rem; color: var(--ink-2, var(--text)); background: var(--mac-fill, rgba(120,120,128,.1)); border-radius: 20px; padding: 4px 6px 4px 12px; margin-bottom: 10px; }
+.kbc-projchip button { border: 0; background: none; cursor: pointer; color: var(--ink-3, #8e8e93); width: 22px; height: 22px; border-radius: 50%; }
+.kbc-col.kbc-newcol { background: transparent !important; border: 1.5px dashed color-mix(in srgb, var(--ink-3, #8e8e93) 45%, transparent) !important; border-top-width: 1.5px !important; padding: 8px; }
+.kbc-newcat { width: 100%; border: 0; background: none; font: inherit; font-weight: 600; font-size: .88rem; color: var(--ink-2, var(--text)); padding: 10px 6px; border-radius: 7px; cursor: pointer; text-align: left; }
+.kbc-newcat:hover { background: var(--mac-fill, rgba(120,120,128,.1)); }
+#kb-cat-view .kbc-newcat-in { width: 100%; box-sizing: border-box; font: inherit; font-size: .9rem; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--hair, var(--border-color)); background: var(--card-bg, #fff); }
+.kbc-newcat-row { display: flex; gap: 6px; margin-top: 8px; }
+.kbc-newcat-row button { border: 0; border-radius: 8px; font: inherit; font-size: .84rem; font-weight: 600; padding: 7px 12px; cursor: pointer; background: var(--mac-fill, rgba(120,120,128,.12)); color: var(--ink-2, var(--text)); }
+.kbc-newcat-row .kbc-newcat-ok { background: var(--accent, #3d5a4c); color: #fff; }
+.kbc-rmcat { border: 0; background: none; cursor: pointer; color: var(--ink-3, #8e8e93); font-size: .8rem; width: 24px; height: 24px; border-radius: 6px; }
+.kbc-fresh { width: 100%; border: 1px dashed color-mix(in srgb, var(--kc) 45%, transparent); background: transparent; border-radius: 8px; font: inherit; font-size: .84rem; color: var(--ink-2, var(--text)); padding: 12px 8px; cursor: pointer; margin-top: 4px; }
+@media (max-width: 768px) {
+  /* two columns side by side, like the laptop (swipe for more) */
+  html.beta-rail #kb-cat-view .kbc-cols { gap: 8px !important; scroll-snap-type: x proximity; }
+  html.beta-rail #kb-cat-view .kbc-col { flex-basis: calc(50% - 4px) !important; width: calc(50% - 4px) !important; min-width: calc(50% - 4px) !important; max-width: calc(50% - 4px) !important; padding: 6px !important; }
+  html.beta-rail #kb-cat-view .kbc-head { gap: 4px; padding: 2px 2px 6px; }
+  html.beta-rail #kb-cat-view .kbc-name { font-size: .84rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
+  html.beta-rail #kb-cat-view .board-card { padding: 7px 8px !important; margin-bottom: 6px; font-size: .82rem; }
+  html.beta-rail #kb-cat-view .board-card-move-btn { min-width: 34px; min-height: 30px; }
+  html.beta-rail #kb-cat-view .board-card-edit, html.beta-rail #kb-cat-view .board-card-del { min-width: 28px; min-height: 28px; }
+  html.beta-rail #kb-cat-view .kbc-panel-sub .kbc-sub-word { display: none; }
+}
+html.beta-rail #kanban-section .board-projects-row.kb-hide, #kanban-section .board-projects-row.kb-hide { display: none !important; }

@@ -15401,7 +15401,7 @@ function renderKbViews() {
     const row = document.querySelector('#kanban-section .board-projects-row');
     const catEl = document.getElementById('kb-cat-view'), stepsEl = document.getElementById('kb-steps-view');
     if (cols) cols.style.display = mode === 'status' ? '' : 'none';
-    if (row) row.style.display = mode === 'steps' ? 'none' : '';
+    if (row) { row.style.display = mode === 'status' ? '' : 'none'; row.classList.toggle('kb-hide', mode !== 'status'); } // #220 By category: no sort / project bar
     if (catEl) catEl.style.display = mode === 'cat' ? '' : 'none';
     if (stepsEl) stepsEl.style.display = mode === 'steps' ? '' : 'none';
     if (mode === 'cat') renderKbCatView();
@@ -15471,7 +15471,11 @@ function renderKbCatView() {
         if (!groups.has(k)) groups.set(k, { c, items: [] });
         groups.get(k).items.push({ it, st });
     }));
-    const doneCount = boardItemsByStatus('done').length;
+    // #220 categories made with "+ New category" show as empty columns until they get a task
+    let newCats = kbNewCats();
+    const keep = newCats.filter(c => !groups.has(c.toLowerCase()));
+    if (keep.length !== newCats.length) { newCats = keep; kbSaveNewCats(keep); }
+    keep.forEach(c => groups.set(c.toLowerCase(), { c, items: [], fresh: true }));
     const list = kbSortGroups([...groups.values()]);
     const sortMode = kbSortMode();
     const pick = kbPickState();
@@ -15486,12 +15490,9 @@ function renderKbCatView() {
     // #158 a project filter hiding everything: say so and offer "show all"
     const hiddenByProject = !list.length && activeBoardProject && backlogItems.some(i => (i.status || 'todo') !== 'done');
     const emptyMsg = hiddenByProject ? `${es ? 'No hay tareas pendientes en el proyecto' : 'No open tasks in project'} <b>${kbEsc(activeBoardProject)}</b>. <button type="button" class="kbc-showall" onclick="setActiveBoardProject('')">${es ? 'Ver todos los proyectos' : 'Show all projects'}</button>`
-        : !list.length ? (es ? 'No hay tareas pendientes. Agrega una con el botón de arriba.' : 'No tasks yet. Add one with the button above.')
+        : !list.length ? (es ? 'Aún no hay categorías. Crea una con «+ Nueva categoría».' : 'No categories yet. Make one with "+ New category".')
         : !shown.length ? (es ? 'Toca los títulos que quieras ver.' : 'Tap the titles you want to see.') : '';
-    el.innerHTML = `<div class="kbc-bar">
-            <button type="button" class="kbc-add-cat" data-c="">+ ${es ? 'Agregar tarea' : 'Add task'}</button>
-            <label class="kbc-done-toggle"><input type="checkbox" ${kbShowDone ? 'checked' : ''}> ${es ? 'Mostrar hechas' : 'Show done'} (${doneCount})</label>
-        </div>
+    el.innerHTML = `${activeBoardProject ? `<div class="kbc-projchip">${es ? 'Proyecto' : 'Project'}: <b>${kbEsc(activeBoardProject)}</b> <button type="button" onclick="setActiveBoardProject('')" title="${es ? 'Ver todos' : 'Show all'}">✕</button></div>` : ''}
         ${list.length ? `<div class="kbc-panel${kbPanelFolded() ? ' folded' : ''}">
             <div class="kbc-panel-head">
                 <button type="button" class="kbc-fold" aria-expanded="${!kbPanelFolded()}"><span class="kbc-panel-title">${es ? 'Categorías' : 'Categories'}</span><span class="kbc-panel-sub">${shown.length} ${es ? 'de' : 'of'} ${list.length}<span class="kbc-sub-word"> ${es ? 'visibles' : 'visible'}</span></span><span class="kbc-fold-arrow">▾</span></button>
@@ -15508,7 +15509,7 @@ function renderKbCatView() {
         colEl.className = 'kbc-col';
         colEl.style.setProperty('--kc', col);
         const open = g.items.filter(x => x.st !== 'done').length;
-        colEl.innerHTML = `<div class="kbc-head"><span class="kbc-dot"></span><span class="kbc-name">${kbEsc(g.c)}</span><span class="kbc-count">${open}</span><button type="button" class="kbc-plus" data-c="${kbEsc(g.c)}" title="${es ? 'Agregar en esta categoría' : 'Add in this category'}">+</button></div><div class="kbc-list"></div>`;
+        colEl.innerHTML = `<div class="kbc-head"><span class="kbc-dot"></span><span class="kbc-name">${kbEsc(g.c)}</span><span class="kbc-count">${open}</span><button type="button" class="kbc-plus" data-c="${kbEsc(g.c)}" title="${es ? 'Agregar en esta categoría' : 'Add in this category'}">+</button>${g.fresh ? `<button type="button" class="kbc-rmcat" data-c="${kbEsc(g.c)}" title="${es ? 'Quitar esta columna vacía' : 'Remove this empty column'}">✕</button>` : ''}</div><div class="kbc-list">${g.fresh ? `<button type="button" class="kbc-fresh" data-c="${kbEsc(g.c)}">+ ${es ? 'Agregar la primera tarea' : 'Add the first task'}</button>` : ''}</div>`;
         const lst = colEl.querySelector('.kbc-list');
         g.items.forEach(({ it, st }) => {
             const card = buildBoardCardEl(it, st);
@@ -15517,7 +15518,21 @@ function renderKbCatView() {
         });
         colsEl.appendChild(colEl);
     });
+    // #220 "+ New category" column at the end
+    const nc = document.createElement('div'); nc.className = 'kbc-col kbc-newcol';
+    nc.innerHTML = `<button type="button" class="kbc-newcat">+ ${es ? 'Nueva categoría' : 'New category'}</button>`;
+    colsEl.appendChild(nc);
+    nc.querySelector('.kbc-newcat').addEventListener('click', () => {
+        nc.innerHTML = `<input type="text" class="kbc-newcat-in" placeholder="${es ? 'Nombre de la categoría' : 'Category name'}" maxlength="40"><div class="kbc-newcat-row"><button type="button" class="kbc-newcat-ok">${es ? 'Crear' : 'Create'}</button><button type="button" class="kbc-newcat-x">${es ? 'Cancelar' : 'Cancel'}</button></div>`;
+        const inp = nc.querySelector('input'); inp.focus({ preventScroll: true });
+        const ok = () => kbCreateCategory(inp.value);
+        inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ok(); } else if (e.key === 'Escape') renderKbCatView(); });
+        nc.querySelector('.kbc-newcat-ok').addEventListener('click', ok);
+        nc.querySelector('.kbc-newcat-x').addEventListener('click', () => renderKbCatView());
+    });
     colsEl.scrollLeft = keepScroll;
+    el.querySelectorAll('.kbc-rmcat').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); kbSaveNewCats(kbNewCats().filter(c => c.toLowerCase() !== b.dataset.c.toLowerCase())); renderKbCatView(); }));
+    el.querySelectorAll('.kbc-fresh').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); kbAddInCategory(b.dataset.c); }));
     el.querySelectorAll('.kbc-chip').forEach(b => {
         b.addEventListener('click', e => { if (kbDragSuppressClick || e.target.closest('.kbc-handle')) return; kbTogglePick(b.dataset.k); });
         if (b.dataset.k === keepFocus) b.focus({ preventScroll: true });
@@ -15534,8 +15549,23 @@ function renderKbCatView() {
     el.querySelectorAll('.kbc-seg:not(.kbc-sort) button').forEach(b => b.addEventListener('click', () => kbSavePick({ hidden: b.dataset.all !== '1', ex: [] })));
     const fold = el.querySelector('.kbc-fold');
     if (fold) fold.addEventListener('click', () => { try { localStorage.setItem('nabuKbPanelFolded', kbPanelFolded() ? '0' : '1'); } catch (_) {} renderKbCatView(); });
-    el.querySelector('.kbc-done-toggle input').addEventListener('change', e => { kbShowDone = e.target.checked; renderKbCatView(); });
     el.querySelectorAll('.kbc-plus, .kbc-add-cat').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); kbAddInCategory(b.dataset.c); }));
+}
+function kbNewCats() { try { return JSON.parse(localStorage.getItem('nabuKbNewCats') || '[]'); } catch (_) { return []; } }
+function kbSaveNewCats(a) { try { localStorage.setItem('nabuKbNewCats', JSON.stringify(a)); } catch (_) {} }
+function kbCreateCategory(raw) {
+    const name = String(raw || '').trim().replace(/\s+/g, ' ');
+    if (!name) { renderKbCatView(); return; }
+    const key = name.toLowerCase();
+    if (!manualCategories.includes(key) && !getAllKnownCategories().includes(key)) { manualCategories.push(key); saveManualCategories(); refreshAllCategoryDropdowns(); }
+    const exists = backlogItems.some(i => (i.category || '').toLowerCase() === key && (i.status || 'todo') !== 'done');
+    if (!exists && !kbNewCats().some(c => c.toLowerCase() === key)) kbSaveNewCats([...kbNewCats(), name]);
+    const p = kbPickState(); if (!kbIsShown(p, key)) kbTogglePick(key); // make sure it's visible
+    renderKbCatView();
+    setTimeout(() => { // scroll the new column into view (only sideways)
+        const col = [...document.querySelectorAll('#kb-cat-view .kbc-col')].find(c => (c.querySelector('.kbc-name')?.textContent || '').toLowerCase() === key);
+        const cols = document.querySelector('#kb-cat-view .kbc-cols'); if (col && cols) cols.scrollLeft = col.offsetLeft - cols.offsetLeft - 8;
+    }, 30);
 }
 function kbAddInCategory(cat) {
     openQuickAddModal('', 9, null);
