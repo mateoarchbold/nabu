@@ -15390,7 +15390,8 @@ function noNotebookLabel() { return (typeof currentLang !== 'undefined' && curre
 // along you are and a "where I left off" note per step).
 // ===================================================================
 function kbViewMode() {
-    return 'cat'; // #229 only "By category" for now (Status and Projects are hidden, their data is kept)
+    if (!document.documentElement.classList.contains('beta-rail')) return 'status';
+    try { const v = localStorage.getItem('nabuKbView'); return v === 'cat' || v === 'steps' ? v : 'status'; } catch (_) { return 'status'; }
 }
 function setKbView(v) { try { localStorage.setItem('nabuKbView', v); } catch (_) {} renderKbViews(); }
 let kbShowDone = false;
@@ -15471,7 +15472,7 @@ function kbTogglePick(k) {
 function renderKbCatView() {
     const el = document.getElementById('kb-cat-view'); if (!el) return;
     const es = kbEs();
-    const statuses = ['todo', 'doing', 'done']; // #229 every category shows Backlog / Doing / Done stacked
+    const statuses = kbShowDone ? ['doing', 'todo', 'done'] : ['doing', 'todo'];
     const groups = new Map();
     statuses.forEach(st => boardItemsByStatus(st).forEach(it => {
         const c = it.category || 'General', k = c.toLowerCase();
@@ -15483,7 +15484,7 @@ function renderKbCatView() {
     const keep = newCats.filter(c => !groups.has(c.toLowerCase()));
     if (keep.length !== newCats.length) { newCats = keep; kbSaveNewCats(keep); }
     keep.forEach(c => groups.set(c.toLowerCase(), { c, items: [], fresh: true }));
-    const list = kbSortGroups([...groups.values()].filter(g => g.fresh || g.items.some(x => x.st !== 'done'))); // #229 a category with only finished tasks drops off
+    const list = kbSortGroups([...groups.values()]);
     const sortMode = kbSortMode();
     const pick = kbPickState();
     const shown = list.filter(g => kbIsShown(pick, g.c.toLowerCase()));
@@ -15516,26 +15517,12 @@ function renderKbCatView() {
         colEl.className = 'kbc-col';
         colEl.style.setProperty('--kc', col);
         const open = g.items.filter(x => x.st !== 'done').length;
-        colEl.innerHTML = `<div class="kbc-head"><span class="kbc-dot"></span><span class="kbc-name">${kbEsc(g.c)}</span><span class="kbc-count">${open}</span><button type="button" class="kbc-plus" data-c="${kbEsc(g.c)}" title="${es ? 'Agregar en esta categoría' : 'Add in this category'}">+</button>${g.fresh ? `<button type="button" class="kbc-rmcat" data-c="${kbEsc(g.c)}" title="${es ? 'Quitar esta columna vacía' : 'Remove this empty column'}">✕</button>` : ''}</div>`;
-        // #229 three stacked sections: Backlog, Doing, Done (Done folds; it opens per category)
-        const SEC = [['todo', es ? 'Pendiente' : 'Backlog'], ['doing', es ? 'En curso' : 'Doing'], ['done', es ? 'Hecho' : 'Done']];
-        const doneOpen = kbDoneOpen().includes(g.c.toLowerCase());
-        SEC.forEach(([st, label]) => {
-            const items = g.items.filter(x => x.st === st);
-            const sec = document.createElement('div');
-            sec.className = `kbc-sec kbc-sec-${st}${st === 'done' && !doneOpen ? ' folded' : ''}`;
-            sec.innerHTML = `<div class="kbc-sec-h"${st === 'done' ? ' role="button" tabindex="0"' : ''}><span>${label}</span><b>${items.length}</b>${st === 'done' ? `<i class="kbc-sec-arrow">${doneOpen ? '▾' : '▸'}</i>` : ''}</div><div class="kbc-list"></div>`;
-            const lst = sec.querySelector('.kbc-list');
-            if (st === 'todo' && !items.length) lst.innerHTML = `<button type="button" class="kbc-fresh" data-c="${kbEsc(g.c)}">+ ${es ? (g.fresh ? 'Agregar la primera tarea' : 'Agregar tarea') : (g.fresh ? 'Add the first task' : 'Add a task')}</button>`;
-            else if (!items.length) lst.innerHTML = `<div class="kbc-none">${st === 'doing' ? (es ? 'Nada en curso' : 'Nothing in progress') : (es ? 'Nada terminado aún' : 'Nothing done yet')}</div>`;
-            items.forEach(({ it }) => {
-                const card = buildBoardCardEl(it, st);
-                // up/down arrows: the sections are stacked, so "back" is up and "forward" is down
-                card.querySelectorAll('.board-card-move-btn').forEach(b => { const fwd = b.dataset.dir === '1'; b.textContent = fwd ? '↓' : '↑'; b.title = fwd ? (st === 'todo' ? (es ? 'Mover a En curso' : 'Move to Doing') : (es ? 'Marcar hecho' : 'Mark done')) : (st === 'done' ? (es ? 'Volver a En curso' : 'Back to Doing') : (es ? 'Volver a Pendiente' : 'Back to Backlog')); });
-                lst.appendChild(card);
-            });
-            if (st === 'done') sec.querySelector('.kbc-sec-h').addEventListener('click', () => kbToggleDoneOpen(g.c.toLowerCase()));
-            colEl.appendChild(sec);
+        colEl.innerHTML = `<div class="kbc-head"><span class="kbc-dot"></span><span class="kbc-name">${kbEsc(g.c)}</span><span class="kbc-count">${open}</span><button type="button" class="kbc-plus" data-c="${kbEsc(g.c)}" title="${es ? 'Agregar en esta categoría' : 'Add in this category'}">+</button>${g.fresh ? `<button type="button" class="kbc-rmcat" data-c="${kbEsc(g.c)}" title="${es ? 'Quitar esta columna vacía' : 'Remove this empty column'}">✕</button>` : ''}</div><div class="kbc-list">${g.fresh ? `<button type="button" class="kbc-fresh" data-c="${kbEsc(g.c)}">+ ${es ? 'Agregar la primera tarea' : 'Add the first task'}</button>` : ''}</div>`;
+        const lst = colEl.querySelector('.kbc-list');
+        g.items.forEach(({ it, st }) => {
+            const card = buildBoardCardEl(it, st);
+            if (st === 'doing') card.insertAdjacentHTML('afterbegin', `<span class="kbc-doing">${es ? 'En curso' : 'Doing'}</span>`);
+            lst.appendChild(card);
         });
         colsEl.appendChild(colEl);
     });
@@ -15572,8 +15559,6 @@ function renderKbCatView() {
     if (fold) fold.addEventListener('click', () => { try { localStorage.setItem('nabuKbPanelFolded', kbPanelFolded() ? '0' : '1'); } catch (_) {} renderKbCatView(); });
     el.querySelectorAll('.kbc-plus, .kbc-add-cat').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); kbAddInCategory(b.dataset.c); }));
 }
-function kbDoneOpen() { try { const v = JSON.parse(localStorage.getItem('nabuKbDoneOpen') || '[]'); return Array.isArray(v) ? v : []; } catch (_) { return []; } }
-function kbToggleDoneOpen(k) { const a = kbDoneOpen(); try { localStorage.setItem('nabuKbDoneOpen', JSON.stringify(a.includes(k) ? a.filter(x => x !== k) : [...a, k])); } catch (_) {} renderKbCatView(); }
 function kbNewCats() { try { return JSON.parse(localStorage.getItem('nabuKbNewCats') || '[]'); } catch (_) { return []; } }
 function kbSaveNewCats(a) { try { localStorage.setItem('nabuKbNewCats', JSON.stringify(a)); } catch (_) {} }
 function kbCreateCategory(raw) {
