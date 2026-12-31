@@ -16159,6 +16159,19 @@ function renderHabitsToday() {
     if (typeof currentMobileSection !== 'undefined' && currentMobileSection === 'timer' && typeof layoutTimerPageForMobile === 'function') layoutTimerPageForMobile();
 }
 
+const HB_OPEN = new Set(); // #238 habits whose full name is open
+function hbAddMore(el) {
+    const es = hbEs();
+    el.querySelectorAll('.hb-hmeta[data-hid]').forEach(m => {
+        const t = m.querySelector(':scope > b'); if (!t) return;
+        const open = m.classList.contains('hb-open');
+        if (!open && t.scrollHeight <= t.clientHeight + 2) return; // fits: no button
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'hb-more-txt';
+        b.textContent = open ? (es ? 'menos' : 'less') : (es ? 'más' : 'more');
+        b.addEventListener('click', e => { e.stopPropagation(); const id = m.dataset.hid; HB_OPEN.has(id) ? HB_OPEN.delete(id) : HB_OPEN.add(id); m.classList.toggle('hb-open'); b.textContent = m.classList.contains('hb-open') ? (es ? 'menos' : 'less') : (es ? 'más' : 'more'); });
+        t.after(b);
+    });
+}
 let HB_MOFF = 0; // #228 months away from this month in the habit calendars (0 = now)
 function hbMonth(d) { HB_MOFF = d ? Math.max(-120, Math.min(12, HB_MOFF + d)) : 0; renderHabitsBoard(); }
 function renderHabitsBoard() {
@@ -16203,7 +16216,7 @@ function renderHabitsBoard() {
         const todayDots = hbDue(h, today) || tc ? Array.from({ length: per }, (_, i) => `<button type="button" class="hb-dot${i < tc ? ' on' : ''}" style="--hc:${col}" onclick="habitTap('${h.id}', ${i < tc ? -1 : 1}, this)">${i < tc ? '✓' : ''}</button>`).join('') : '';
         const mins = h.minutes ? st.totalTicks * h.minutes : 0;
         html += `<div class="hb-hcard"><div class="hb-hh"><div class="hb-ring" style="background:conic-gradient(${col} 0 ${pct}%, var(--mac-fill, #e5e5ea) 0)"><span>${pct}%</span></div>
-            <div class="hb-hmeta" title="${hbEsc(h.name)}${h.desc ? ' — ' + hbEsc(h.desc) : ''}"><b>${hbEsc(h.icon || '')} ${hbEsc(h.name)}</b><span>${hbStrengthLabel(st.strength)} · ${hbFreqText(h)}</span>${h.desc ? `<span class="hb-desc">${hbEsc(h.desc)}</span>` : ''}</div>
+            <div class="hb-hmeta${HB_OPEN.has(h.id) ? ' hb-open' : ''}" data-hid="${h.id}" title="${hbEsc(h.name)}${h.desc ? ' — ' + hbEsc(h.desc) : ''}"><b>${hbEsc(h.icon || '')} ${hbEsc(h.name)}</b><span>${hbStrengthLabel(st.strength)} · ${hbFreqText(h)}</span>${h.desc ? `<span class="hb-desc">${hbEsc(h.desc)}</span>` : ''}</div>
             <button type="button" class="hb-more" onclick="openHabitEditor('${h.id}')" title="${es ? 'Editar' : 'Edit'}">•••</button></div>
             ${(() => { const L = hbLevel(st.xp); return `<div class="hb-hlv"><span class="hb-hlv-b" style="background:${col}">${L.level}</span><div class="hb-hlv-t"><div><b>${es ? 'Nivel' : 'Level'} ${L.level}</b> · ${st.xp} XP<span>${L.to - st.xp} XP ${es ? 'para el' : 'to'} ${L.level + 1}</span></div><div class="hb-bar"><i style="width:${Math.round((st.xp - L.from) / (L.to - L.from) * 100)}%;background:${col}"></i></div></div></div>`; })()}
             ${h.limit ? hbLimitRow(h, tk) : todayDots ? `<div class="hb-today-row"><span>${es ? 'Hoy' : 'Today'} · ${tc}/${per}</span><span class="hb-dots">${todayDots}</span></div>` : `<div class="hb-today-row hb-today-rest"><span>${es ? 'Hoy' : 'Today'} · ${es ? 'día libre' : 'rest day'}</span></div>`}
@@ -16212,6 +16225,7 @@ function renderHabitsBoard() {
             ${st.badges.length ? `<div class="hb-badges">${st.badges.map(b => `<span>🏅 ${hbBadgeName(b)}</span>`).join('')}</div>` : ''}</div>`;
     });
     el.innerHTML = html;
+    hbAddMore(el); // #238 long habit names: "more" / "less"
 }
 
 function habitTap(id, delta, btn) {

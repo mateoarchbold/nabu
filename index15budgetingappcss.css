@@ -9242,3 +9242,9 @@ html.light-theme #kb-cat-view .board-card-move-btn { border-color: rgba(255,255,
 #kb-cat-view .board-card.kb-long:not(.kb-open) .board-card-move-row::before { content: none !important; }
 #kb-cat-view .kb-more { align-self: flex-start; border: 0; background: none; padding: 2px 0 0; font: inherit; font-size: .76rem; font-weight: 600; color: var(--kc, #0a84ff); cursor: pointer; filter: saturate(.9) brightness(.85); }
 #kb-cat-view .kb-more:hover { text-decoration: underline; }
+/* #238 habits: long names show 2 lines + "more" / "less" */
+.hb-hcard .hb-hmeta.hb-open > b { -webkit-line-clamp: unset; display: block; }
+.hb-hcard .hb-hmeta.hb-open > span { white-space: normal; }
+.hb-more-txt { align-self: flex-start; border: 0; background: none; padding: 0 0 2px; font: inherit; font-size: .74rem; font-weight: 600; color: var(--accent, #0a84ff); cursor: pointer; }
+.hb-more-txt:hover { text-decoration: underline; }
+.hb-hcard > .hb-hh:has(.hb-hmeta.hb-open) { height: auto; min-height: 76px; overflow: visible; padding-top: 6px; padding-bottom: 6px; } /* #238 */
