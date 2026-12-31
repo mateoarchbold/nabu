@@ -15524,6 +15524,14 @@ function renderKbCatView() {
         // #232 three stacked sections: To do, Doing, Done (Done folds; it opens per category)
         const SEC = [['todo', es ? 'Por hacer' : 'To do'], ['doing', es ? 'En curso' : 'Doing'], ['done', es ? 'Hecho' : 'Done']];
         const doneOpen = kbDoneOpen().includes(g.c.toLowerCase());
+        // #235 the sections sit in one strip: stacked in Boxes view, side by side (one screen wide each) in Wide view
+        const secs = document.createElement('div'); secs.className = 'kbc-secs';
+        const jump = document.createElement('div'); jump.className = 'kbc-jump';
+        SEC.forEach(([st, label], i) => { const n = g.items.filter(x => x.st === st).length; jump.insertAdjacentHTML('beforeend', `<button type="button" data-i="${i}" class="${i ? '' : 'on'}">${label} <b>${n}</b></button>`); });
+        colEl.querySelector('.kbc-head').insertBefore(jump, colEl.querySelector('.kbc-head .kbc-count'));
+        jump.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const sec = secs.children[+b.dataset.i]; secs.scrollTo({ left: sec.offsetLeft - secs.offsetLeft, behavior: 'smooth' }); });
+        secs.addEventListener('scroll', () => { const i = Math.round(secs.scrollLeft / Math.max(1, secs.clientWidth)); jump.querySelectorAll('button').forEach((b, k) => b.classList.toggle('on', k === i)); }, { passive: true });
+        colEl.appendChild(secs);
         SEC.forEach(([st, label]) => {
             const items = g.items.filter(x => x.st === st);
             const sec = document.createElement('div');
@@ -15538,8 +15546,8 @@ function renderKbCatView() {
                 card.querySelectorAll('.board-card-move-btn').forEach(b => { const fwd = b.dataset.dir === '1'; b.textContent = fwd ? '↓' : '↑'; b.title = fwd ? (st === 'todo' ? (es ? 'Mover a En curso' : 'Move to Doing') : (es ? 'Marcar hecho' : 'Mark done')) : (st === 'done' ? (es ? 'Volver a En curso' : 'Back to Doing') : (es ? 'Volver a Por hacer' : 'Back to To do')); });
                 lst.appendChild(card);
             });
-            if (st === 'done') sec.querySelector('.kbc-sec-h').addEventListener('click', () => kbToggleDoneOpen(g.c.toLowerCase()));
-            colEl.appendChild(sec);
+            if (st === 'done') sec.querySelector('.kbc-sec-h').addEventListener('click', () => { if (!colsEl.classList.contains('kbc-wide')) kbToggleDoneOpen(g.c.toLowerCase()); });
+            secs.appendChild(sec);
         });
         colsEl.appendChild(colEl);
     });

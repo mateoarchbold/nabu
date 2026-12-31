@@ -9191,9 +9191,22 @@ html #kb-cat-view .board-card-move-btn { min-width: 0 !important; min-height: 0 
 .kbc-lay-l { margin-left: 14px; font-size: .8rem; color: var(--ink-3, var(--text-muted)); }
 @media (min-width: 769px) {
   #kb-cat-view .kbc-cols.kbc-wide { flex-direction: column; align-items: stretch; overflow-x: visible; }
-  #kb-cat-view .kbc-cols.kbc-wide .kbc-col { flex: none !important; width: 100% !important; min-width: 0 !important; max-width: none !important; display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; column-gap: 10px; }
-  #kb-cat-view .kbc-cols.kbc-wide .kbc-col > .kbc-head { grid-column: 1 / -1; }
-  #kb-cat-view .kbc-cols.kbc-wide .kbc-sec-done.folded .kbc-list { display: flex; }
-  #kb-cat-view .kbc-cols.kbc-wide .kbc-sec-done .kbc-sec-arrow { display: none; }
+  #kb-cat-view .kbc-cols.kbc-wide .kbc-col { flex: none !important; width: 100% !important; min-width: 0 !important; max-width: none !important; }
   #kb-cat-view .kbc-cols.kbc-wide .kbc-newcol { width: 320px !important; display: block !important; }
+}
+/* #235 sections strip: stacked in Boxes view; in Wide view each section is one full width, scroll right for Doing / Done */
+.kbc-secs { display: flex; flex-direction: column; gap: 8px; }
+.kbc-jump { display: none; }
+@media (min-width: 769px) {
+  #kb-cat-view .kbc-wide .kbc-secs { flex-direction: row; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: thin; padding-bottom: 4px; }
+  #kb-cat-view .kbc-wide .kbc-secs > .kbc-sec { flex: 0 0 100%; min-width: 0; box-sizing: border-box; scroll-snap-align: start; }
+  #kb-cat-view .kbc-wide .kbc-sec-done.folded .kbc-list { display: flex; }
+  #kb-cat-view .kbc-wide .kbc-sec-done .kbc-sec-arrow { display: none; }
+  #kb-cat-view .kbc-wide .kbc-sec-done .kbc-sec-h { cursor: default; }
+  #kb-cat-view .kbc-wide .kbc-sec .kbc-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px; align-items: start; }
+  #kb-cat-view .kbc-wide .kbc-jump { display: inline-flex; gap: 2px; margin-left: auto; background: var(--hover, rgba(0,0,0,.04)); border-radius: 8px; padding: 2px; }
+  #kb-cat-view .kbc-wide .kbc-jump button { border: 0; background: none; font: inherit; font-size: .76rem; font-weight: 600; color: var(--ink-3, var(--text-muted)); padding: 4px 10px; border-radius: 6px; cursor: pointer; }
+  #kb-cat-view .kbc-wide .kbc-jump button b { font-weight: 600; opacity: .7; margin-left: 2px; }
+  #kb-cat-view .kbc-wide .kbc-jump button.on { background: var(--card-bg, #fff); color: var(--ink, var(--text-color)); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  #kb-cat-view .kbc-wide .kbc-head .kbc-count { margin-left: 8px; }
 }
