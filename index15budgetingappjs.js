@@ -15390,15 +15390,16 @@ function noNotebookLabel() { return (typeof currentLang !== 'undefined' && curre
 // along you are and a "where I left off" note per step).
 // ===================================================================
 function kbViewMode() {
-    if (!document.documentElement.classList.contains('beta-rail')) return 'status';
-    try { const v = localStorage.getItem('nabuKbView'); return v === 'cat' || v === 'steps' ? v : 'status'; } catch (_) { return 'status'; }
+    return 'cat'; // #231 Kanban shows only "By category" (Status and Projects removed from the screen; their data is kept)
 }
 function setKbView(v) { try { localStorage.setItem('nabuKbView', v); } catch (_) {} renderKbViews(); }
 let kbShowDone = false;
 const kbEsc = v => String(v == null ? '' : v).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 function kbEs() { return typeof currentLang !== 'undefined' && currentLang === 'es'; }
 
+var KB_READY; // #231 set at the very end of this file: the board waits until the whole app has started
 function renderKbViews() {
+    if (!KB_READY) { setTimeout(() => { if (KB_READY) renderKbViews(); }, 0); return; }
     const mode = kbViewMode(), es = kbEs();
     const sw = document.getElementById('kb-view-switch');
     if (sw) {
@@ -18047,3 +18048,5 @@ function dcStopPhone(P) {
     P.ov.innerHTML = `<div class="cp-fin"><b>✓</b><p>${es ? 'Cámara detenida.' : 'Camera stopped.'}</p><button type="button">${es ? 'Cerrar' : 'Close'}</button></div>`;
     P.ov.querySelector('button').onclick = () => P.ov.remove();
 }
+
+KB_READY = true; // #231 keep this as the last line

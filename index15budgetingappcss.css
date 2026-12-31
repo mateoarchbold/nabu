@@ -9113,3 +9113,5 @@ html.light-theme .dc-code b { color: #f2f2f7; }
 .hb-lim { margin-top: 10px; padding: 8px 10px 10px; background: var(--mac-fill, rgba(120,120,128,.08)); border-radius: 10px; font-size: .8rem; font-weight: 600; }
 .hb-lim-t { display: flex; align-items: center; justify-content: space-between; } .hb-lim-t button { border: 0; background: var(--card-bg, #fff); color: inherit; border-radius: 8px; padding: 5px 12px; font: inherit; cursor: pointer; }
 .hb-lim .hb-bar { background: var(--hair, #d1d1d6); }
+/* #231 Kanban: only "By category" - the Status / Projects switch is gone */
+#kb-view-switch, html.beta-rail #kb-view-switch { display: none !important; }
