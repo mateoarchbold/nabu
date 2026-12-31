@@ -9100,3 +9100,64 @@ html.light-theme .dc-code b { color: #f2f2f7; }
 .hb-mnav .hb-mnow { width: auto; padding: 0 9px; font-size: .72rem; font-weight: 600; }
 .hb-mnav + .hb-month { margin-top: 8px; }
 .hb-month .hbd.out { opacity: .35; }
+
+/* #229 "limit an app" habits */
+.hb-alt { width: 100%; margin-top: 14px; padding: 8px 0 0; border: 0; background: none; text-align: left; font: inherit; font-size: .82rem; color: var(--ink-3, var(--text-muted)); cursor: pointer; }
+.hb-alt:hover { color: var(--ink, var(--text)); }
+.hb-apps { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.hb-apps button, .hb-steps button { border: 1px solid var(--hair, var(--border-color)); background: transparent; color: inherit; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: .82rem; cursor: pointer; }
+.hb-apps button.on { background: var(--ink, #1d1d1f); color: var(--canvas, #fff); border-color: transparent; }
+.hb-edit #hb-l-app, .hb-edit #hb-l-min { box-sizing: border-box; width: 100%; padding: 9px 11px; border-radius: 9px; border: 1px solid var(--hair, var(--border-color)); background: var(--input-bg, transparent); color: inherit; font: inherit; font-size: 1rem; }
+.hb-note { font-size: .8rem; line-height: 1.4; color: var(--ink-3, var(--text-muted)); margin: 8px 0; }
+.hb-steps { margin: 0; padding-left: 20px; font-size: .86rem; line-height: 1.45; } .hb-steps li { margin-bottom: 10px; } .hb-steps button { display: block; margin-top: 6px; }
+.hb-lim { margin-top: 10px; padding: 8px 10px 10px; background: var(--mac-fill, rgba(120,120,128,.08)); border-radius: 10px; font-size: .8rem; font-weight: 600; }
+.hb-lim-t { display: flex; align-items: center; justify-content: space-between; } .hb-lim-t button { border: 0; background: var(--card-bg, #fff); color: inherit; border-radius: 8px; padding: 5px 12px; font: inherit; cursor: pointer; }
+.hb-lim .hb-bar { background: var(--hair, #d1d1d6); }
+/* #229 Kanban = By category only; each category stacks Backlog / Doing / Done */
+#kb-view-switch, html.beta-rail #kb-view-switch { display: none !important; }
+#kanban-section .board-columns, #kanban-section .board-projects-row { display: none !important; }
+#kb-cat-view { display: block !important; }
+.kbc-col { max-height: none !important; gap: 8px; }
+.kbc-head { margin-bottom: 2px; }
+.kbc-sec { background: color-mix(in srgb, var(--card-bg, #fff) 78%, transparent); border-radius: 8px; padding: 7px 7px 8px; }
+.kbc-sec-h { display: flex; align-items: center; gap: 6px; font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3, var(--text-muted)); padding: 0 2px 6px; }
+.kbc-sec-h b { font-weight: 600; font-size: .7rem; background: color-mix(in srgb, var(--kc) 16%, transparent); color: color-mix(in srgb, var(--kc) 75%, #333); border-radius: 999px; padding: 0 7px; line-height: 17px; }
+.kbc-sec-doing .kbc-sec-h span { color: color-mix(in srgb, var(--kc) 80%, #222); }
+.kbc-sec-done .kbc-sec-h { cursor: pointer; user-select: none; }
+.kbc-sec-done.folded { padding-bottom: 1px; }
+.kbc-sec-done.folded .kbc-list { display: none; }
+.kbc-sec-arrow { margin-left: auto; font-style: normal; font-size: .75rem; }
+.kbc-sec .kbc-list { max-height: none; overflow: visible; }
+.kbc-none { font-size: .76rem; color: var(--ink-3, var(--text-muted)); padding: 6px 4px; border: 1px dashed color-mix(in srgb, var(--kc) 30%, transparent); border-radius: 7px; text-align: center; }
+.kbc-sec-done .board-card-name { text-decoration: line-through; opacity: .6; }
+/* compact cards inside the category board */
+#kb-cat-view .board-card { padding: 8px 10px; }
+#kb-cat-view .board-card-top { min-height: 0; margin-bottom: 2px; }
+#kb-cat-view .board-card-move-row { margin-top: 6px; gap: 6px; }
+#kb-cat-view .board-card-move-btn { width: 30px; height: 26px; min-width: 0; padding: 0; font-size: .85rem; border-radius: 7px; }
+#kb-cat-view .board-card-move-btn[disabled] { visibility: hidden; }
+@media (max-width: 768px) {
+  #kb-cat-view .board-card { padding: 7px 8px; }
+  #kb-cat-view .board-card-name { font-size: .84rem; line-height: 1.3; }
+  #kb-cat-view .board-card-top-actions button { font-size: .8rem; padding: 2px 4px; }
+  #kb-cat-view .board-card-move-btn { width: 28px; height: 24px; font-size: .8rem; }
+  .kbc-sec { padding: 6px 5px 7px; }
+}
+/* #229 compact cards in the category board: ✎ ✕ sit in the corner, arrows small */
+#kb-cat-view .board-card { position: relative; }
+#kb-cat-view .board-card-top { position: absolute; top: 4px; right: 4px; margin: 0 !important; }
+#kb-cat-view .board-card-top .board-card-category { display: none !important; }
+#kb-cat-view .board-card-top-actions { gap: 0 !important; opacity: .55; }
+#kb-cat-view .board-card:hover .board-card-top-actions { opacity: 1; }
+#kb-cat-view .board-card-top-actions button { font-size: .78rem !important; padding: 2px 5px !important; min-width: 0 !important; min-height: 0 !important; }
+#kb-cat-view .board-card-name { padding-right: 42px; }
+#kb-cat-view .board-card-move-row { justify-content: flex-end !important; margin-top: 4px !important; }
+html #kb-cat-view .board-card-move-btn { min-width: 0 !important; min-height: 0 !important; width: 28px !important; height: 24px !important; padding: 0 !important; font-size: .8rem !important; }
+#kb-cat-view .board-card-move-btn[disabled] { display: none !important; }
+@media (max-width: 768px) {
+  html.beta-rail #kb-cat-view .board-card, #kb-cat-view .board-card { padding: 6px 7px 5px !important; margin-bottom: 0 !important; }
+  #kb-cat-view .board-card-name { font-size: .8rem !important; padding-right: 36px; }
+  html #kb-cat-view .board-card-move-btn { width: 26px !important; height: 22px !important; }
+  .kbc-sec-h { font-size: .64rem; padding-bottom: 5px; }
+  .kbc-sec .kbc-list { gap: 5px; }
+}

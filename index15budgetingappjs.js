@@ -11390,7 +11390,7 @@ async function logOutUser() {
     localStorage.removeItem('boardProjects');
     localStorage.removeItem('stepProjects');
     localStorage.removeItem('studyMaps');
-    localStorage.removeItem('habits'); localStorage.removeItem('habitLog');
+    localStorage.removeItem('habits'); localStorage.removeItem('habitLog'); localStorage.removeItem('hbUsage');
     localStorage.removeItem('activeBoardProject');
     localStorage.removeItem('activeNotebookFilter');
 
@@ -15390,8 +15390,7 @@ function noNotebookLabel() { return (typeof currentLang !== 'undefined' && curre
 // along you are and a "where I left off" note per step).
 // ===================================================================
 function kbViewMode() {
-    if (!document.documentElement.classList.contains('beta-rail')) return 'status';
-    try { const v = localStorage.getItem('nabuKbView'); return v === 'cat' || v === 'steps' ? v : 'status'; } catch (_) { return 'status'; }
+    return 'cat'; // #229 only "By category" for now (Status and Projects are hidden, their data is kept)
 }
 function setKbView(v) { try { localStorage.setItem('nabuKbView', v); } catch (_) {} renderKbViews(); }
 let kbShowDone = false;
@@ -15472,7 +15471,7 @@ function kbTogglePick(k) {
 function renderKbCatView() {
     const el = document.getElementById('kb-cat-view'); if (!el) return;
     const es = kbEs();
-    const statuses = kbShowDone ? ['doing', 'todo', 'done'] : ['doing', 'todo'];
+    const statuses = ['todo', 'doing', 'done']; // #229 every category shows Backlog / Doing / Done stacked
     const groups = new Map();
     statuses.forEach(st => boardItemsByStatus(st).forEach(it => {
         const c = it.category || 'General', k = c.toLowerCase();
@@ -15484,7 +15483,7 @@ function renderKbCatView() {
     const keep = newCats.filter(c => !groups.has(c.toLowerCase()));
     if (keep.length !== newCats.length) { newCats = keep; kbSaveNewCats(keep); }
     keep.forEach(c => groups.set(c.toLowerCase(), { c, items: [], fresh: true }));
-    const list = kbSortGroups([...groups.values()]);
+    const list = kbSortGroups([...groups.values()].filter(g => g.fresh || g.items.some(x => x.st !== 'done'))); // #229 a category with only finished tasks drops off
     const sortMode = kbSortMode();
     const pick = kbPickState();
     const shown = list.filter(g => kbIsShown(pick, g.c.toLowerCase()));
@@ -15517,12 +15516,26 @@ function renderKbCatView() {
         colEl.className = 'kbc-col';
         colEl.style.setProperty('--kc', col);
         const open = g.items.filter(x => x.st !== 'done').length;
-        colEl.innerHTML = `<div class="kbc-head"><span class="kbc-dot"></span><span class="kbc-name">${kbEsc(g.c)}</span><span class="kbc-count">${open}</span><button type="button" class="kbc-plus" data-c="${kbEsc(g.c)}" title="${es ? 'Agregar en esta categoría' : 'Add in this category'}">+</button>${g.fresh ? `<button type="button" class="kbc-rmcat" data-c="${kbEsc(g.c)}" title="${es ? 'Quitar esta columna vacía' : 'Remove this empty column'}">✕</button>` : ''}</div><div class="kbc-list">${g.fresh ? `<button type="button" class="kbc-fresh" data-c="${kbEsc(g.c)}">+ ${es ? 'Agregar la primera tarea' : 'Add the first task'}</button>` : ''}</div>`;
-        const lst = colEl.querySelector('.kbc-list');
-        g.items.forEach(({ it, st }) => {
-            const card = buildBoardCardEl(it, st);
-            if (st === 'doing') card.insertAdjacentHTML('afterbegin', `<span class="kbc-doing">${es ? 'En curso' : 'Doing'}</span>`);
-            lst.appendChild(card);
+        colEl.innerHTML = `<div class="kbc-head"><span class="kbc-dot"></span><span class="kbc-name">${kbEsc(g.c)}</span><span class="kbc-count">${open}</span><button type="button" class="kbc-plus" data-c="${kbEsc(g.c)}" title="${es ? 'Agregar en esta categoría' : 'Add in this category'}">+</button>${g.fresh ? `<button type="button" class="kbc-rmcat" data-c="${kbEsc(g.c)}" title="${es ? 'Quitar esta columna vacía' : 'Remove this empty column'}">✕</button>` : ''}</div>`;
+        // #229 three stacked sections: Backlog, Doing, Done (Done folds; it opens per category)
+        const SEC = [['todo', es ? 'Pendiente' : 'Backlog'], ['doing', es ? 'En curso' : 'Doing'], ['done', es ? 'Hecho' : 'Done']];
+        const doneOpen = kbDoneOpen().includes(g.c.toLowerCase());
+        SEC.forEach(([st, label]) => {
+            const items = g.items.filter(x => x.st === st);
+            const sec = document.createElement('div');
+            sec.className = `kbc-sec kbc-sec-${st}${st === 'done' && !doneOpen ? ' folded' : ''}`;
+            sec.innerHTML = `<div class="kbc-sec-h"${st === 'done' ? ' role="button" tabindex="0"' : ''}><span>${label}</span><b>${items.length}</b>${st === 'done' ? `<i class="kbc-sec-arrow">${doneOpen ? '▾' : '▸'}</i>` : ''}</div><div class="kbc-list"></div>`;
+            const lst = sec.querySelector('.kbc-list');
+            if (st === 'todo' && !items.length) lst.innerHTML = `<button type="button" class="kbc-fresh" data-c="${kbEsc(g.c)}">+ ${es ? (g.fresh ? 'Agregar la primera tarea' : 'Agregar tarea') : (g.fresh ? 'Add the first task' : 'Add a task')}</button>`;
+            else if (!items.length) lst.innerHTML = `<div class="kbc-none">${st === 'doing' ? (es ? 'Nada en curso' : 'Nothing in progress') : (es ? 'Nada terminado aún' : 'Nothing done yet')}</div>`;
+            items.forEach(({ it }) => {
+                const card = buildBoardCardEl(it, st);
+                // up/down arrows: the sections are stacked, so "back" is up and "forward" is down
+                card.querySelectorAll('.board-card-move-btn').forEach(b => { const fwd = b.dataset.dir === '1'; b.textContent = fwd ? '↓' : '↑'; b.title = fwd ? (st === 'todo' ? (es ? 'Mover a En curso' : 'Move to Doing') : (es ? 'Marcar hecho' : 'Mark done')) : (st === 'done' ? (es ? 'Volver a En curso' : 'Back to Doing') : (es ? 'Volver a Pendiente' : 'Back to Backlog')); });
+                lst.appendChild(card);
+            });
+            if (st === 'done') sec.querySelector('.kbc-sec-h').addEventListener('click', () => kbToggleDoneOpen(g.c.toLowerCase()));
+            colEl.appendChild(sec);
         });
         colsEl.appendChild(colEl);
     });
@@ -15559,6 +15572,8 @@ function renderKbCatView() {
     if (fold) fold.addEventListener('click', () => { try { localStorage.setItem('nabuKbPanelFolded', kbPanelFolded() ? '0' : '1'); } catch (_) {} renderKbCatView(); });
     el.querySelectorAll('.kbc-plus, .kbc-add-cat').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); kbAddInCategory(b.dataset.c); }));
 }
+function kbDoneOpen() { try { const v = JSON.parse(localStorage.getItem('nabuKbDoneOpen') || '[]'); return Array.isArray(v) ? v : []; } catch (_) { return []; } }
+function kbToggleDoneOpen(k) { const a = kbDoneOpen(); try { localStorage.setItem('nabuKbDoneOpen', JSON.stringify(a.includes(k) ? a.filter(x => x !== k) : [...a, k])); } catch (_) {} renderKbCatView(); }
 function kbNewCats() { try { return JSON.parse(localStorage.getItem('nabuKbNewCats') || '[]'); } catch (_) { return []; } }
 function kbSaveNewCats(a) { try { localStorage.setItem('nabuKbNewCats', JSON.stringify(a)); } catch (_) {} }
 function kbCreateCategory(raw) {
@@ -15987,7 +16002,7 @@ function saveHabits() {
 }
 function hbPer(h) { return Math.max(1, Math.min(12, +h.perDay || 1)); }
 function hbDue(h, d) { return (h.weekly || !h.days || !h.days.length || h.days.includes(d.getDay())) && hbKey(d) >= (h.start || '0'); }
-function hbCount(h, k) { return Math.min(hbPer(h), ((habitLog[k] || {})[h.id]) || 0); }
+function hbCount(h, k) { if (h.limit) return hbLimitKept(h, k); /* #229 */ return Math.min(hbPer(h), ((habitLog[k] || {})[h.id]) || 0); }
 function hbBadgeName(n) {
     const es = hbEs();
     if (typeof n === 'string' && n[0] === 'w') { const w = +n.slice(1); return es ? `${w} semanas` : `${w} weeks`; }
@@ -16044,7 +16059,7 @@ function hbStats(h) {
     return { strength, streak, best, xp, badges, pct30: due30 ? Math.round(done30 / due30 * 100) : null, totalTicks };
 }
 function hbAllDoneOn(k) {
-    const d = hbDateOf(k); const due = habits.filter(h => !h.archived && hbDue(h, d));
+    const d = hbDateOf(k); const due = habits.filter(h => !h.archived && !h.limit && hbDue(h, d)); // #229 app limits aren't ticked
     return due.length > 0 && due.every(h => hbCount(h, k) >= hbPer(h));
 }
 function hbTotalXP() {
@@ -16065,6 +16080,7 @@ function hbStrengthLabel(s) {
 }
 function hbFreqText(h) {
     const es = hbEs(), per = hbPer(h);
+    if (h.limit) return es ? `máximo ${h.limit.min} min al día` : `up to ${h.limit.min} min a day`; // #229
     let t = per === 1 ? (es ? '1 vez' : 'once') : (es ? `${per} veces` : `${per} times`);
     if (h.weekly) return (per > 1 ? t + (es ? ' al día · ' : ' a day · ') : '') + (es ? `${h.weekly} ${h.weekly === 1 ? 'día' : 'días'} por semana` : `${h.weekly} ${h.weekly === 1 ? 'day' : 'days'} a week`);
     t += (!h.days || h.days.length === 7 || !h.days.length) ? (es ? ' al día' : ' a day') : (' · ' + h.days.map(i => (es ? 'DLMMJVS' : 'SMTWTFS')[i]).join(''));
@@ -16083,6 +16099,7 @@ function renderHabitsToday() {
         el.innerHTML = `<div class="hb-card"><div class="hb-head"><button type="button" class="hb-title-link" onclick="goHabitsPage()">${es ? 'Hábitos de hoy' : 'Today\'s habits'} <span>›</span></button><span class="hb-xp">⚡ ${hbXPToday()} XP ${es ? 'hoy' : 'today'}</span><button type="button" class="hb-add" onclick="openHabitEditor()" title="${es ? 'Nuevo hábito' : 'New habit'}">+</button></div>
             ${due.length ? due.map(h => {
                 const c = hbCount(h, k), per = hbPer(h), col = h.color || '#32ade6';
+                if (h.limit) return `<div class="hb-row"><span class="hb-ic" style="--hc:${col}">${hbEsc(h.icon || '📱')}</span><span class="hb-name">${hbEsc(h.name)}${hbLimitRow(h, k)}</span></div>`; // #229
                 const dots = Array.from({ length: per }, (_, i) => `<button type="button" class="hb-dot${i < c ? ' on' : ''}" style="--hc:${col}" onclick="habitTap('${h.id}', ${i < c ? -1 : 1}, this)" aria-label="${hbEsc(h.name)}">${i < c ? '✓' : ''}</button>`).join('');
                 return `<div class="hb-row"><span class="hb-ic" style="--hc:${col}">${hbEsc(h.icon || '✓')}</span><span class="hb-name">${hbEsc(h.name)}<small>${hbFreqText(h)} · ${c}/${per}</small></span><span class="hb-dots">${dots}</span></div>`;
             }).join('') : `<div class="hb-none">${es ? 'Hoy no toca ningún hábito.' : 'No habits due today.'}</div>`}</div>`;
@@ -16094,6 +16111,7 @@ let HB_MOFF = 0; // #228 months away from this month in the habit calendars (0 =
 function hbMonth(d) { HB_MOFF = d ? Math.max(-120, Math.min(12, HB_MOFF + d)) : 0; renderHabitsBoard(); }
 function renderHabitsBoard() {
     const el = document.getElementById('habits-board'); if (!el) return;
+    if (habits.some(h => h.limit)) hbUsageLoad(); // #229
     const es = hbEs();
     const t = document.getElementById('habits-title'); if (t) t.textContent = es ? 'Hábitos' : 'Habits';
     const list = habits.filter(h => !h.archived);
@@ -16125,8 +16143,9 @@ function renderHabitsBoard() {
             const k = hbKey(d), fut = k > tk, c = hbCount(h, k), due = (!h.days || !h.days.length || h.days.includes(d.getDay()));
             const pre = k < (h.start || tk);
             const cls = ['hbd', off && d.getMonth() !== shown.getMonth() ? 'out' : '', fut ? 'fut' : '', pre ? 'pre' : '', k === tk ? 'today' : '', !due ? 'rest' : '', c >= per ? 'full' : c ? 'part' : ''].join(' ');
+            const lm = h.limit && !fut ? hbMins(h, k) : null; // #229
             const lbl = (d.getDate() === 1 || i === 0) ? `${d.getDate()}<small>${mShort[d.getMonth()]}</small>` : d.getDate();
-            cells += `<button type="button" class="${cls}" style="--hc:${col}" ${fut ? 'disabled' : `onclick="habitDayClick('${h.id}','${k}',this)"`} title="${k}${c ? ' · ' + c + '/' + per : ''}">${lbl}</button>`;
+            cells += `<button type="button" class="${cls}" style="--hc:${col}" ${fut ? 'disabled' : `onclick="habitDayClick('${h.id}','${k}',this)"`} title="${k}${lm != null ? ` · ${lm}/${hbLimitOn(h, k)} min` : c ? ' · ' + c + '/' + per : ''}">${lbl}</button>`;
         }
         const tc = hbCount(h, tk);
         const todayDots = hbDue(h, today) || tc ? Array.from({ length: per }, (_, i) => `<button type="button" class="hb-dot${i < tc ? ' on' : ''}" style="--hc:${col}" onclick="habitTap('${h.id}', ${i < tc ? -1 : 1}, this)">${i < tc ? '✓' : ''}</button>`).join('') : '';
@@ -16135,7 +16154,7 @@ function renderHabitsBoard() {
             <div class="hb-hmeta" title="${hbEsc(h.name)}${h.desc ? ' — ' + hbEsc(h.desc) : ''}"><b>${hbEsc(h.icon || '')} ${hbEsc(h.name)}</b><span>${hbStrengthLabel(st.strength)} · ${hbFreqText(h)}</span>${h.desc ? `<span class="hb-desc">${hbEsc(h.desc)}</span>` : ''}</div>
             <button type="button" class="hb-more" onclick="openHabitEditor('${h.id}')" title="${es ? 'Editar' : 'Edit'}">•••</button></div>
             ${(() => { const L = hbLevel(st.xp); return `<div class="hb-hlv"><span class="hb-hlv-b" style="background:${col}">${L.level}</span><div class="hb-hlv-t"><div><b>${es ? 'Nivel' : 'Level'} ${L.level}</b> · ${st.xp} XP<span>${L.to - st.xp} XP ${es ? 'para el' : 'to'} ${L.level + 1}</span></div><div class="hb-bar"><i style="width:${Math.round((st.xp - L.from) / (L.to - L.from) * 100)}%;background:${col}"></i></div></div></div>`; })()}
-            ${todayDots ? `<div class="hb-today-row"><span>${es ? 'Hoy' : 'Today'} · ${tc}/${per}</span><span class="hb-dots">${todayDots}</span></div>` : `<div class="hb-today-row hb-today-rest"><span>${es ? 'Hoy' : 'Today'} · ${es ? 'día libre' : 'rest day'}</span></div>`}
+            ${h.limit ? hbLimitRow(h, tk) : todayDots ? `<div class="hb-today-row"><span>${es ? 'Hoy' : 'Today'} · ${tc}/${per}</span><span class="hb-dots">${todayDots}</span></div>` : `<div class="hb-today-row hb-today-rest"><span>${es ? 'Hoy' : 'Today'} · ${es ? 'día libre' : 'rest day'}</span></div>`}
             ${monthNav}<div class="hb-month">${cells}</div>
             ${st.weekly ? `<div class="hb-stats"><div><b>🔥 ${st.streak}</b>${es ? 'semanas seguidas' : 'week streak'}</div><div><b>${st.thisWeek}/${st.weekly}</b>${es ? 'esta semana' : 'this week'}</div><div><b>${st.pct30 == null ? '–' : st.pct30 + ' %'}</b>${es ? 'últimas 4 semanas' : 'last 4 weeks'}</div></div>` : `<div class="hb-stats"><div><b>🔥 ${st.streak}</b>${es ? 'días seguidos' : 'day streak'}</div><div><b>${st.pct30 == null ? '–' : st.pct30 + ' %'}</b>${es ? 'últimos 30 días' : 'last 30 days'}</div><div><b>${mins ? (mins >= 60 ? Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm' : mins + 'm') : (es ? 'mejor ' : 'best ') + st.best}</b>${mins ? (es ? 'en total' : 'in total') : (es ? 'racha' : 'streak')}</div></div>`}
             ${st.badges.length ? `<div class="hb-badges">${st.badges.map(b => `<span>🏅 ${hbBadgeName(b)}</span>`).join('')}</div>` : ''}</div>`;
@@ -16144,7 +16163,7 @@ function renderHabitsBoard() {
 }
 
 function habitTap(id, delta, btn) {
-    const h = habits.find(x => x.id === id); if (!h) return;
+    const h = habits.find(x => x.id === id); if (!h || h.limit) return;
     const k = hbKey(new Date()), per = hbPer(h);
     const before = hbStats(h), wasAll = hbAllDoneOn(k);
     habitLog[k] = habitLog[k] || {};
@@ -16225,6 +16244,7 @@ function hbCelebrate(o) {
 // ---- create / edit ----
 function openHabitEditor(id) {
     const es = hbEs(), h = id ? habits.find(x => x.id === id) : null;
+    if (h && h.limit) { openLimitEditor(id); return; } // #229
     document.getElementById('hb-edit')?.remove();
     const days = h && h.days && h.days.length ? h.days : [0, 1, 2, 3, 4, 5, 6];
     const col = (h && h.color) || MAC_PALETTE[habits.length % MAC_PALETTE.length];
@@ -16242,6 +16262,7 @@ function openHabitEditor(id) {
         <input id="hb-f-desc" maxlength="120" placeholder="${es ? 'Ej. 5 km cada vez' : 'E.g. 5 km each time'}" value="${hbEsc((h && h.desc) || '')}">
         <label class="hb-f-l">${es ? 'Color' : 'Color'}</label>
         <div class="hb-colors">${MAC_PALETTE.map(c => `<button type="button" class="${c === col ? 'on' : ''}" data-col="${c}" style="background:${c}"></button>`).join('')}</div>
+        ${h ? '' : `<button type="button" class="hb-alt" data-act="limit">📱 ${es ? 'O limitar una app (Instagram, TikTok…)' : 'Or limit an app (Instagram, TikTok…)'} ›</button>`}
         <div class="hb-edit-foot">${h ? `<button type="button" class="hb-del" data-act="del">${es ? 'Eliminar' : 'Delete'}</button>` : ''}<button type="button" class="hb-save" data-act="save">${es ? 'Guardar' : 'Save'}</button></div>
     </div>`;
     document.body.appendChild(wrap);
@@ -16255,6 +16276,7 @@ function openHabitEditor(id) {
         if (act === 'wminus' || act === 'wplus') { const s2 = q('#hb-f-wk'); s2.textContent = Math.max(1, Math.min(7, +s2.textContent + (act === 'wplus' ? 1 : -1))); }
         if (act === 'minus' || act === 'plus') { const s = q('#hb-f-per'); s.textContent = Math.max(1, Math.min(12, +s.textContent + (act === 'plus' ? 1 : -1))); }
         if (act === 'close') wrap.remove();
+        if (act === 'limit') { openLimitEditor(); return; } // #229
         if (act === 'del' && h && confirm((es ? '¿Eliminar el hábito "' : 'Delete habit "') + h.name + '"?')) {
             habits = habits.filter(x => x !== h); saveHabits(); renderHabits(); wrap.remove();
         }
@@ -16278,6 +16300,7 @@ function goHabitsPage() {
 function habitDayClick(id, k, btn) {
     const h = habits.find(x => x.id === id); if (!h) return;
     const per = hbPer(h), c = hbCount(h, k), tk = hbKey(new Date());
+    if (h.limit) { openLimitLog(id, k); return; } // #229
     if (k === tk) { // today: same as the circles (XP, confetti, calendar)
         if (c < per) habitTap(id, 1, btn); else for (let i = 0; i < per; i++) habitTap(id, -1, null);
         return;
@@ -16288,6 +16311,183 @@ function habitDayClick(id, k, btn) {
     if (!Object.keys(habitLog[k]).length) delete habitLog[k];
     if (n && k < (h.start || tk)) { h.start = k; h.updatedAt = Date.now(); } // marking an earlier day starts the habit there
     saveHabits(); renderHabits();
+}
+
+// =====================================================================
+// #229 "LIMIT AN APP" HABITS (Instagram: 30 min a day). A quiet option in
+// the habit editor. h.limit = { app, min, past: [{to, min}] } (past keeps
+// the old limit for days before it was changed).
+// Minutes come from: 1) a number typed by hand (habitLog[day][id]), or
+// 2) the phone, if connected (tables app_links / app_usage, see
+// supabase/sql/003_app_usage.sql). A typed number wins for that day.
+// A day only counts as kept once it is over: today is always still open.
+// =====================================================================
+let HB_USAGE = { uid: null, ok: false, links: {}, days: {} }, hbUsageAt = 0, hbUsageBusy = false;
+try { HB_USAGE = Object.assign(HB_USAGE, JSON.parse(localStorage.getItem('hbUsage') || '{}')); } catch (_) {}
+function hbUid() { return typeof currentUser !== 'undefined' && currentUser ? currentUser.id : null; }
+function hbLink(h) { return HB_USAGE.uid && HB_USAGE.uid === hbUid() ? HB_USAGE.links[h.id] || null : null; }
+function hbLimitOn(h, k) { const p = (h.limit.past || []).find(x => k <= x.to); return p ? p.min : h.limit.min; }
+function hbMins(h, k) { // null = nothing known about that day
+    const typed = (habitLog[k] || {})[h.id];
+    if (typed != null) return typed;
+    const l = hbLink(h); if (!l) return null;
+    const m = (HB_USAGE.days[h.id] || {})[k];
+    if (m != null) return m;
+    return k >= l.since && k <= hbKey(new Date()) ? 0 : null; // connected and never opened that day
+}
+function hbLimitKept(h, k) { if (k >= hbKey(new Date())) return 0; const m = hbMins(h, k); return m != null && m <= hbLimitOn(h, k) ? 1 : 0; }
+
+// Reads the phone's minutes (at most every 30 s) and redraws if they changed
+async function hbUsageLoad(force) {
+    const uid = hbUid(); if (!uid || hbUsageBusy || (!force && HB_USAGE.uid === uid && Date.now() - hbUsageAt < 30000)) return;
+    hbUsageBusy = true; hbUsageAt = Date.now();
+    try {
+        const [a, b] = await Promise.all([
+            supabaseClient.from('app_links').select('token,habit_id,last_seen_at,created_at').eq('user_id', uid),
+            supabaseClient.from('app_usage').select('habit_id,day,seconds').eq('user_id', uid).order('day', { ascending: false }).limit(1000)
+        ]);
+        if (uid !== hbUid()) return;
+        const missing = e => e && (e.code === '42P01' || e.code === 'PGRST205');
+        const n = { uid, ok: true, links: {}, days: {} };
+        if (missing(a.error) || missing(b.error)) n.ok = false; // the server part isn't installed
+        else if (a.error || b.error) return; // no signal: keep what we had
+        else {
+            a.data.forEach(r => { n.links[r.habit_id] = { token: r.token, since: hbKey(new Date(r.created_at)), last: r.last_seen_at }; });
+            b.data.forEach(r => { (n.days[r.habit_id] = n.days[r.habit_id] || {})[r.day] = Math.floor(r.seconds / 60); });
+        }
+        const same = JSON.stringify(n) === JSON.stringify(HB_USAGE);
+        HB_USAGE = n;
+        if (!same) { try { localStorage.setItem('hbUsage', JSON.stringify(n)); } catch (_) {} renderHabits(); }
+    } catch (_) { /* offline */ } finally { hbUsageBusy = false; }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && habits.some(h => h.limit)) hbUsageLoad(); });
+
+function hbLimitRow(h, k) {
+    const es = hbEs(), m = hbMins(h, k), lim = hbLimitOn(h, k), col = h.color || '#32ade6';
+    return `<div class="hb-lim"><div class="hb-lim-t"><span>${es ? 'Hoy' : 'Today'} · ${m == null ? (es ? `límite ${lim} min` : `limit ${lim} min`) : `${m} ${es ? 'de' : 'of'} ${lim} min`}</span><button type="button" onclick="openLimitLog('${h.id}','${k}')">${es ? 'Anotar' : 'Log'}</button></div><div class="hb-bar"><i style="width:${Math.min(100, Math.round((m || 0) / lim * 100))}%;background:${col}"></i></div></div>`;
+}
+
+function hbSheet(html, onAct) {
+    document.getElementById('hb-edit')?.remove();
+    const wrap = document.createElement('div'); wrap.id = 'hb-edit'; wrap.className = 'hb-edit-wrap';
+    wrap.innerHTML = `<div class="hb-edit">${html}</div>`;
+    wrap.addEventListener('click', e => {
+        if (e.target === wrap) { wrap.remove(); return; }
+        const b = e.target.closest('button'); if (!b) return;
+        if (b.dataset.act === 'close') wrap.remove(); else onAct(b.dataset.act, b, wrap);
+    });
+    document.body.appendChild(wrap);
+    return wrap;
+}
+function hbSheetHead(t) { return `<div class="hb-edit-h"><b>${t}</b><button type="button" class="hb-x" data-act="close">✕</button></div>`; }
+
+// Type the minutes for a day (empty = nothing typed)
+function openLimitLog(id, k) {
+    const h = habits.find(x => x.id === id); if (!h) return;
+    const es = hbEs(), typed = (habitLog[k] || {})[id], l = hbLink(h), cur = hbMins(h, k);
+    const w = hbSheet(`${hbSheetHead(`${hbEsc(h.icon || '')} ${hbEsc(h.name)}`)}
+        <label class="hb-f-l" for="hb-l-min">${es ? 'Minutos el' : 'Minutes on'} ${k}</label>
+        <input id="hb-l-min" type="number" inputmode="numeric" min="0" max="1440" value="${typed != null ? typed : cur != null ? cur : ''}">
+        <p class="hb-note">${l ? (es ? 'Lo que escribas reemplaza el conteo del teléfono ese día. Déjalo vacío para volver al del teléfono.' : 'Your number replaces the phone\'s count for that day. Leave it empty to go back to the phone\'s.') : (es ? 'En iPhone lo ves en Ajustes > Tiempo de uso.' : 'On iPhone you can see it in Settings > Screen Time.')}</p>
+        <div class="hb-edit-foot"><button type="button" class="hb-save" data-act="save">${es ? 'Guardar' : 'Save'}</button></div>`, (act, b, wrap) => {
+        if (act !== 'save') return;
+        const v = wrap.querySelector('#hb-l-min').value.trim(), n = Math.max(0, Math.min(1440, Math.round(+v)));
+        if (v !== '' && !Number.isFinite(n)) return;
+        const phone = l ? (HB_USAGE.days[id] || {})[k] || 0 : null;
+        habitLog[k] = habitLog[k] || {};
+        if (v === '' || (typed == null && n === phone)) delete habitLog[k][id]; else habitLog[k][id] = n;
+        if (!Object.keys(habitLog[k]).length) delete habitLog[k];
+        if (v !== '' && k < (h.start || k)) { h.start = k; h.updatedAt = Date.now(); }
+        saveHabits(); renderHabits(); wrap.remove();
+    });
+    setTimeout(() => w.querySelector('#hb-l-min').select(), 50);
+}
+
+function openLimitEditor(id) {
+    const es = hbEs(), h = id ? habits.find(x => x.id === id) : null;
+    const col = (h && h.color) || MAC_PALETTE[habits.length % MAC_PALETTE.length], app = h ? h.limit.app : 'Instagram';
+    const known = ['Instagram', 'TikTok', 'YouTube', 'Facebook', 'X'];
+    const sync = HB_USAGE.ok && HB_USAGE.uid === hbUid();
+    hbSheet(`${hbSheetHead(h ? (es ? 'Editar límite' : 'Edit limit') : (es ? 'Limitar una app' : 'Limit an app'))}
+        <div class="hb-apps">${known.map(a => `<button type="button" data-act="app" data-app="${a}" class="${a === app ? 'on' : ''}">${a}</button>`).join('')}</div>
+        <input id="hb-l-app" maxlength="40" aria-label="App" placeholder="${es ? 'U otra app' : 'Or another app'}" value="${hbEsc(app)}">
+        <label class="hb-f-l">${es ? 'Máximo al día (minutos)' : 'Most per day (minutes)'}</label>
+        <div class="hb-stepper"><button type="button" data-act="minus">−</button><span id="hb-l-lim">${h ? h.limit.min : 30}</span><button type="button" data-act="plus">+</button></div>
+        <label class="hb-f-l">Color</label>
+        <div class="hb-colors">${MAC_PALETTE.map(c => `<button type="button" class="${c === col ? 'on' : ''}" data-act="col" data-col="${c}" style="background:${c}"></button>`).join('')}</div>
+        ${h && sync ? `<button type="button" class="hb-alt" data-act="phone">📱 ${hbLink(h) ? (es ? 'iPhone conectado · ver' : 'iPhone connected · view') : (es ? 'Contar solo con mi iPhone' : 'Count it automatically with my iPhone')} ›</button>` : ''}
+        <div class="hb-edit-foot">${h ? `<button type="button" class="hb-del" data-act="del">${es ? 'Eliminar' : 'Delete'}</button>` : ''}<button type="button" class="hb-save" data-act="save">${es ? 'Guardar' : 'Save'}</button></div>`, (act, b, wrap) => {
+        const q = s => wrap.querySelector(s), lim = q('#hb-l-lim');
+        if (act === 'app') { wrap.querySelectorAll('.hb-apps button').forEach(x => x.classList.toggle('on', x === b)); q('#hb-l-app').value = b.dataset.app; }
+        if (act === 'col') wrap.querySelectorAll('.hb-colors button').forEach(x => x.classList.toggle('on', x === b));
+        if (act === 'minus' || act === 'plus') lim.textContent = Math.max(5, Math.min(480, +lim.textContent + (act === 'plus' ? 5 : -5)));
+        if (act === 'phone') openLimitPhone(h.id);
+        if (act === 'del' && confirm((es ? '¿Eliminar el hábito "' : 'Delete habit "') + h.name + '"?')) {
+            if (hbLink(h)) supabaseClient.from('app_links').delete().eq('user_id', hbUid()).eq('habit_id', h.id).then(() => hbUsageLoad(true));
+            habits = habits.filter(x => x !== h); saveHabits(); renderHabits(); wrap.remove();
+        }
+        if (act === 'save') {
+            const name = q('#hb-l-app').value.trim(); if (!name) { q('#hb-l-app').focus(); return; }
+            const min = +lim.textContent, data = { name, icon: (h && h.icon) || '📱', perDay: 1, days: [0, 1, 2, 3, 4, 5, 6], minutes: 0, toCalendar: false, desc: (h && h.desc) || '', weekly: 0, color: (q('.hb-colors .on') || {}).dataset?.col || col, updatedAt: Date.now() };
+            let past = (h && h.limit.past) || [];
+            if (h && h.limit.min !== min) {
+                const y = new Date(); y.setDate(y.getDate() - 1); const to = hbKey(y);
+                if (to >= h.start && !past.some(p => p.to === to)) past = [...past, { to, min: h.limit.min }];
+            }
+            data.limit = { app: name, min, past };
+            if (h) {
+                Object.assign(h, data);
+                if (hbLink(h)) supabaseClient.from('app_links').update({ app: name, limit_min: min }).eq('user_id', hbUid()).eq('habit_id', h.id).then(r => { if (r.error) console.warn('limit not sent to the phone link:', r.error.message); });
+            } else habits.push(Object.assign({ id: 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), start: hbKey(new Date()), createdAt: Date.now() }, data));
+            saveHabits(); renderHabits(); wrap.remove();
+        }
+    });
+}
+
+// Connect an iPhone: two private links for the Shortcuts app
+function openLimitPhone(id) {
+    const h = habits.find(x => x.id === id); if (!h) return;
+    const es = hbEs(), l = hbLink(h), app = hbEsc(h.limit.app);
+    const url = e => `${SUPABASE_URL}/functions/v1/nabu-usage?t=${l.token}&e=${e}&l=${es ? 'es' : 'en'}`;
+    const body = !l ? `<p class="hb-note">${es ? `Tu iPhone le avisa a Nabu cuando abres y cierras ${app}, y Nabu suma los minutos. Nabu no ve lo que haces dentro. Se arma una sola vez, en unos 5 minutos.` : `Your iPhone tells Nabu when you open and close ${app}, and Nabu adds up the minutes. Nabu can't see what you do inside. You set it up once, in about 5 minutes.`}</p>
+        <div class="hb-edit-foot"><button type="button" class="hb-save" data-act="make">${es ? 'Crear mis enlaces' : 'Create my links'}</button></div>`
+        : `<p class="hb-note">${l.last ? `${es ? 'Última señal' : 'Last signal'}: ${new Date(l.last).toLocaleString(es ? 'es' : 'en', { dateStyle: 'medium', timeStyle: 'short' })}` : (es ? 'Aún no llega ninguna señal del teléfono.' : 'No signal from the phone yet.')}</p>
+        <ol class="hb-steps">${(es ? [
+            `En el iPhone abre <b>Atajos</b> > <b>Automatización</b> > <b>+</b> > <b>App</b>.`,
+            `Elige ${app}, marca solo <b>Se abre</b> y <b>Ejecutar inmediatamente</b>.`,
+            `Agrega la acción <b>Obtener contenido de URL</b> y pega este enlace: <button type="button" data-act="copy" data-url="${url('open')}">Copiar enlace de abrir</button>`,
+            `Debajo agrega <b>Mostrar notificación</b> con el resultado (<b>Contenido de la URL</b>).`,
+            `Repite los pasos 1 a 3 marcando solo <b>Se cierra</b>, con este enlace: <button type="button" data-act="copy" data-url="${url('close')}">Copiar enlace de cerrar</button>`
+        ] : [
+            `On the iPhone open <b>Shortcuts</b> > <b>Automation</b> > <b>+</b> > <b>App</b>.`,
+            `Choose ${app}, tick only <b>Is Opened</b> and <b>Run Immediately</b>.`,
+            `Add the action <b>Get Contents of URL</b> and paste this link: <button type="button" data-act="copy" data-url="${url('open')}">Copy the open link</button>`,
+            `Below it add <b>Show Notification</b> with the result (<b>Contents of URL</b>).`,
+            `Repeat steps 1 to 3 ticking only <b>Is Closed</b>, with this link: <button type="button" data-act="copy" data-url="${url('close')}">Copy the close link</button>`
+        ]).map(s => `<li>${s}</li>`).join('')}</ol>
+        <p class="hb-note">${es ? 'Es un cálculo cercano: si bloqueas el teléfono con la app abierta, el cierre puede no llegar. No compartas estos enlaces.' : 'It\'s a close estimate: if you lock the phone with the app open, the close may not arrive. Don\'t share these links.'}</p>
+        <div class="hb-edit-foot"><button type="button" class="hb-del" data-act="off">${es ? 'Desconectar' : 'Disconnect'}</button><button type="button" class="hb-save" data-act="close">${es ? 'Listo' : 'Done'}</button></div>`;
+    hbSheet(hbSheetHead(es ? 'Conectar iPhone' : 'Connect iPhone') + body, async (act, b) => {
+        const fail = () => alert(es ? 'No se pudo. Revisa tu conexión e intenta otra vez.' : 'That didn\'t work. Check your connection and try again.');
+        if (act === 'copy') {
+            try { await navigator.clipboard.writeText(b.dataset.url); b.textContent = es ? '✓ Copiado' : '✓ Copied'; } catch (_) { prompt(es ? 'Copia el enlace:' : 'Copy the link:', b.dataset.url); }
+        }
+        if (act === 'make') {
+            b.disabled = true;
+            const { error } = await supabaseClient.from('app_links').insert({ user_id: hbUid(), habit_id: h.id, app: h.limit.app, limit_min: h.limit.min, tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
+            if (error && error.code !== '23505') { b.disabled = false; fail(); return; }
+            await hbUsageLoad(true); if (hbLink(h)) openLimitPhone(id); else { b.disabled = false; fail(); }
+        }
+        if (act === 'off' && confirm(es ? '¿Desconectar el iPhone? Los minutos que ya contó se quedan.' : 'Disconnect the iPhone? The minutes already counted stay.')) {
+            await hbUsageLoad(true);
+            const keep = {}, end = hbKey(new Date()), ln = hbLink(h); // copy the phone's minutes into the habit first
+            if (ln) for (let d = hbDateOf(ln.since); hbKey(d) <= end; d.setDate(d.getDate() + 1)) { const m = hbMins(h, hbKey(d)); if (m != null) keep[hbKey(d)] = m; }
+            const { error } = await supabaseClient.from('app_links').delete().eq('user_id', hbUid()).eq('habit_id', h.id);
+            if (error) { fail(); return; }
+            Object.keys(keep).forEach(k => { (habitLog[k] = habitLog[k] || {})[h.id] = keep[k]; });
+            saveHabits(); await hbUsageLoad(true); renderHabits(); openLimitEditor(id);
+        }
+    });
 }
 
 
@@ -16519,7 +16719,7 @@ function mwStats(sun) {
     (typeof habits !== 'undefined' ? habits : []).forEach(h => {
         if (habitWin || h.weekly) return;
         let due = 0, ok = 0;
-        keys.forEach((k, i) => { if (k > todayK) return; const d = new Date(sun); d.setDate(sun.getDate() + i); if (!hbDue(h, d)) return; due++; if (hbCount(h, k) >= hbPer(h)) ok++; });
+        keys.forEach((k, i) => { if (k > todayK || (h.limit && k === todayK)) return; const d = new Date(sun); d.setDate(sun.getDate() + i); if (!hbDue(h, d)) return; due++; if (hbCount(h, k) >= hbPer(h)) ok++; });
         if (due >= 3 && ok === due) habitWin = { name: h.name, icon: h.icon || '✓', n: due };
     });
     return { keys, list, planTotal, kept, score, total, longest, early, daysPlanned, daysKept, sharp, best, bestH, fStart, fMax, everyDay, habitWin };
