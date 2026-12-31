@@ -15507,11 +15507,12 @@ function renderKbCatView() {
                 <button type="button" class="kbc-fold" aria-expanded="${!kbPanelFolded()}"><span class="kbc-panel-title">${es ? 'Categorías' : 'Categories'}</span><span class="kbc-panel-sub">${shown.length} ${es ? 'de' : 'of'} ${list.length}<span class="kbc-sub-word"> ${es ? 'visibles' : 'visible'}</span></span><span class="kbc-fold-arrow">▾</span></button>
                 <div class="kbc-seg"><button type="button" data-all="1" class="${allShown ? 'active' : ''}">${es ? 'Todas' : 'All'}</button><button type="button" data-all="0" class="${!shown.length ? 'active' : ''}">${es ? 'Ninguna' : 'None'}</button></div>
             </div>
-            <div class="kbc-sortrow"><span>${es ? 'Orden' : 'Order'}</span><div class="kbc-seg kbc-sort"><button type="button" data-sort="alpha" class="${sortMode === 'alpha' ? 'active' : ''}">A–Z</button><button type="button" data-sort="custom" class="${sortMode === 'custom' ? 'active' : ''}">${es ? 'Mi orden' : 'My order'}</button></div>${sortMode === 'custom' ? `<span class="kbc-sort-hint">${es ? 'Arrastra ⠿ para mover' : 'Drag ⠿ to move'}</span>` : ''}</div>
+            <div class="kbc-sortrow"><span>${es ? 'Orden' : 'Order'}</span><div class="kbc-seg kbc-sort"><button type="button" data-sort="alpha" class="${sortMode === 'alpha' ? 'active' : ''}">A–Z</button><button type="button" data-sort="custom" class="${sortMode === 'custom' ? 'active' : ''}">${es ? 'Mi orden' : 'My order'}</button></div>${sortMode === 'custom' ? `<span class="kbc-sort-hint">${es ? 'Arrastra ⠿ para mover' : 'Drag ⠿ to move'}</span>` : ''}<span class="kbc-lay-l">${es ? 'Vista' : 'View'}</span><div class="kbc-seg kbc-lay"><button type="button" data-lay="boxes" class="${kbWide() ? '' : 'active'}">${es ? 'Cajas' : 'Boxes'}</button><button type="button" data-lay="wide" class="${kbWide() ? 'active' : ''}">${es ? 'Ancho' : 'Wide'}</button></div></div>
             <div class="kbc-chips${sortMode === 'custom' ? ' custom' : ''}">${chips}</div>
         </div>` : ''}
         <div class="kbc-cols">${emptyMsg ? `<div class="kbc-empty">${emptyMsg}</div>` : ''}</div>`;
     const colsEl = el.querySelector('.kbc-cols');
+    colsEl.classList.toggle('kbc-wide', kbWide() && list.length > 0); // #234 Wide: each category uses the full width, To do / Doing / Done side by side
     if (!list.length && !hiddenByProject) { colsEl.insertAdjacentHTML('beforebegin', kbIntroHtml()); colsEl.insertAdjacentHTML('afterbegin', kbExamplesHtml()); }
     shown.forEach(g => {
         const col = getCategoryColor(g.c);
@@ -15555,6 +15556,7 @@ function renderKbCatView() {
         nc.querySelector('.kbc-newcat-x').addEventListener('click', () => renderKbCatView());
     });
     colsEl.scrollLeft = keepScroll;
+    el.querySelectorAll('.kbc-lay button').forEach(b => b.addEventListener('click', () => { try { localStorage.setItem('nabuKbWide', b.dataset.lay === 'wide' ? '1' : '0'); } catch (_) {} renderKbCatView(); }));
     el.querySelectorAll('.kbc-ex-use').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); kbCreateCategory(b.dataset.c); }));
     el.querySelectorAll('.kbc-rmcat').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); kbSaveNewCats(kbNewCats().filter(c => c.toLowerCase() !== b.dataset.c.toLowerCase())); renderKbCatView(); }));
     el.querySelectorAll('.kbc-fresh').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); kbAddInCategory(b.dataset.c); }));
@@ -15571,7 +15573,7 @@ function renderKbCatView() {
         renderKbCatView();
     }));
     if (sortMode === 'custom') kbSetupChipDrag(el);
-    el.querySelectorAll('.kbc-seg:not(.kbc-sort) button').forEach(b => b.addEventListener('click', () => kbSavePick({ hidden: b.dataset.all !== '1', ex: [] })));
+    el.querySelectorAll('.kbc-seg:not(.kbc-sort):not(.kbc-lay) button').forEach(b => b.addEventListener('click', () => kbSavePick({ hidden: b.dataset.all !== '1', ex: [] })));
     const fold = el.querySelector('.kbc-fold');
     if (fold) fold.addEventListener('click', () => { try { localStorage.setItem('nabuKbPanelFolded', kbPanelFolded() ? '0' : '1'); } catch (_) {} renderKbCatView(); });
     el.querySelectorAll('.kbc-plus, .kbc-add-cat').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); kbAddInCategory(b.dataset.c); }));
@@ -15602,6 +15604,7 @@ function kbExamplesHtml() {
         ${[todo, doing, done].map((a, i) => `<div class="kbc-sec"><div class="kbc-sec-h"><span>${L[i]}</span><b>${a.length}</b></div><div class="kbc-list">${a.map(card).join('')}</div></div>`).join('')}
         <button type="button" class="kbc-ex-use" data-c="${kbEsc(name)}">+ ${es ? 'Usar esta caja' : 'Use this box'}</button></div>`).join('');
 }
+function kbWide() { try { return localStorage.getItem('nabuKbWide') === '1'; } catch (_) { return false; } }
 function kbDoneOpen() { try { const v = JSON.parse(localStorage.getItem('nabuKbDoneOpen') || '[]'); return Array.isArray(v) ? v : []; } catch (_) { return []; } }
 function kbToggleDoneOpen(k) { const a = kbDoneOpen(); try { localStorage.setItem('nabuKbDoneOpen', JSON.stringify(a.includes(k) ? a.filter(x => x !== k) : [...a, k])); } catch (_) {} renderKbCatView(); }
 function kbNewCats() { try { return JSON.parse(localStorage.getItem('nabuKbNewCats') || '[]'); } catch (_) { return []; } }

@@ -9181,3 +9181,19 @@ html #kb-cat-view .board-card-move-btn { min-width: 0 !important; min-height: 0 
   #kb-cat-view .board-card-name { font-size: .78rem !important; line-height: 1.32 !important; }
   .kbc-intro { font-size: .8rem; padding: 12px 13px; }
 }
+/* #234 phone: one category box per screen (swipe sideways for the next) */
+@media (max-width: 768px) {
+  html.beta-rail #kb-cat-view .kbc-col, #kb-cat-view .kbc-col { flex-basis: calc(100% - 2px) !important; width: calc(100% - 2px) !important; min-width: calc(100% - 2px) !important; max-width: calc(100% - 2px) !important; scroll-snap-align: start; }
+  #kb-cat-view .kbc-cols { scroll-snap-type: x mandatory; }
+  .kbc-lay-l, .kbc-lay { display: none !important; }
+}
+/* #234 laptop "Wide" view: each category takes the full width, sections side by side */
+.kbc-lay-l { margin-left: 14px; font-size: .8rem; color: var(--ink-3, var(--text-muted)); }
+@media (min-width: 769px) {
+  #kb-cat-view .kbc-cols.kbc-wide { flex-direction: column; align-items: stretch; overflow-x: visible; }
+  #kb-cat-view .kbc-cols.kbc-wide .kbc-col { flex: none !important; width: 100% !important; min-width: 0 !important; max-width: none !important; display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; column-gap: 10px; }
+  #kb-cat-view .kbc-cols.kbc-wide .kbc-col > .kbc-head { grid-column: 1 / -1; }
+  #kb-cat-view .kbc-cols.kbc-wide .kbc-sec-done.folded .kbc-list { display: flex; }
+  #kb-cat-view .kbc-cols.kbc-wide .kbc-sec-done .kbc-sec-arrow { display: none; }
+  #kb-cat-view .kbc-cols.kbc-wide .kbc-newcol { width: 320px !important; display: block !important; }
+}
