@@ -9160,3 +9160,24 @@ html #kb-cat-view .board-card-move-btn { min-width: 0 !important; min-height: 0 
   .kbc-sec-h { font-size: .64rem; padding-bottom: 5px; }
   .kbc-sec .kbc-list { gap: 5px; }
 }
+/* #233 Kanban first visit: explanation + example boxes */
+.kbc-intro { background: var(--card-bg, #fff); border: 1px solid var(--hair, var(--border-color)); border-radius: 12px; padding: 14px 16px; margin: 0 0 12px; font-size: .86rem; line-height: 1.5; color: var(--ink-2, var(--text-color)); }
+.kbc-intro > b { display: block; font-size: .98rem; margin-bottom: 4px; color: var(--ink, var(--text-color)); }
+.kbc-intro p { margin: 0; }
+.kbc-intro .kbc-intro-sub { margin-top: 6px; color: var(--ink-3, var(--text-muted)); font-size: .8rem; }
+.kbc-example { border-style: dashed !important; border-top-style: solid !important; }
+.kbc-ex-tag { margin-left: auto; font-size: .64rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-3, var(--text-muted)); background: var(--hover, rgba(0,0,0,.05)); border-radius: 999px; padding: 2px 8px; }
+.kbc-ex-card { background: var(--card-bg, #fff); border: 1px dashed color-mix(in srgb, var(--kc) 35%, transparent); border-left: 3px solid color-mix(in srgb, var(--kc) 60%, transparent); border-radius: 8px; padding: 7px 9px; font-size: .8rem; color: var(--ink-3, var(--text-muted)); }
+.kbc-example .kbc-sec:last-of-type .kbc-ex-card { text-decoration: line-through; opacity: .7; }
+.kbc-ex-use { margin-top: 2px; border: 1px dashed color-mix(in srgb, var(--kc) 45%, transparent); background: transparent; color: color-mix(in srgb, var(--kc) 80%, #222); font: inherit; font-size: .8rem; font-weight: 600; border-radius: 8px; padding: 8px 0; cursor: pointer; }
+.kbc-ex-use:hover { background: color-mix(in srgb, var(--kc) 8%, transparent); }
+/* #233 phone: the same board as the laptop (category list wraps in a grid, same text sizes) */
+@media (max-width: 768px) {
+  html.beta-rail #kb-cat-view .kbc-panel .kbc-chips, #kb-cat-view .kbc-panel .kbc-chips { display: grid !important; grid-template-columns: 1fr 1fr !important; overflow: visible !important; gap: 6px !important; }
+  html.beta-rail #kb-cat-view .kbc-chip, #kb-cat-view .kbc-panel .kbc-chip { width: 100% !important; height: 34px !important; min-height: 0 !important; padding: 0 9px 0 0 !important; font-size: .78rem !important; gap: 7px !important; }
+  #kb-cat-view .kbc-chip .kbc-count { margin-left: auto; font-size: .72rem; }
+  #kb-cat-view .kbc-panel-title { font-size: .95rem; }
+  #kb-cat-view .kbc-head .kbc-name { font-size: .86rem; }
+  #kb-cat-view .board-card-name { font-size: .78rem !important; line-height: 1.32 !important; }
+  .kbc-intro { font-size: .8rem; padding: 12px 13px; }
+}

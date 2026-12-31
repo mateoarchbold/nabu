@@ -15499,7 +15499,7 @@ function renderKbCatView() {
     // #158 a project filter hiding everything: say so and offer "show all"
     const hiddenByProject = !list.length && activeBoardProject && backlogItems.some(i => (i.status || 'todo') !== 'done');
     const emptyMsg = hiddenByProject ? `${es ? 'No hay tareas pendientes en el proyecto' : 'No open tasks in project'} <b>${kbEsc(activeBoardProject)}</b>. <button type="button" class="kbc-showall" onclick="setActiveBoardProject('')">${es ? 'Ver todos los proyectos' : 'Show all projects'}</button>`
-        : !list.length ? (es ? 'Aún no hay categorías. Crea una con «+ Nueva categoría».' : 'No categories yet. Make one with "+ New category".')
+        : !list.length ? '' // #233 a new board shows example boxes instead (kbExamplesHtml)
         : !shown.length ? (es ? 'Toca los títulos que quieras ver.' : 'Tap the titles you want to see.') : '';
     el.innerHTML = `${activeBoardProject ? `<div class="kbc-projchip">${es ? 'Proyecto' : 'Project'}: <b>${kbEsc(activeBoardProject)}</b> <button type="button" onclick="setActiveBoardProject('')" title="${es ? 'Ver todos' : 'Show all'}">✕</button></div>` : ''}
         ${list.length ? `<div class="kbc-panel${kbPanelFolded() ? ' folded' : ''}">
@@ -15512,6 +15512,7 @@ function renderKbCatView() {
         </div>` : ''}
         <div class="kbc-cols">${emptyMsg ? `<div class="kbc-empty">${emptyMsg}</div>` : ''}</div>`;
     const colsEl = el.querySelector('.kbc-cols');
+    if (!list.length && !hiddenByProject) { colsEl.insertAdjacentHTML('beforebegin', kbIntroHtml()); colsEl.insertAdjacentHTML('afterbegin', kbExamplesHtml()); }
     shown.forEach(g => {
         const col = getCategoryColor(g.c);
         const colEl = document.createElement('div');
@@ -15554,6 +15555,7 @@ function renderKbCatView() {
         nc.querySelector('.kbc-newcat-x').addEventListener('click', () => renderKbCatView());
     });
     colsEl.scrollLeft = keepScroll;
+    el.querySelectorAll('.kbc-ex-use').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); kbCreateCategory(b.dataset.c); }));
     el.querySelectorAll('.kbc-rmcat').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); kbSaveNewCats(kbNewCats().filter(c => c.toLowerCase() !== b.dataset.c.toLowerCase())); renderKbCatView(); }));
     el.querySelectorAll('.kbc-fresh').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); kbAddInCategory(b.dataset.c); }));
     el.querySelectorAll('.kbc-chip').forEach(b => {
@@ -15573,6 +15575,32 @@ function renderKbCatView() {
     const fold = el.querySelector('.kbc-fold');
     if (fold) fold.addEventListener('click', () => { try { localStorage.setItem('nabuKbPanelFolded', kbPanelFolded() ? '0' : '1'); } catch (_) {} renderKbCatView(); });
     el.querySelectorAll('.kbc-plus, .kbc-add-cat').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); kbAddInCategory(b.dataset.c); }));
+}
+// #233 first visit: explain the page with example boxes (they're only pictures - nothing is saved
+// until you tap "Use this box" or "+ New category")
+function kbIntroHtml() {
+    const es = kbEs();
+    return `<div class="kbc-intro"><b>${es ? 'Tu Kanban: una caja por cada área de tu vida' : 'Your Kanban: one box for each area of your life'}</b>
+      <p>${es ? 'Haz una caja para lo que estudias, tu trabajo, tu casa… Dentro de cada una, tus tareas bajan de <b>Por hacer</b> → <b>En curso</b> → <b>Hecho</b> con la flecha ↓. Así ves de un vistazo qué te falta en cada área.' : 'Make a box for what you study, your work, your home… Inside each one, tasks move down from <b>To do</b> → <b>Doing</b> → <b>Done</b> with the ↓ arrow, so you see at a glance what\'s left in each area.'}</p>
+      <p class="kbc-intro-sub">${es ? 'Estos son ejemplos. Toca «Usar esta caja» o crea la tuya con «+ Nueva categoría».' : 'These are examples. Tap "Use this box" or make your own with "+ New category".'}</p></div>`;
+}
+function kbExamplesHtml() {
+    const es = kbEs();
+    const EX = es ? [
+        ['Estudios', '#5e5ce6', ['Leer capítulo 4 – límites', 'Hacer 10 ejercicios de práctica'], ['Resumen del tema en un mapa'], ['Apuntes de la clase del lunes']],
+        ['Trabajo', '#ff9500', ['Enviar factura al cliente'], ['Preparar presentación del viernes'], ['Responder correos']],
+        ['Casa', '#34c759', ['Pagar el internet', 'Comprar mercado'], ['Ordenar el clóset'], ['Llamar a mamá']]
+    ] : [
+        ['Studies', '#5e5ce6', ['Read chapter 4 – limits', 'Do 10 practice exercises'], ['Summary map of the topic'], ['Notes from Monday\'s class']],
+        ['Work', '#ff9500', ['Send invoice to client'], ['Prepare Friday\'s presentation'], ['Answer emails']],
+        ['Home', '#34c759', ['Pay the internet bill', 'Buy groceries'], ['Tidy up the closet'], ['Call mom']]
+    ];
+    const L = es ? ['Por hacer', 'En curso', 'Hecho'] : ['To do', 'Doing', 'Done'];
+    const card = t => `<div class="kbc-ex-card">${kbEsc(t)}</div>`;
+    return EX.map(([name, col, todo, doing, done]) => `<div class="kbc-col kbc-example" style="--kc:${col}">
+        <div class="kbc-head"><span class="kbc-dot"></span><span class="kbc-name">${kbEsc(name)}</span><span class="kbc-ex-tag">${es ? 'Ejemplo' : 'Example'}</span></div>
+        ${[todo, doing, done].map((a, i) => `<div class="kbc-sec"><div class="kbc-sec-h"><span>${L[i]}</span><b>${a.length}</b></div><div class="kbc-list">${a.map(card).join('')}</div></div>`).join('')}
+        <button type="button" class="kbc-ex-use" data-c="${kbEsc(name)}">+ ${es ? 'Usar esta caja' : 'Use this box'}</button></div>`).join('');
 }
 function kbDoneOpen() { try { const v = JSON.parse(localStorage.getItem('nabuKbDoneOpen') || '[]'); return Array.isArray(v) ? v : []; } catch (_) { return []; } }
 function kbToggleDoneOpen(k) { const a = kbDoneOpen(); try { localStorage.setItem('nabuKbDoneOpen', JSON.stringify(a.includes(k) ? a.filter(x => x !== k) : [...a, k])); } catch (_) {} renderKbCatView(); }
