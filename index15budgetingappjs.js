@@ -15545,7 +15545,15 @@ function renderKbCatView() {
                 // the sections are stacked, so "back" is up and "forward" is down
                 // #236 long tasks show 4 lines; tap the text to read it all
                 const nm = card.querySelector('.board-card-name');
-                if (nm) { nm.title = es ? 'Toca para ver todo' : 'Click to read it all'; nm.addEventListener('click', e => { e.stopPropagation(); card.classList.toggle('kb-open'); }); requestAnimationFrame(() => { if (nm.scrollHeight > nm.clientHeight + 2) card.classList.add('kb-long'); }); }
+                // #237 long tasks: 3 lines + a "more" / "less" button
+                if (nm) {
+                    const more = document.createElement('button'); more.type = 'button'; more.className = 'kb-more'; more.hidden = true;
+                    const label = () => { more.textContent = card.classList.contains('kb-open') ? (es ? 'menos' : 'less') : (es ? 'más' : 'more'); };
+                    const toggle = e => { e.stopPropagation(); card.classList.toggle('kb-open'); label(); };
+                    label(); nm.after(more); more.addEventListener('click', toggle);
+                    nm.addEventListener('click', e => { if (card.classList.contains('kb-long')) toggle(e); });
+                    requestAnimationFrame(() => { if (nm.scrollHeight > nm.clientHeight + 2) { card.classList.add('kb-long'); more.hidden = false; } });
+                }
                 card.querySelectorAll('.board-card-move-btn').forEach(b => { const fwd = b.dataset.dir === '1'; b.textContent = fwd ? '↓' : '↑'; b.title = fwd ? (st === 'todo' ? (es ? 'Mover a En curso' : 'Move to Doing') : (es ? 'Marcar hecho' : 'Mark done')) : (st === 'done' ? (es ? 'Volver a En curso' : 'Back to Doing') : (es ? 'Volver a Por hacer' : 'Back to To do')); });
                 lst.appendChild(card);
             });
