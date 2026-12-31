@@ -15543,6 +15543,9 @@ function renderKbCatView() {
             items.forEach(({ it }) => {
                 const card = buildBoardCardEl(it, st);
                 // the sections are stacked, so "back" is up and "forward" is down
+                // #236 long tasks show 4 lines; tap the text to read it all
+                const nm = card.querySelector('.board-card-name');
+                if (nm) { nm.title = es ? 'Toca para ver todo' : 'Click to read it all'; nm.addEventListener('click', e => { e.stopPropagation(); card.classList.toggle('kb-open'); }); requestAnimationFrame(() => { if (nm.scrollHeight > nm.clientHeight + 2) card.classList.add('kb-long'); }); }
                 card.querySelectorAll('.board-card-move-btn').forEach(b => { const fwd = b.dataset.dir === '1'; b.textContent = fwd ? '↓' : '↑'; b.title = fwd ? (st === 'todo' ? (es ? 'Mover a En curso' : 'Move to Doing') : (es ? 'Marcar hecho' : 'Mark done')) : (st === 'done' ? (es ? 'Volver a En curso' : 'Back to Doing') : (es ? 'Volver a Por hacer' : 'Back to To do')); });
                 lst.appendChild(card);
             });
