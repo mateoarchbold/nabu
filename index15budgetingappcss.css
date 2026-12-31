@@ -9248,3 +9248,15 @@ html.light-theme #kb-cat-view .board-card-move-btn { border-color: rgba(255,255,
 .hb-more-txt { align-self: flex-start; border: 0; background: none; padding: 0 0 2px; font: inherit; font-size: .74rem; font-weight: 600; color: var(--accent, #0a84ff); cursor: pointer; }
 .hb-more-txt:hover { text-decoration: underline; }
 .hb-hcard > .hb-hh:has(.hb-hmeta.hb-open) { height: auto; min-height: 76px; overflow: visible; padding-top: 6px; padding-bottom: 6px; } /* #238 */
+/* #239 Habits "More" menu (top right) */
+.hb-topbtns { position: relative; display: inline-flex; gap: 8px; flex-shrink: 0; }
+.hb-morebtn { border: 1px solid rgba(0,0,0,.1); background: var(--card-bg, #fff); color: var(--ink, #1d1d1f); font: inherit; font-size: .85rem; font-weight: 600; padding: 6px 12px; border-radius: 8px; cursor: pointer; }
+.hb-morebtn:hover { background: rgba(0,0,0,.04); }
+.hb-morebtn span { font-size: .7em; opacity: .6; margin-left: 2px; }
+.hb-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 50; min-width: 270px; padding: 5px; background: rgba(255,255,255,.98); -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); border: 1px solid rgba(0,0,0,.08); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.14), 0 2px 6px rgba(0,0,0,.06); display: flex; flex-direction: column; }
+.hb-menu button { text-align: left; border: 0; background: none; font: inherit; font-size: .86rem; color: var(--ink, #1d1d1f); padding: 7px 10px; border-radius: 7px; cursor: pointer; }
+.hb-menu button:hover:not(:disabled) { background: var(--accent, #0a84ff); color: #fff; }
+.hb-menu button:disabled { opacity: .4; cursor: default; }
+.hb-menu hr { border: 0; border-top: 1px solid rgba(0,0,0,.08); margin: 4px 6px; }
+html.light-theme .hb-menu { background: rgba(40,40,44,.92); border-color: rgba(255,255,255,.1); }
+html.light-theme .hb-morebtn { background: transparent; border-color: rgba(255,255,255,.15); }

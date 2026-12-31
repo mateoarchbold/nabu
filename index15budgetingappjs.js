@@ -16173,6 +16173,23 @@ function hbAddMore(el) {
     });
 }
 let HB_MOFF = 0; // #228 months away from this month in the habit calendars (0 = now)
+// #239 "More" menu at the top right of Habits
+function hbMoreMenu(btn) {
+    const old = document.querySelector('.hb-menu'); if (old) { old.remove(); return; }
+    const es = hbEs(), allOpen = habits.filter(h => !h.archived).every(h => HB_OPEN.has(h.id));
+    const m = document.createElement('div'); m.className = 'hb-menu'; m.setAttribute('role', 'menu');
+    m.innerHTML = `<button type="button" data-a="limit">📱 ${es ? 'Limitar una app (Instagram, TikTok…)' : 'Limit an app (Instagram, TikTok…)'}</button>
+        <button type="button" data-a="new">＋ ${es ? 'Nuevo hábito' : 'New habit'}</button>
+        <hr><button type="button" data-a="month" ${HB_MOFF ? '' : 'disabled'}>📅 ${es ? 'Volver a este mes' : 'Back to this month'}</button>
+        <button type="button" data-a="names">↕ ${allOpen ? (es ? 'Acortar nombres largos' : 'Shorten long names') : (es ? 'Mostrar nombres completos' : 'Show full names')}</button>`;
+    btn.parentElement.appendChild(m);
+    const close = () => { m.remove(); document.removeEventListener('pointerdown', out, true); };
+    const out = e => { if (!m.contains(e.target) && e.target !== btn && !btn.contains(e.target)) close(); };
+    setTimeout(() => document.addEventListener('pointerdown', out, true), 0);
+    m.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const a = b.dataset.a; close();
+        if (a === 'limit') openLimitEditor(); else if (a === 'new') openHabitEditor(); else if (a === 'month') hbMonth(0);
+        else if (a === 'names') { habits.forEach(h => allOpen ? HB_OPEN.delete(h.id) : HB_OPEN.add(h.id)); renderHabitsBoard(); } });
+}
 function hbMonth(d) { HB_MOFF = d ? Math.max(-120, Math.min(12, HB_MOFF + d)) : 0; renderHabitsBoard(); }
 function renderHabitsBoard() {
     const el = document.getElementById('habits-board'); if (!el) return;
@@ -16181,7 +16198,7 @@ function renderHabitsBoard() {
     const t = document.getElementById('habits-title'); if (t) t.textContent = es ? 'Hábitos' : 'Habits';
     const list = habits.filter(h => !h.archived);
     // #169 each habit has its own level/XP (they're unrelated, so no shared total)
-    let html = `<div class="hb-topbar"><span>${es ? 'Toca los círculos de hoy cuando lo hagas. ¿Se te olvidó marcar otro día? Toca su cuadro. Cada hábito sube de nivel por su cuenta.' : 'Tap today\'s circles when you do it. Forgot another day? Tap its box. Each habit levels up on its own.'}</span><button type="button" class="hb-new" onclick="openHabitEditor()">+ ${es ? 'Nuevo hábito' : 'New habit'}</button></div>`;
+    let html = `<div class="hb-topbar"><span>${es ? 'Toca los círculos de hoy cuando lo hagas. ¿Se te olvidó marcar otro día? Toca su cuadro. Cada hábito sube de nivel por su cuenta.' : 'Tap today\'s circles when you do it. Forgot another day? Tap its box. Each habit levels up on its own.'}</span><span class="hb-topbtns"><button type="button" class="hb-morebtn" onclick="hbMoreMenu(this)" aria-haspopup="menu">${es ? 'Más' : 'More'} <span aria-hidden="true">▾</span></button><button type="button" class="hb-new" onclick="openHabitEditor()">+ ${es ? 'Nuevo hábito' : 'New habit'}</button></span></div>`;
     if (!list.length) html += `<div class="hb-empty"><b>${es ? 'Crea tu primer hábito' : 'Create your first habit'}</b><p>${es ? 'Ej. "Gotas para los ojos, 3 veces al día". Lo marcas con un toque en la página Timer y aquí ves si ya se volvió costumbre.' : 'E.g. "Eye drops, 3 times a day". Tick it off with one tap on the Timer page and see here whether it has become a habit.'}</p></div>`;
     const today = new Date(); today.setHours(0, 0, 0, 0);
     list.forEach(h => {
